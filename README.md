@@ -1,0 +1,59 @@
+# Member Portal
+
+React + Vite frontend, Go API (Huma on Fiber), Postgres. Deploys to Cloudflare Workers. Sign-in uses Generate portal (portal.generatenu.com) accounts.
+
+```
+api/        Go API; worker/ fronts it as a Cloudflare Container
+frontend/   Vite app; worker/ serves assets and proxies /api/* to the API Worker
+scripts/    codegen and env setup
+```
+
+## Requirements
+
+Go 1.27+, [Bun](https://bun.sh). Deploying also needs Docker with `buildx` and a Cloudflare Workers Paid plan.
+
+## Develop
+
+```sh
+bun install
+bun run dev        # API on :8080 + Vite on :5173 (or dev:api / dev:web)
+```
+
+The first run creates `.env` from `.env.example` with `TEST_MODE=true`, which skips auth (every request is `dev@generatenu.test`), seeds sample users, and runs an embedded Postgres in `api/.devdata` when `DATABASE_URL` is empty. Delete `api/.devdata` to reset it. Set `TEST_MODE=false` and a `DATABASE_URL` to test real sign-in.
+
+API docs: http://localhost:8080/api/docs
+
+```sh
+bun run typecheck
+bun run build
+cd api && go test ./...
+```
+
+## API types
+
+`bun run gen` writes `api/openapi.json` from the Huma routes and generates the typed client and TanStack Query helpers in `frontend/src/api/gen/` ([Hey API](https://heyapi.dev)). `bun run dev` reruns it on every Go rebuild. Don't edit `gen/`; import from `frontend/src/api/client.ts`.
+
+## Auth and access
+
+The frontend signs in against the portal's Supabase project and sends the access token as a bearer token. The API verifies it against the project's JWKS. Wrap a route in `withAuth(...)` and read the caller with `auth.FromContext(ctx)`.
+
+Access is granted per user as capabilities (e.g. `finance_dashboard`) with optional modifiers (e.g. `manage_claims`), which only count while the capability is held. Portal roles are ignored.
+
+- Define capabilities in `api/internal/access/access.go`; grants live in `capability_grants`.
+- A requirement is a capability (`access.FinanceDashboard`) or a capability with a modifier (`access.FinanceDashboard.With(access.ManageClaims)`). Guard routes with `withCapability(op, req)` / `withAnyCapability(op, reqs...)`, check inside handlers with `h.requireCapability(ctx, req)`, or test a set with `set.Has(req)`.
+- `access_admin` can grant anything; `edit_capabilities` can grant only what the holder has.
+- Expired accounts (`users.expires_at`) hold no capabilities.
+- `BOOTSTRAP_ADMINS` (comma-separated emails) always hold `access_admin`.
+
+## Database
+
+Goose migrations live in `api/internal/db/migrations` and run on startup.
+
+## Deploy
+
+```sh
+cd api/worker && bunx wrangler login && bunx wrangler secret put DATABASE_URL
+bun run deploy     # or deploy:api / deploy:web
+```
+
+Production vars are in `api/worker/wrangler.jsonc`.

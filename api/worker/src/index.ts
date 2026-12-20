@@ -1,0 +1,30 @@
+import { Container, getRandom } from "@cloudflare/containers";
+
+// Keep at or below max_instances in wrangler.jsonc.
+const INSTANCES = 2;
+
+export class ApiContainer extends Container<Env> {
+  defaultPort = 8080;
+  sleepAfter = "15m";
+
+  constructor(ctx: DurableObjectState<{}>, env: Env) {
+    super(ctx, env);
+    this.envVars = {
+      PORT: String(this.defaultPort),
+      APP_ENV: env.APP_ENV,
+      DATABASE_URL: env.DATABASE_URL,
+      SUPABASE_URL: env.SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY: env.SUPABASE_PUBLISHABLE_KEY,
+      PORTAL_API_URL: env.PORTAL_API_URL,
+      PORTAL_URL: env.PORTAL_URL,
+      BOOTSTRAP_ADMINS: env.BOOTSTRAP_ADMINS,
+    };
+  }
+}
+
+export default {
+  async fetch(request, env): Promise<Response> {
+    const container = await getRandom(env.API_CONTAINER, INSTANCES);
+    return container.fetch(request);
+  },
+} satisfies ExportedHandler<Env>;

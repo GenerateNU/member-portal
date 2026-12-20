@@ -1,0 +1,160 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link, Navigate, useParams } from 'react-router'
+import { errorMessage, getUserOptions } from '../api/client'
+import { AccessEditor, AccessList } from '../AccessList'
+import { useAuth } from '../auth'
+import { Avatar } from '../Avatar'
+import { groupGrants } from '../capabilities'
+import { Loading, Skeleton } from '../Skeleton'
+import { userName } from '../names'
+import { ChevronLeftIcon } from '../icons'
+
+export function UserProfile() {
+  const { state } = useAuth()
+  const userId = Number(useParams().userId)
+  const valid = Number.isSafeInteger(userId) && userId > 0
+  const query = useQuery({ ...getUserOptions({ path: { userId } }), enabled: valid })
+
+  if (state.status !== 'signed-in') return null
+  const me = state.user
+  if (!valid) return <Navigate to="/members" replace />
+  if (userId === me.id) return <Navigate to="/profile" replace />
+
+  if (query.isPending) return <ProfileSkeleton />
+  if (query.isError) {
+    return (
+      <main className="page stack">
+        <section className="card stack">
+          <h1>Can't load this profile</h1>
+          <p className="error">{errorMessage(query.error)}</p>
+          <p>
+            <Link to="/members">Back to members</Link>
+          </p>
+        </section>
+      </main>
+    )
+  }
+
+  const user = query.data
+  const name = userName(user)
+  const canEdit = me.grantable.length > 0
+  // Once an account expires it holds nothing, but its grants are kept: show those, so they can still be edited.
+  const rows = user.expired ? groupGrants(user.grants) : user.capabilities
+
+  return (
+    <main className="page stack">
+      <BackLink />
+      <section className="card stack fade-in">
+        <div className="profile-head">
+          <Avatar name={name} size={72} />
+          <div>
+            <h1>{name}</h1>
+            {user.email && <p className="muted">{user.email}</p>}
+          </div>
+        </div>
+        <dl>
+          {user.fullName && (
+            <>
+              <dt>Name</dt>
+              <dd>{user.fullName}</dd>
+            </>
+          )}
+          {user.nuid && (
+            <>
+              <dt>NUID</dt>
+              <dd>{user.nuid}</dd>
+            </>
+          )}
+          <dt>Joined</dt>
+          <dd>{new Date(user.createdAt).toLocaleDateString()}</dd>
+        </dl>
+      </section>
+
+      <section className="card stack fade-in">
+        <h2>Access</h2>
+        {user.expired ? (
+          <p className="notice">
+            This account expired on {new Date(user.expiresAt!).toLocaleDateString()}, so none of this counts until
+            it is renewed.
+          </p>
+        ) : (
+          user.expiresAt && (
+            <p className="muted small">This account expires on {new Date(user.expiresAt).toLocaleDateString()}.</p>
+          )
+        )}
+        {canEdit ? (
+          <>
+            <AccessEditor userId={user.id} held={rows} grants={user.grants} grantable={me.grantable} />
+            {!me.capabilities.some((c) => c.capability === 'access_admin') && (
+              <p className="muted small">You can grant or remove only the capabilities and modifiers you hold.</p>
+            )}
+          </>
+        ) : rows.length > 0 ? (
+          <AccessList held={rows} />
+        ) : (
+          <p className="muted">No access yet.</p>
+        )}
+      </section>
+    </main>
+  )
+}
+
+function BackLink() {
+  return (
+    <Link to="/members" className="back-link" aria-label="Back to members" title="Back to members">
+      <ChevronLeftIcon />
+    </Link>
+  )
+}
+
+function ProfileSkeleton() {
+  return (
+    <main className="page stack">
+      <BackLink />
+      <Loading label="Loading profile">
+        <div className="stack">
+          <section className="card stack">
+            <div className="profile-head">
+              <Skeleton circle width={72} height={72} />
+              <div className="skeleton-text">
+                <span className="skeleton-line" style={{ height: '1.8rem' }}>
+                  <Skeleton width="11rem" height="1.25rem" />
+                </span>
+                <span className="skeleton-line">
+                  <Skeleton width="13rem" height="0.875rem" />
+                </span>
+              </div>
+            </div>
+            <dl>
+              {['8rem', '6rem', '5rem'].map((w, i) => (
+                <div key={i} className="skeleton-dl-row">
+                  <dt className="skeleton-line">
+                    <Skeleton width="3rem" height="0.875rem" />
+                  </dt>
+                  <dd className="skeleton-line">
+                    <Skeleton width={w} height="0.875rem" />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <section className="card stack">
+            <h2>Access</h2>
+            <ul className="cap-list">
+              {['9rem', '11rem'].map((w) => (
+                <li key={w} className="cap">
+                  <span className="skeleton-line">
+                    <Skeleton width={w} height="0.875rem" />
+                  </span>
+                  <span className="skeleton-line small">
+                    <Skeleton width="60%" height="0.75em" />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </Loading>
+    </main>
+  )
+}

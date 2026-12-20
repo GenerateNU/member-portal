@@ -1,0 +1,320 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/josh-torre/member-portal/api/internal/access"
+)
+
+var ErrNUIDTaken = errors.New("NUID belongs to another user")
+
+func (s *Store) EnsureUser(ctx context.Context, supabaseID, email string) (int64, error) {
+	var (
+		id     int64
+		stored *string
+	)
+	err := s.pool.QueryRow(ctx, `SELECT id, email FROM users WHERE supabase_id = $1`, supabaseID).Scan(&id, &stored)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		// Insert only when missing: ON CONFLICT on every request would burn an identity value each time.
+		err = s.pool.QueryRow(ctx,
+			`INSERT INTO users (supabase_id, email) VALUES ($1, NULLIF($2, ''))
+			 ON CONFLICT (supabase_id) DO UPDATE SET email = EXCLUDED.email
+			 RETURNING id`, supabaseID, email,
+		).Scan(&id)
+		return id, err
+	case err != nil:
+		return 0, err
+	case email != "" && (stored == nil || *stored != email):
+		_, err = s.pool.Exec(ctx, `UPDATE users SET email = $2 WHERE id = $1`, id, email)
+	}
+	return id, err
+}
+
+func (s *Store) SyncProfile(ctx context.Context, id int64, nuid, fullName string) error {
+	_, err := s.pool.Exec(ctx,
+		`UPDATE users SET nuid = NULLIF($2, ''), full_name = NULLIF($3, '')
+		 WHERE id = $1 AND (nuid IS DISTINCT FROM NULLIF($2, '') OR full_name IS DISTINCT FROM NULLIF($3, ''))`,
+		id, nuid, fullName)
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
+		return ErrNUIDTaken
+	}
+	return err
+}
+
+func (s *Store) SetPreferredName(ctx context.Context, id int64, name string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE users SET preferred_name = NULLIF($2, '') WHERE id = $1`, id, name)
+	return err
+}
+
+func (s *Store) SetExpiry(ctx context.Context, id int64, expiresAt *time.Time) (bool, error) {
+	tag, err := s.pool.Exec(ctx, `UPDATE users SET expires_at = $2 WHERE id = $1`, id, expiresAt)
+	return tag.RowsAffected() == 1, err
+}
+
+func (s *Store) Grants(ctx context.Context, userID int64) (grants []access.Grant, expired bool, err error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT u.expires_at IS NOT NULL AND u.expires_at <= now(), g.capability, g.modifier
+		 FROM users u LEFT JOIN capability_grants g ON g.user_id = u.id
+		 WHERE u.id = $1`, userID)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c, m *string
+		if err := rows.Scan(&expired, &c, &m); err != nil {
+			return nil, false, err
+		}
+		if c != nil {
+			grants = append(grants, access.Grant{Capability: access.Capability(*c), Modifier: access.Modifier(*m)})
+		}
+	}
+	return grants, expired, rows.Err()
+}
+
+type Grant struct {
+	Capability access.Capability `json:"capability"`
+	Modifier   access.Modifier   `json:"modifier,omitempty" doc:"Absent for the capability itself."`
+	GrantedBy  *int64            `json:"grantedBy,omitempty" doc:"users.id of who granted it."`
+	GrantedAt  time.Time         `json:"grantedAt"`
+}
+
+type User struct {
+	ID            int64      `json:"id"`
+	SupabaseID    string     `json:"supabaseId"`
+	Email         *string    `json:"email,omitempty"`
+	NUID          *string    `json:"nuid,omitempty" doc:"From the portal profile. Absent until the user has one and has loaded the app."`
+	FullName      *string    `json:"fullName,omitempty" doc:"From the portal profile."`
+	PreferredName *string    `json:"preferredName,omitempty" doc:"Set by the user in this app."`
+	ExpiresAt     *time.Time `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
+	Expired       bool       `json:"expired"`
+	CreatedAt     time.Time  `json:"createdAt"`
+	Grants        []Grant    `json:"grants" nullable:"false" doc:"Capabilities no longer in the catalog are left out."`
+}
+
+const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, expires_at,
+	expires_at IS NOT NULL AND expires_at <= now(), created_at`
+
+func scanUser(r pgx.CollectableRow) (User, error) {
+	u := User{Grants: []Grant{}}
+	return u, r.Scan(&u.ID, &u.SupabaseID, &u.Email, &u.NUID, &u.FullName, &u.PreferredName,
+		&u.ExpiresAt, &u.Expired, &u.CreatedAt)
+}
+
+func (s *Store) GetUser(ctx context.Context, id int64) (User, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1`, id)
+	if err != nil {
+		return User{}, err
+	}
+	u, err := pgx.CollectExactlyOneRow(rows, scanUser)
+	if err != nil {
+		return User{}, err
+	}
+	rows, err = s.pool.Query(ctx,
+		`SELECT `+grantColumns+` FROM capability_grants WHERE user_id = $1 ORDER BY capability, modifier`, id)
+	if err != nil {
+		return User{}, err
+	}
+	grants, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Grant])
+	if err != nil {
+		return User{}, err
+	}
+	for _, g := range grants {
+		if access.Valid(g.Capability, g.Modifier) {
+			u.Grants = append(u.Grants, g)
+		}
+	}
+	return u, nil
+}
+
+const grantColumns = `capability, modifier, granted_by, granted_at`
+
+type ListUsersParams struct {
+	Query  string
+	Offset int
+	Limit  int
+}
+
+// Postgres default (0.6) misses one-letter typos in short words: "grce" scores 0.4 against "grace".
+const searchThreshold = "0.4"
+
+func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User, more bool, err error) {
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, false, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	const byName = `coalesce(preferred_name, full_name, email), id`
+	var rows pgx.Rows
+	if q := strings.ToLower(strings.TrimSpace(p.Query)); q == "" {
+		rows, err = tx.Query(ctx,
+			`SELECT `+userColumns+` FROM users ORDER BY `+byName+` LIMIT $1 OFFSET $2`,
+			p.Limit+1, p.Offset)
+	} else {
+		// Transaction-scoped so `<%` (unlike word_similarity(), it can use the trigram index) gets our threshold.
+		if _, err = tx.Exec(ctx, `SELECT set_config('pg_trgm.word_similarity_threshold', $1, true)`, searchThreshold); err != nil {
+			return nil, false, err
+		}
+		rows, err = tx.Query(ctx,
+			`SELECT `+userColumns+` FROM users
+			 WHERE search_text LIKE $2 OR $1 <% search_text
+			 ORDER BY search_text LIKE $2 DESC, word_similarity($1, search_text) DESC, `+byName+`
+			 LIMIT $3 OFFSET $4`,
+			q, "%"+escapeLike(q)+"%", p.Limit+1, p.Offset)
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	users, err = pgx.CollectRows(rows, scanUser)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(users) > p.Limit {
+		users, more = users[:p.Limit], true
+	}
+	if len(users) == 0 {
+		return users, false, nil
+	}
+
+	ids := make([]int64, len(users))
+	index := make(map[int64]int, len(users))
+	for i, u := range users {
+		ids[i] = u.ID
+		index[u.ID] = i
+	}
+	rows, err = tx.Query(ctx,
+		`SELECT user_id, `+grantColumns+` FROM capability_grants WHERE user_id = ANY($1) ORDER BY user_id, capability, modifier`,
+		ids)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			userID int64
+			g      Grant
+		)
+		if err := rows.Scan(&userID, &g.Capability, &g.Modifier, &g.GrantedBy, &g.GrantedAt); err != nil {
+			return nil, false, err
+		}
+		if i, ok := index[userID]; ok && access.Valid(g.Capability, g.Modifier) {
+			users[i].Grants = append(users[i].Grants, g)
+		}
+	}
+	return users, more, rows.Err()
+}
+
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
+func (s *Store) UserExists(ctx context.Context, id int64) (bool, error) {
+	var ok bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, id).Scan(&ok)
+	return ok, err
+}
+
+func (s *Store) PutGrant(ctx context.Context, userID int64, c access.Capability, m access.Modifier, grantedBy int64) (Grant, error) {
+	var g Grant
+	err := s.pool.QueryRow(ctx,
+		`INSERT INTO capability_grants (user_id, capability, modifier, granted_by)
+		 VALUES ($1, $2, $3, $4)
+		 ON CONFLICT (user_id, capability, modifier) DO NOTHING
+		 RETURNING `+grantColumns,
+		userID, c, m, grantedBy,
+	).Scan(&g.Capability, &g.Modifier, &g.GrantedBy, &g.GrantedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = s.pool.QueryRow(ctx,
+			`SELECT `+grantColumns+` FROM capability_grants WHERE user_id = $1 AND capability = $2 AND modifier = $3`,
+			userID, c, m,
+		).Scan(&g.Capability, &g.Modifier, &g.GrantedBy, &g.GrantedAt)
+	}
+	return g, err
+}
+
+func (s *Store) DeleteGrant(ctx context.Context, userID int64, c access.Capability, m access.Modifier) (bool, error) {
+	tag, err := s.pool.Exec(ctx,
+		`DELETE FROM capability_grants
+		 WHERE user_id = $1 AND capability = $2 AND ($3 = '' OR modifier = $3)`, userID, c, m)
+	return tag.RowsAffected() > 0, err
+}
+
+// SetCapability grants c and sets its modifiers within managed to exactly want.
+func (s *Store) SetCapability(ctx context.Context, userID int64, c access.Capability, want, managed []access.Modifier, grantedBy int64) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO capability_grants (user_id, capability, modifier, granted_by)
+		 VALUES ($1, $2, '', $3) ON CONFLICT DO NOTHING`, userID, c, grantedBy); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM capability_grants
+		 WHERE user_id = $1 AND capability = $2 AND modifier = ANY($3) AND NOT modifier = ANY($4)`,
+		userID, c, modifierNames(managed), modifierNames(want)); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO capability_grants (user_id, capability, modifier, granted_by)
+		 SELECT $1, $2, m, $3 FROM unnest($4::text[]) AS m
+		 ON CONFLICT DO NOTHING`, userID, c, grantedBy, modifierNames(want)); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func modifierNames(mods []access.Modifier) []string {
+	out := make([]string, len(mods))
+	for i, m := range mods {
+		out[i] = string(m)
+	}
+	return out
+}
+
+var testUsers = []struct {
+	supabaseID, email, nuid, fullName string
+	grants                            []access.Grant
+}{
+	{"00000000-0000-0000-0000-000000000002", "ada@generatenu.test", "000000002", "Ada Lovelace", nil},
+	{"00000000-0000-0000-0000-000000000003", "grace@generatenu.test", "000000003", "Grace Hopper", []access.Grant{
+		{Capability: access.EditCapabilities},
+		{Capability: access.FinanceDashboard},
+		{Capability: access.FinanceDashboard, Modifier: access.CreateClaims},
+	}},
+}
+
+func (s *Store) SeedTestUsers(ctx context.Context) error {
+	for _, u := range testUsers {
+		var id int64
+		err := s.pool.QueryRow(ctx,
+			`INSERT INTO users (supabase_id, email, nuid, full_name) VALUES ($1, $2, $3, $4)
+			 ON CONFLICT DO NOTHING RETURNING id`, u.supabaseID, u.email, u.nuid, u.fullName,
+		).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		for _, g := range u.grants {
+			if _, err := s.pool.Exec(ctx,
+				`INSERT INTO capability_grants (user_id, capability, modifier) VALUES ($1, $2, $3)`,
+				id, g.Capability, g.Modifier); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}

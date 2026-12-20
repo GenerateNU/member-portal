@@ -1,0 +1,31 @@
+{
+  "name": "member-portal",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "frontend",
+    "api/worker"
+  ],
+  "scripts": {
+    "dev": "bun scripts/ensure-env.mjs && bun run gen && concurrently --kill-others --names api,web --prefix-colors blue,green \"bun run dev:api\" \"bun run dev:web\"",
+    "dev:api": "bun scripts/ensure-env.mjs && cd api && go tool air",
+    "dev:web": "cd frontend && bun run dev",
+    "gen": "bun scripts/gen-types.mjs",
+    "typecheck": "cd frontend && bun run typecheck && cd ../api/worker && bun run typecheck",
+    "build": "bun run gen && bun run build:api && bun run build:web",
+    "build:api": "cd api && go build -o bin/api ./cmd/api",
+    "build:web": "cd frontend && bun run build",
+    "deploy": "bun run gen && bun run deploy:api && bun run deploy:web",
+    "deploy:api": "cd api/worker && bun run deploy",
+    "deploy:web": "cd frontend && bun run deploy"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
+    "concurrently": "^10.1.0",
+    "typescript": "^5.9.3"
+  },
+  "trustedDependencies": [
+    "esbuild",
+    "workerd"
+  ]
+}
