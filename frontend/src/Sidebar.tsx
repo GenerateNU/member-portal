@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router'
 import { useAuth } from './auth'
 import { Avatar } from './Avatar'
 import { Brand } from './Brand'
-import { displayName } from './names'
+import { currentUserDisplayName } from './names'
 import { canManageUsers } from './capabilities'
 import { Spinner } from './Skeleton'
 import { ChevronIcon, HomeIcon, LogOutIcon, UserIcon, UsersIcon } from './icons'
@@ -36,7 +36,7 @@ export function Sidebar() {
 
   if (state.status !== 'signed-in') return null
   const { user, config, avatarUrl } = state
-  const name = displayName(user)
+  const name = currentUserDisplayName(user)
 
   async function logOut() {
     setSigningOut(true)

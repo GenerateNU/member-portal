@@ -1,18 +1,18 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { errorMessage, setPreferredNameMutation } from '../api/client'
-import { AccessList } from '../AccessList'
+import { CapabilityList } from '../CapabilityList'
 import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
-import { displayName } from '../names'
+import { currentUserDisplayName } from '../names'
 
-export function Profile() {
-  const { state, updateUser } = useAuth()
+export function MyProfile() {
+  const { state, patchCurrentUserLocally } = useAuth()
   const [draft, setDraft] = useState<string | null>(null)
   const save = useMutation({
     ...setPreferredNameMutation(),
     onSuccess: (_, { body }) => {
-      updateUser({ preferredName: body.preferredName || undefined })
+      patchCurrentUserLocally({ preferredName: body.preferredName || undefined })
       setDraft(null)
     },
   })
@@ -20,7 +20,7 @@ export function Profile() {
   if (state.status !== 'signed-in') return null
   const { user, config, avatarUrl } = state
   const profile = user.profile
-  const name = displayName(user)
+  const name = currentUserDisplayName(user)
   const preferred = draft ?? user.preferredName ?? ''
 
   function submit(e: FormEvent) {
@@ -116,7 +116,7 @@ export function Profile() {
           )
         )}
         {user.capabilities.length > 0 ? (
-          <AccessList held={user.capabilities} />
+          <CapabilityList held={user.capabilities} />
         ) : (
           !user.expired && <p className="muted">No access yet.</p>
         )}

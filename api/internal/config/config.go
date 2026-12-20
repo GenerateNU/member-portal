@@ -33,7 +33,7 @@ type Config struct {
 	PortalAPIURL           string
 	PortalURL              string
 
-	BootstrapAdmins []string
+	AlwaysAdminEmails []string
 }
 
 func (c Config) IsProduction() bool { return c.AppEnv == "production" }
@@ -65,7 +65,7 @@ func Load() (Config, error) {
 		SupabasePublishableKey: get("SUPABASE_PUBLISHABLE_KEY", DefaultSupabasePublishableKey),
 		PortalAPIURL:           strings.TrimRight(get("PORTAL_API_URL", DefaultPortalAPIURL), "/"),
 		PortalURL:              strings.TrimRight(get("PORTAL_URL", DefaultPortalURL), "/"),
-		BootstrapAdmins:        parseEmails(os.Getenv("BOOTSTRAP_ADMINS")),
+		AlwaysAdminEmails:      parseEmails(os.Getenv("ALWAYS_ADMIN_EMAILS")),
 	}
 	return cfg, cfg.validate()
 }

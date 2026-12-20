@@ -1,27 +1,27 @@
 import { useQuery } from '@tanstack/react-query'
-import { listCapabilitiesOptions, type CurrentUser, type Def, type Grant, type Held } from './api/client'
+import { listCapabilitiesOptions, type CurrentUser, type CapabilityDefinition, type Grant, type HeldCapability } from './api/client'
 
-export type Capability = Held['capability']
-export type Modifier = Held['modifiers'][number]
+export type Capability = HeldCapability['capability']
+export type Modifier = HeldCapability['modifiers'][number]
 
-export function label(name: string) {
+export function humanizeName(name: string) {
   const words = name.replaceAll('_', ' ')
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-export const catalogOptions = () => ({ ...listCapabilitiesOptions(), staleTime: Infinity })
+export const capabilityCatalogOptions = () => ({ ...listCapabilitiesOptions(), staleTime: Infinity })
 
-export function useCatalog() {
-  const { data, isPending } = useQuery(catalogOptions())
+export function useCapabilityCatalog() {
+  const { data, isPending } = useQuery(capabilityCatalogOptions())
   return {
     isPending,
-    def: (c: Capability): Def | undefined => data?.find((d) => d.name === c),
+    definitionOf: (c: Capability): CapabilityDefinition | undefined => data?.find((d) => d.name === c),
     describeModifier: (c: Capability, m: Modifier) =>
       data?.find((d) => d.name === c)?.modifiers.find((md) => md.name === m)?.description,
   }
 }
 
-export function groupGrants(grants: Grant[]): Held[] {
+export function heldCapabilitiesFromGrants(grants: Grant[]): HeldCapability[] {
   return grants
     .filter((g) => !g.modifier)
     .map((g) => ({

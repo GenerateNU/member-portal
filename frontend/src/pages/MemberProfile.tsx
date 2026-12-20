@@ -1,15 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useParams } from 'react-router'
 import { errorMessage, getUserOptions } from '../api/client'
-import { AccessEditor, AccessList } from '../AccessList'
+import { CapabilityEditor, CapabilityList } from '../CapabilityList'
 import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
-import { groupGrants } from '../capabilities'
-import { Loading, Skeleton } from '../Skeleton'
-import { userName } from '../names'
+import { heldCapabilitiesFromGrants } from '../capabilities'
+import { SkeletonGroup, Skeleton } from '../Skeleton'
+import { memberDisplayName } from '../names'
 import { ChevronLeftIcon } from '../icons'
 
-export function UserProfile() {
+export function MemberProfile() {
   const { state } = useAuth()
   const userId = Number(useParams().userId)
   const valid = Number.isSafeInteger(userId) && userId > 0
@@ -20,7 +20,7 @@ export function UserProfile() {
   if (!valid) return <Navigate to="/members" replace />
   if (userId === me.id) return <Navigate to="/profile" replace />
 
-  if (query.isPending) return <ProfileSkeleton />
+  if (query.isPending) return <MemberProfileSkeleton />
   if (query.isError) {
     return (
       <main className="page stack">
@@ -36,10 +36,10 @@ export function UserProfile() {
   }
 
   const user = query.data
-  const name = userName(user)
+  const name = memberDisplayName(user)
   const canEdit = me.grantable.length > 0
   // Once an account expires it holds nothing, but its grants are kept: show those, so they can still be edited.
-  const rows = user.expired ? groupGrants(user.grants) : user.capabilities
+  const shownCapabilities = user.expired ? heldCapabilitiesFromGrants(user.grants) : user.capabilities
 
   return (
     <main className="page stack">
@@ -84,13 +84,13 @@ export function UserProfile() {
         )}
         {canEdit ? (
           <>
-            <AccessEditor userId={user.id} held={rows} grants={user.grants} grantable={me.grantable} />
+            <CapabilityEditor userId={user.id} held={shownCapabilities} grants={user.grants} grantable={me.grantable} />
             {!me.capabilities.some((c) => c.capability === 'access_admin') && (
               <p className="muted small">You can grant or remove only the capabilities and modifiers you hold.</p>
             )}
           </>
-        ) : rows.length > 0 ? (
-          <AccessList held={rows} />
+        ) : shownCapabilities.length > 0 ? (
+          <CapabilityList held={shownCapabilities} />
         ) : (
           <p className="muted">No access yet.</p>
         )}
@@ -107,11 +107,11 @@ function BackLink() {
   )
 }
 
-function ProfileSkeleton() {
+function MemberProfileSkeleton() {
   return (
     <main className="page stack">
       <BackLink />
-      <Loading label="Loading profile">
+      <SkeletonGroup label="Loading profile">
         <div className="stack">
           <section className="card stack">
             <div className="profile-head">
@@ -154,7 +154,7 @@ function ProfileSkeleton() {
             </ul>
           </section>
         </div>
-      </Loading>
+      </SkeletonGroup>
     </main>
   )
 }

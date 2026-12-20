@@ -18,7 +18,7 @@ export function Spinner({ size = 16 }: { size?: number }) {
   return <span className="spinner" style={{ width: size, height: size }} aria-hidden="true" />
 }
 
-export function Loading({ label, children }: { label: string; children: ReactNode }) {
+export function SkeletonGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="skeleton-group" role="status" aria-label={label} aria-busy="true">
       {children}

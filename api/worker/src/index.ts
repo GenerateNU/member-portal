@@ -17,7 +17,7 @@ export class ApiContainer extends Container<Env> {
       SUPABASE_PUBLISHABLE_KEY: env.SUPABASE_PUBLISHABLE_KEY,
       PORTAL_API_URL: env.PORTAL_API_URL,
       PORTAL_URL: env.PORTAL_URL,
-      BOOTSTRAP_ADMINS: env.BOOTSTRAP_ADMINS,
+      ALWAYS_ADMIN_EMAILS: env.ALWAYS_ADMIN_EMAILS,
     };
   }
 }

@@ -1,0 +1,91 @@
+package capability
+
+import (
+	"slices"
+
+	"github.com/danielgtaylor/huma/v2"
+)
+
+type (
+	Capability string
+	Modifier   string
+)
+
+const (
+	AccessAdmin      Capability = "access_admin"
+	EditCapabilities Capability = "edit_capabilities"
+
+	// Example only; nothing checks it yet.
+	FinanceDashboard Capability = "finance_dashboard"
+	CreateClaims     Modifier   = "create_claims"
+	ManageClaims     Modifier   = "manage_claims"
+)
+
+type ModifierDefinition struct {
+	Name        Modifier `json:"name"`
+	Description string   `json:"description"`
+}
+
+type Definition struct {
+	Name        Capability           `json:"name"`
+	Description string               `json:"description"`
+	Modifiers   []ModifierDefinition `json:"modifiers" nullable:"false"`
+	Default     bool                 `json:"default"`
+}
+
+var List = []Definition{
+	{
+		Name:        AccessAdmin,
+		Description: "See every user, set when accounts expire, and grant or revoke any capability.",
+		Modifiers:   []ModifierDefinition{},
+	},
+	{
+		Name:        EditCapabilities,
+		Description: "Edit other users' capabilities from their profile. Only what you hold yourself can be handed out or taken away.",
+		Modifiers:   []ModifierDefinition{},
+	},
+	{
+		Name:        FinanceDashboard,
+		Description: "View the finance dashboard.",
+		Modifiers: []ModifierDefinition{
+			{Name: CreateClaims, Description: "Submit claims."},
+			{Name: ManageClaims, Description: "Review and act on everyone's claims."},
+		},
+	},
+}
+
+func FindDefinition(c Capability) (Definition, bool) {
+	i := slices.IndexFunc(List, func(d Definition) bool { return d.Name == c })
+	if i < 0 {
+		return Definition{}, false
+	}
+	return List[i], true
+}
+
+func InList(c Capability, m Modifier) bool {
+	d, ok := FindDefinition(c)
+	if !ok {
+		return false
+	}
+	return m == "" || slices.ContainsFunc(d.Modifiers, func(md ModifierDefinition) bool { return md.Name == m })
+}
+
+func (Capability) Schema(huma.Registry) *huma.Schema {
+	s := &huma.Schema{Type: huma.TypeString}
+	for _, d := range List {
+		s.Enum = append(s.Enum, string(d.Name))
+	}
+	return s
+}
+
+func (Modifier) Schema(huma.Registry) *huma.Schema {
+	s := &huma.Schema{Type: huma.TypeString}
+	for _, d := range List {
+		for _, m := range d.Modifiers {
+			if !slices.Contains(s.Enum, any(string(m.Name))) {
+				s.Enum = append(s.Enum, string(m.Name))
+			}
+		}
+	}
+	return s
+}

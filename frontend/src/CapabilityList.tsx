@@ -7,14 +7,14 @@ import {
   revokeCapabilityMutation,
   setCapabilityMutation,
   type Grant,
-  type Held,
+  type HeldCapability,
 } from './api/client'
-import { label, useCatalog, type Capability, type Modifier } from './capabilities'
+import { humanizeName, useCapabilityCatalog, type Capability, type Modifier } from './capabilities'
 import { PlusIcon } from './icons'
 import { MultiSelect } from './MultiSelect'
 import { Skeleton } from './Skeleton'
 
-export function AccessList({ held }: { held: Held[] }) {
+export function CapabilityList({ held }: { held: HeldCapability[] }) {
   return (
     <ul className="cap-list">
       {held.map((h) => (
@@ -27,24 +27,24 @@ export function AccessList({ held }: { held: Held[] }) {
   )
 }
 
-type Pending = { kind: 'save'; modifiers: Modifier[] } | { kind: 'remove' } | { kind: 'add' }
+type PendingChange = { kind: 'save'; modifiers: Modifier[] } | { kind: 'remove' } | { kind: 'add' }
 
 type EditorProps = {
   userId: number
-  held: Held[]
+  held: HeldCapability[]
   grants: Grant[]
-  grantable: Held[]
+  grantable: HeldCapability[]
 }
 
-export function AccessEditor({ userId, held, grants, grantable }: EditorProps) {
-  const catalog = useCatalog()
+export function CapabilityEditor({ userId, held, grants, grantable }: EditorProps) {
+  const catalog = useCapabilityCatalog()
   const queryClient = useQueryClient()
-  const set = useMutation(setCapabilityMutation())
-  const revoke = useMutation(revokeCapabilityMutation())
-  const [pending, setPending] = useState<Partial<Record<Capability, Pending>>>({})
+  const setCapability = useMutation(setCapabilityMutation())
+  const revokeCapability = useMutation(revokeCapabilityMutation())
+  const [pending, setPending] = useState<Partial<Record<Capability, PendingChange>>>({})
   const [error, setError] = useState<unknown>(null)
 
-  async function run(c: Capability, p: Pending, change: () => Promise<unknown>) {
+  async function applyChange(c: Capability, p: PendingChange, change: () => Promise<unknown>) {
     setPending((prev) => ({ ...prev, [c]: p }))
     setError(null)
     try {
@@ -64,13 +64,13 @@ export function AccessEditor({ userId, held, grants, grantable }: EditorProps) {
   }
 
   const save = (c: Capability, modifiers: Modifier[], kind: 'save' | 'add' = 'save') =>
-    run(c, kind === 'add' ? { kind } : { kind, modifiers }, () =>
-      set.mutateAsync({ path: { userId, capability: c }, body: { modifiers } }),
+    applyChange(c, kind === 'add' ? { kind } : { kind, modifiers }, () =>
+      setCapability.mutateAsync({ path: { userId, capability: c }, body: { modifiers } }),
     )
   const remove = (c: Capability) =>
-    run(c, { kind: 'remove' }, () => revoke.mutateAsync({ path: { userId }, query: { capability: c } }))
+    applyChange(c, { kind: 'remove' }, () => revokeCapability.mutateAsync({ path: { userId }, query: { capability: c } }))
 
-  const grantableMods = (c: Capability) => grantable.find((g) => g.capability === c)?.modifiers
+  const grantableModifiersOf = (c: Capability) => grantable.find((g) => g.capability === c)?.modifiers
   const addable = grantable.filter((g) => !held.some((h) => h.capability === g.capability))
   const adding = addable.find((a) => pending[a.capability]?.kind === 'add')?.capability
 
@@ -81,15 +81,15 @@ export function AccessEditor({ userId, held, grants, grantable }: EditorProps) {
       ) : (
         <ul className="cap-list">
           {held.map((h) => {
-            const mine = grantableMods(h.capability)
+            const grantableModifiers = grantableModifiersOf(h.capability)
             const granted = grants.some((g) => g.capability === h.capability && !g.modifier)
-            const allMods = catalog.def(h.capability)?.modifiers
+            const allMods = catalog.definitionOf(h.capability)?.modifiers
             const p = pending[h.capability]
-            const shown = p?.kind === 'save' ? p.modifiers : h.modifiers
+            const displayedModifiers = p?.kind === 'save' ? p.modifiers : h.modifiers
             return (
               <li key={h.capability} className="cap fade-in" data-removing={p?.kind === 'remove' || undefined}>
                 <CapabilityHead capability={h.capability}>
-                  {mine && granted && (
+                  {grantableModifiers && granted && (
                     <button
                       type="button"
                       className="secondary compact"
@@ -101,27 +101,27 @@ export function AccessEditor({ userId, held, grants, grantable }: EditorProps) {
                     </button>
                   )}
                 </CapabilityHead>
-                {mine && !allMods && catalog.isPending ? (
+                {grantableModifiers && !allMods && catalog.isPending ? (
                   // Whether there are modifiers to pick isn't known until the catalog loads.
                   <Skeleton height="2.625rem" />
-                ) : mine && allMods && allMods.length > 0 ? (
+                ) : grantableModifiers && allMods && allMods.length > 0 ? (
                   <MultiSelect
-                    label={`${label(h.capability)} modifiers`}
+                    label={`${humanizeName(h.capability)} modifiers`}
                     placeholder="No modifiers"
                     pending={p?.kind === 'save'}
                     disabled={p?.kind === 'remove'}
-                    value={shown}
+                    value={displayedModifiers}
                     options={allMods.map((m) => ({
                       value: m.name,
-                      label: label(m.name),
+                      label: humanizeName(m.name),
                       description: m.description,
-                      disabled: !mine.includes(m.name),
+                      disabled: !grantableModifiers.includes(m.name),
                     }))}
                     // The API leaves modifiers the viewer can't grant alone, so send only theirs.
                     onChange={(mods) =>
                       void save(
                         h.capability,
-                        mods.filter((m) => mine.includes(m)),
+                        mods.filter((m) => grantableModifiers.includes(m)),
                       )
                     }
                   />
@@ -158,11 +158,11 @@ function AddCapability({
   adding,
   onAdd,
 }: {
-  options: Held[]
+  options: HeldCapability[]
   adding?: Capability
   onAdd: (c: Capability, modifiers: Modifier[]) => void
 }) {
-  const catalog = useCatalog()
+  const catalog = useCapabilityCatalog()
   const [open, setOpen] = useState(false)
   const [capability, setCapability] = useState<Capability>(options[0]!.capability)
   const [modifiers, setModifiers] = useState<Modifier[]>([])
@@ -208,20 +208,20 @@ function AddCapability({
             >
               {options.map((o) => (
                 <option key={o.capability} value={o.capability}>
-                  {label(o.capability)}
+                  {humanizeName(o.capability)}
                 </option>
               ))}
             </select>
             {choice.modifiers.length > 0 && (
               <MultiSelect
-                label={`${label(capability)} modifiers`}
+                label={`${humanizeName(capability)} modifiers`}
                 placeholder="No modifiers"
                 value={modifiers}
                 onChange={setModifiers}
                 disabled={busy}
                 options={choice.modifiers.map((m) => ({
                   value: m,
-                  label: label(m),
+                  label: humanizeName(m),
                   description: catalog.describeModifier(capability, m),
                 }))}
               />
@@ -241,7 +241,7 @@ function CapabilityHead({ capability, children }: { capability: Capability; chil
   return (
     <div className="cap-head">
       <div className="cap-text">
-        <p className="cap-name">{label(capability)}</p>
+        <p className="cap-name">{humanizeName(capability)}</p>
         <Description capability={capability} />
       </div>
       {children}
@@ -250,8 +250,8 @@ function CapabilityHead({ capability, children }: { capability: Capability; chil
 }
 
 function Description({ capability }: { capability: Capability }) {
-  const catalog = useCatalog()
-  const description = catalog.def(capability)?.description
+  const catalog = useCapabilityCatalog()
+  const description = catalog.definitionOf(capability)?.description
   if (description) return <p className="muted small">{description}</p>
   if (!catalog.isPending) return null
   return (
@@ -262,12 +262,12 @@ function Description({ capability }: { capability: Capability }) {
 }
 
 function ModifierChips({ capability, modifiers }: { capability: Capability; modifiers: Modifier[] }) {
-  const catalog = useCatalog()
+  const catalog = useCapabilityCatalog()
   return (
-    <ul className="chips" aria-label={`${label(capability)} modifiers`}>
+    <ul className="chips" aria-label={`${humanizeName(capability)} modifiers`}>
       {modifiers.map((m) => (
         <li key={m} className="chip" title={catalog.describeModifier(capability, m)}>
-          {label(m)}
+          {humanizeName(m)}
         </li>
       ))}
     </ul>

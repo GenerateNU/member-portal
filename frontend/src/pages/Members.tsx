@@ -4,10 +4,10 @@ import { Link } from 'react-router'
 import { errorMessage, listUsers, listUsersInfiniteQueryKey } from '../api/client'
 import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
-import { label } from '../capabilities'
+import { humanizeName } from '../capabilities'
 import { SearchIcon, XIcon } from '../icons'
-import { userName } from '../names'
-import { Loading, Skeleton, Spinner } from '../Skeleton'
+import { memberDisplayName } from '../names'
+import { SkeletonGroup, Skeleton, Spinner } from '../Skeleton'
 
 const PAGE_SIZE = 20
 
@@ -16,10 +16,10 @@ const SEARCH_DELAY_MS = 250
 export function Members() {
   const { state } = useAuth()
   const [search, setSearch] = useState('')
-  const q = useDebounced(search.trim(), SEARCH_DELAY_MS)
+  const debouncedSearch = useDebounced(search.trim(), SEARCH_DELAY_MS)
 
-  const query = { q: q || undefined, limit: PAGE_SIZE }
-  const users = useInfiniteQuery({
+  const query = { q: debouncedSearch || undefined, limit: PAGE_SIZE }
+  const usersQuery = useInfiniteQuery({
     queryKey: listUsersInfiniteQueryKey({ query }),
     queryFn: async ({ pageParam, signal }) =>
       (await listUsers({ query: { ...query, offset: pageParam }, signal, throwOnError: true })).data,
@@ -32,12 +32,12 @@ export function Members() {
   // Offset paging can repeat someone if a member joins between pages: show each once.
   const members = useMemo(() => {
     const seen = new Set<number>()
-    return (users.data?.pages ?? []).flatMap((p) => p.users).filter((u) => !seen.has(u.id) && seen.add(u.id))
-  }, [users.data])
+    return (usersQuery.data?.pages ?? []).flatMap((p) => p.users).filter((u) => !seen.has(u.id) && seen.add(u.id))
+  }, [usersQuery.data])
 
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = users
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = usersQuery
   // Typing hasn't paused yet, or the new search's first page is still loading.
-  const searching = search.trim() !== q || (users.isFetching && users.isPlaceholderData)
+  const searching = search.trim() !== debouncedSearch || (usersQuery.isFetching && usersQuery.isPlaceholderData)
 
   const input = useRef<HTMLInputElement>(null)
   const sentinel = useRef<HTMLDivElement>(null)
@@ -100,17 +100,17 @@ export function Members() {
             )
           )}
         </div>
-        {users.isPending ? (
+        {usersQuery.isPending ? (
           <MembersSkeleton />
-        ) : users.isError && !users.data ? (
-          <p className="error">{errorMessage(users.error)}</p>
+        ) : usersQuery.isError && !usersQuery.data ? (
+          <p className="error">{errorMessage(usersQuery.error)}</p>
         ) : members.length === 0 ? (
-          <p className="muted">{q ? `No members match “${q}”.` : 'No members yet.'}</p>
+          <p className="muted">{debouncedSearch ? `No members match “${debouncedSearch}”.` : 'No members yet.'}</p>
         ) : (
           <>
-            <ul className="member-list fade-in" aria-busy={users.isPlaceholderData} data-stale={users.isPlaceholderData || undefined}>
+            <ul className="member-list fade-in" aria-busy={usersQuery.isPlaceholderData} data-stale={usersQuery.isPlaceholderData || undefined}>
               {members.map((u) => {
-                const name = userName(u)
+                const name = memberDisplayName(u)
                 const caps = u.grants.filter((g) => !g.modifier)
                 return (
                   <li key={u.id}>
@@ -127,7 +127,7 @@ export function Members() {
                         {u.expired && <span className="chip chip-warn">Expired</span>}
                         {caps.map((g) => (
                           <span key={g.capability} className="chip">
-                            {label(g.capability)}
+                            {humanizeName(g.capability)}
                           </span>
                         ))}
                       </span>
@@ -137,9 +137,9 @@ export function Members() {
               })}
             </ul>
             {isFetchingNextPage && <MembersSkeleton rows={3} />}
-            {users.isFetchNextPageError && (
+            {usersQuery.isFetchNextPageError && (
               <p className="error">
-                {errorMessage(users.error)}{' '}
+                {errorMessage(usersQuery.error)}{' '}
                 <button type="button" className="link" onClick={() => void fetchNextPage()}>
                   Try again
                 </button>
@@ -166,7 +166,7 @@ const SKELETON_WIDTHS = ['9rem', '7rem', '10rem', '8rem']
 
 function MembersSkeleton({ rows = 4 }: { rows?: number }) {
   return (
-    <Loading label="Loading members">
+    <SkeletonGroup label="Loading members">
       <ul className="member-list">
         {Array.from({ length: rows }, (_, i) => (
           <li key={i}>
@@ -184,6 +184,6 @@ function MembersSkeleton({ rows = 4 }: { rows?: number }) {
           </li>
         ))}
       </ul>
-    </Loading>
+    </SkeletonGroup>
   )
 }

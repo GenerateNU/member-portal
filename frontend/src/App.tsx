@@ -4,8 +4,8 @@ import { Brand } from './Brand'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { Members } from './pages/Members'
-import { Profile } from './pages/Profile'
-import { UserProfile } from './pages/UserProfile'
+import { MyProfile } from './pages/MyProfile'
+import { MemberProfile } from './pages/MemberProfile'
 import { Sidebar } from './Sidebar'
 
 export default function App() {
@@ -16,10 +16,10 @@ export default function App() {
           <Route path="/login" element={<Login />} />
         </Route>
 
-        <Route element={<RequireAuth />}>
+        <Route element={<SignedInLayout />}>
           <Route index element={<Home />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/profile/:userId" element={<UserProfile />} />
+          <Route path="/profile" element={<MyProfile />} />
+          <Route path="/profile/:userId" element={<MemberProfile />} />
           <Route path="/members" element={<Members />} />
         </Route>
 
@@ -35,11 +35,11 @@ function safeNext(next: string | null) {
   return next
 }
 
-function RequireAuth() {
+function SignedInLayout() {
   const { state } = useAuth()
   const location = useLocation()
 
-  if (state.status === 'loading') return <Loading />
+  if (state.status === 'loading') return <FullPageLoader />
   if (state.status === 'error') return <LoadError message={state.message} />
   if (state.status === 'signed-out') {
     const here = location.pathname + location.search + location.hash
@@ -60,7 +60,7 @@ function SignedOutLayout() {
   const { state } = useAuth()
   const [params] = useSearchParams()
 
-  if (state.status === 'loading') return <Loading />
+  if (state.status === 'loading') return <FullPageLoader />
   if (state.status === 'error') return <LoadError message={state.message} />
   if (state.status === 'signed-in') return <Navigate to={safeNext(params.get('next'))} replace />
 
@@ -90,7 +90,7 @@ function SignedOutLayout() {
   )
 }
 
-function Loading() {
+function FullPageLoader() {
   return (
     <main className="center">
       <span className="loader" role="status" aria-label="Loading">

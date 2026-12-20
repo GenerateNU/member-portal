@@ -7,7 +7,7 @@ interface __BaseEnv_Env {
 	SUPABASE_PUBLISHABLE_KEY: "sb_publishable_yI5BggBiGBpPH8X3KL12DA_K0VDMaSi";
 	PORTAL_API_URL: "https://appportal-background-5p7fv.ondigitalocean.app";
 	PORTAL_URL: "https://portal.generatenu.com";
-	BOOTSTRAP_ADMINS: "";
+	ALWAYS_ADMIN_EMAILS: "";
 	DATABASE_URL: string;
 	API_CONTAINER: DurableObjectNamespace<import("./src/index").ApiContainer>;
 }
@@ -23,7 +23,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "APP_ENV" | "SUPABASE_URL" | "SUPABASE_PUBLISHABLE_KEY" | "PORTAL_API_URL" | "PORTAL_URL" | "BOOTSTRAP_ADMINS" | "DATABASE_URL">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "APP_ENV" | "SUPABASE_URL" | "SUPABASE_PUBLISHABLE_KEY" | "PORTAL_API_URL" | "PORTAL_URL" | "ALWAYS_ADMIN_EMAILS" | "DATABASE_URL">> {}
 }
 declare module "*.txt" {
 	const value: string;

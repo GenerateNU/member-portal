@@ -28,7 +28,7 @@
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_yI5BggBiGBpPH8X3KL12DA_K0VDMaSi",
     "PORTAL_API_URL": "https://appportal-background-5p7fv.ondigitalocean.app",
     "PORTAL_URL": "https://portal.generatenu.com",
-    "BOOTSTRAP_ADMINS": ""
+    "ALWAYS_ADMIN_EMAILS": ""
   },
   "secrets": { "required": ["DATABASE_URL"] }
 }

@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/josh-torre/member-portal/api/internal/access"
+	"github.com/josh-torre/member-portal/api/internal/capability"
 )
 
 var ErrNUIDTaken = errors.New("NUID belongs to another user")
@@ -37,7 +37,7 @@ func (s *Store) EnsureUser(ctx context.Context, supabaseID, email string) (int64
 	return id, err
 }
 
-func (s *Store) SyncProfile(ctx context.Context, id int64, nuid, fullName string) error {
+func (s *Store) SavePortalProfile(ctx context.Context, id int64, nuid, fullName string) error {
 	_, err := s.pool.Exec(ctx,
 		`UPDATE users SET nuid = NULLIF($2, ''), full_name = NULLIF($3, '')
 		 WHERE id = $1 AND (nuid IS DISTINCT FROM NULLIF($2, '') OR full_name IS DISTINCT FROM NULLIF($3, ''))`,
@@ -58,7 +58,7 @@ func (s *Store) SetExpiry(ctx context.Context, id int64, expiresAt *time.Time) (
 	return tag.RowsAffected() == 1, err
 }
 
-func (s *Store) Grants(ctx context.Context, userID int64) (grants []access.Grant, expired bool, err error) {
+func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.Permission, expired bool, err error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT u.expires_at IS NOT NULL AND u.expires_at <= now(), g.capability, g.modifier
 		 FROM users u LEFT JOIN capability_grants g ON g.user_id = u.id
@@ -73,17 +73,17 @@ func (s *Store) Grants(ctx context.Context, userID int64) (grants []access.Grant
 			return nil, false, err
 		}
 		if c != nil {
-			grants = append(grants, access.Grant{Capability: access.Capability(*c), Modifier: access.Modifier(*m)})
+			grants = append(grants, capability.Permission{Capability: capability.Capability(*c), Modifier: capability.Modifier(*m)})
 		}
 	}
 	return grants, expired, rows.Err()
 }
 
 type Grant struct {
-	Capability access.Capability `json:"capability"`
-	Modifier   access.Modifier   `json:"modifier,omitempty" doc:"Absent for the capability itself."`
-	GrantedBy  *int64            `json:"grantedBy,omitempty" doc:"users.id of who granted it."`
-	GrantedAt  time.Time         `json:"grantedAt"`
+	Capability capability.Capability `json:"capability"`
+	Modifier   capability.Modifier   `json:"modifier,omitempty" doc:"Absent for the capability itself."`
+	GrantedBy  *int64                `json:"grantedBy,omitempty" doc:"users.id of who granted it."`
+	GrantedAt  time.Time             `json:"grantedAt"`
 }
 
 type User struct {
@@ -127,7 +127,7 @@ func (s *Store) GetUser(ctx context.Context, id int64) (User, error) {
 		return User{}, err
 	}
 	for _, g := range grants {
-		if access.Valid(g.Capability, g.Modifier) {
+		if capability.InList(g.Capability, g.Modifier) {
 			u.Grants = append(u.Grants, g)
 		}
 	}
@@ -205,7 +205,7 @@ func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User,
 		if err := rows.Scan(&userID, &g.Capability, &g.Modifier, &g.GrantedBy, &g.GrantedAt); err != nil {
 			return nil, false, err
 		}
-		if i, ok := index[userID]; ok && access.Valid(g.Capability, g.Modifier) {
+		if i, ok := index[userID]; ok && capability.InList(g.Capability, g.Modifier) {
 			users[i].Grants = append(users[i].Grants, g)
 		}
 	}
@@ -222,7 +222,7 @@ func (s *Store) UserExists(ctx context.Context, id int64) (bool, error) {
 	return ok, err
 }
 
-func (s *Store) PutGrant(ctx context.Context, userID int64, c access.Capability, m access.Modifier, grantedBy int64) (Grant, error) {
+func (s *Store) AddGrant(ctx context.Context, userID int64, c capability.Capability, m capability.Modifier, grantedBy int64) (Grant, error) {
 	var g Grant
 	err := s.pool.QueryRow(ctx,
 		`INSERT INTO capability_grants (user_id, capability, modifier, granted_by)
@@ -240,15 +240,15 @@ func (s *Store) PutGrant(ctx context.Context, userID int64, c access.Capability,
 	return g, err
 }
 
-func (s *Store) DeleteGrant(ctx context.Context, userID int64, c access.Capability, m access.Modifier) (bool, error) {
+func (s *Store) DeleteGrant(ctx context.Context, userID int64, c capability.Capability, m capability.Modifier) (bool, error) {
 	tag, err := s.pool.Exec(ctx,
 		`DELETE FROM capability_grants
 		 WHERE user_id = $1 AND capability = $2 AND ($3 = '' OR modifier = $3)`, userID, c, m)
 	return tag.RowsAffected() > 0, err
 }
 
-// SetCapability grants c and sets its modifiers within managed to exactly want.
-func (s *Store) SetCapability(ctx context.Context, userID int64, c access.Capability, want, managed []access.Modifier, grantedBy int64) error {
+// SetCapabilityModifiers grants c and sets its modifiers within editableModifiers to exactly modifiers.
+func (s *Store) SetCapabilityModifiers(ctx context.Context, userID int64, c capability.Capability, modifiers, editableModifiers []capability.Modifier, grantedBy int64) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -263,19 +263,19 @@ func (s *Store) SetCapability(ctx context.Context, userID int64, c access.Capabi
 	if _, err := tx.Exec(ctx,
 		`DELETE FROM capability_grants
 		 WHERE user_id = $1 AND capability = $2 AND modifier = ANY($3) AND NOT modifier = ANY($4)`,
-		userID, c, modifierNames(managed), modifierNames(want)); err != nil {
+		userID, c, modifierNames(editableModifiers), modifierNames(modifiers)); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO capability_grants (user_id, capability, modifier, granted_by)
 		 SELECT $1, $2, m, $3 FROM unnest($4::text[]) AS m
-		 ON CONFLICT DO NOTHING`, userID, c, grantedBy, modifierNames(want)); err != nil {
+		 ON CONFLICT DO NOTHING`, userID, c, grantedBy, modifierNames(modifiers)); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
 }
 
-func modifierNames(mods []access.Modifier) []string {
+func modifierNames(mods []capability.Modifier) []string {
 	out := make([]string, len(mods))
 	for i, m := range mods {
 		out[i] = string(m)
@@ -285,13 +285,13 @@ func modifierNames(mods []access.Modifier) []string {
 
 var testUsers = []struct {
 	supabaseID, email, nuid, fullName string
-	grants                            []access.Grant
+	grants                            []capability.Permission
 }{
 	{"00000000-0000-0000-0000-000000000002", "ada@generatenu.test", "000000002", "Ada Lovelace", nil},
-	{"00000000-0000-0000-0000-000000000003", "grace@generatenu.test", "000000003", "Grace Hopper", []access.Grant{
-		{Capability: access.EditCapabilities},
-		{Capability: access.FinanceDashboard},
-		{Capability: access.FinanceDashboard, Modifier: access.CreateClaims},
+	{"00000000-0000-0000-0000-000000000003", "grace@generatenu.test", "000000003", "Grace Hopper", []capability.Permission{
+		{Capability: capability.EditCapabilities},
+		{Capability: capability.FinanceDashboard},
+		{Capability: capability.FinanceDashboard, Modifier: capability.CreateClaims},
 	}},
 }
 

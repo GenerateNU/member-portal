@@ -78,7 +78,7 @@ func TestSupabaseAuthenticator(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if u.SupabaseID != "user-123" || u.Email != "a@b.c" || u.Token != tok || u.TestUser {
+		if u.SupabaseID != "user-123" || u.Email != "a@b.c" || u.Token != tok || u.IsTestUser {
 			t.Fatalf("unexpected user: %+v", u)
 		}
 	})
@@ -108,7 +108,7 @@ func without(c jwt.MapClaims, k string) jwt.MapClaims     { delete(c, k); return
 
 func TestTestModeAuthenticator(t *testing.T) {
 	u, err := TestModeAuthenticator{}.Authenticate(context.Background(), "")
-	if err != nil || !u.TestUser || u.SupabaseID != TestUser.SupabaseID {
+	if err != nil || !u.IsTestUser || u.SupabaseID != TestModeUser.SupabaseID {
 		t.Fatalf("got %+v, %v", u, err)
 	}
 }

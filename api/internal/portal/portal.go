@@ -30,7 +30,7 @@ func NewClient(baseURL string) *Client {
 	return &Client{baseURL: baseURL, http: &http.Client{Timeout: 10 * time.Second}}
 }
 
-func (c *Client) Me(ctx context.Context, token string) (*Profile, error) {
+func (c *Client) ProfileForToken(ctx context.Context, token string) (*Profile, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/users/me", nil)
 	if err != nil {
 		return nil, err

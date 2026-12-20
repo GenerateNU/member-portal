@@ -10,7 +10,7 @@ import {
   type AuthConfig,
   type CurrentUser,
 } from './api/client'
-import { catalogOptions } from './capabilities'
+import { capabilityCatalogOptions } from './capabilities'
 
 export type SignedOutReason = 'expired' | 'signed-out'
 
@@ -24,7 +24,7 @@ type AuthContextValue = {
   state: AuthState
   signIn: (email: string, password: string) => Promise<string | null>
   signOut: () => Promise<void>
-  updateUser: (patch: Partial<CurrentUser>) => void
+  patchCurrentUserLocally: (patch: Partial<CurrentUser>) => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const hadSession = useRef(false)
   const signingOut = useRef(false)
 
-  const toSignedOut = useCallback((config: AuthConfig) => {
+  const showSignedOut = useCallback((config: AuthConfig) => {
     const reason: SignedOutReason | undefined = signingOut.current
       ? 'signed-out'
       : hadSession.current
@@ -83,23 +83,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     )
   }, [queryClient])
 
-  const expire = useCallback(
+  const endRejectedSession = useCallback(
     (config: AuthConfig) => {
-      toSignedOut(config)
+      showSignedOut(config)
       void supabaseClient?.auth.signOut({ scope: 'local' })
     },
-    [toSignedOut],
+    [showSignedOut],
   )
 
   const loadUser = useCallback(
     async (config: AuthConfig) => {
-      void queryClient.prefetchQuery(catalogOptions())
+      void queryClient.prefetchQuery(capabilityCatalogOptions())
       const { data, error, response } = await getMe()
       if (data) setState({ status: 'signed-in', config, user: data, avatarUrl: await findAvatarUrl(data) })
-      else if (response?.status === 401) expire(config)
+      else if (response?.status === 401) endRejectedSession(config)
       else setState({ status: 'error', message: errorMessage(error, 'Could not load your account') })
     },
-    [expire, queryClient],
+    [endRejectedSession, queryClient],
   )
 
   useEffect(() => {
@@ -121,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const client = getSupabase(config)
       setSupabase(client)
       setTokenProvider(async () => (await client.auth.getSession()).data.session?.access_token ?? null)
-      setUnauthorizedHandler(() => expire(config))
+      setUnauthorizedHandler(() => endRejectedSession(config))
 
       const { data } = client.auth.onAuthStateChange((event, session) => {
         if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') return
@@ -129,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Defer: Supabase holds a lock during this callback, and loadUser reads the session.
         setTimeout(() => {
           if (session) void loadUser(config)
-          else toSignedOut(config)
+          else showSignedOut(config)
         })
       })
       unsubscribe = () => data.subscription.unsubscribe()
@@ -139,7 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       unsubscribe()
       setUnauthorizedHandler(() => {})
     }
-  }, [loadUser, expire, toSignedOut])
+  }, [loadUser, endRejectedSession, showSignedOut])
 
   const signIn = useCallback(
     async (email: string, password: string) => {
@@ -157,10 +157,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) signingOut.current = false
   }, [supabase])
 
-  const updateUser = useCallback((patch: Partial<CurrentUser>) => {
+  const patchCurrentUserLocally = useCallback((patch: Partial<CurrentUser>) => {
     setState((prev) => (prev.status === 'signed-in' ? { ...prev, user: { ...prev.user, ...patch } } : prev))
   }, [])
 
-  const value = useMemo(() => ({ state, signIn, signOut, updateUser }), [state, signIn, signOut, updateUser])
+  const value = useMemo(() => ({ state, signIn, signOut, patchCurrentUserLocally }), [state, signIn, signOut, patchCurrentUserLocally])
   return <AuthContext value={value}>{children}</AuthContext>
 }

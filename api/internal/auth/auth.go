@@ -15,13 +15,13 @@ type User struct {
 	ID         int64
 	Email      string
 	Token      string
-	TestUser   bool
+	IsTestUser bool
 }
 
-var TestUser = User{
+var TestModeUser = User{
 	SupabaseID: "00000000-0000-0000-0000-000000000001",
 	Email:      "dev@generatenu.test",
-	TestUser:   true,
+	IsTestUser: true,
 }
 
 var ErrInvalidToken = errors.New("invalid or expired token")
@@ -32,7 +32,7 @@ func WithUser(ctx context.Context, u *User) context.Context {
 	return context.WithValue(ctx, ctxKey{}, u)
 }
 
-func FromContext(ctx context.Context) (*User, bool) {
+func UserFromContext(ctx context.Context) (*User, bool) {
 	u, ok := ctx.Value(ctxKey{}).(*User)
 	return u, ok && u != nil
 }
@@ -44,7 +44,7 @@ type Authenticator interface {
 type TestModeAuthenticator struct{}
 
 func (TestModeAuthenticator) Authenticate(context.Context, string) (*User, error) {
-	u := TestUser
+	u := TestModeUser
 	return &u, nil
 }
 

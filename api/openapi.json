@@ -37,6 +37,38 @@
         ],
         "type": "object"
       },
+      "CapabilityDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "default": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "modifiers": {
+            "items": {
+              "$ref": "#/components/schemas/ModifierDefinition"
+            },
+            "type": "array"
+          },
+          "name": {
+            "enum": [
+              "access_admin",
+              "edit_capabilities",
+              "finance_dashboard"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "modifiers",
+          "default"
+        ],
+        "type": "object"
+      },
       "CurrentUser": {
         "additionalProperties": false,
         "properties": {
@@ -52,7 +84,7 @@
           "capabilities": {
             "description": "What the user may do: their grants plus defaults, or nothing once the account has expired. A modifier is listed only while its capability is held.",
             "items": {
-              "$ref": "#/components/schemas/Held"
+              "$ref": "#/components/schemas/HeldCapability"
             },
             "type": "array"
           },
@@ -70,7 +102,7 @@
           "grantable": {
             "description": "What the user may grant to or revoke from others: everything with access_admin, what they hold with edit_capabilities, otherwise nothing.",
             "items": {
-              "$ref": "#/components/schemas/Held"
+              "$ref": "#/components/schemas/HeldCapability"
             },
             "type": "array"
           },
@@ -103,38 +135,6 @@
           "testUser",
           "capabilities",
           "grantable"
-        ],
-        "type": "object"
-      },
-      "Def": {
-        "additionalProperties": false,
-        "properties": {
-          "default": {
-            "type": "boolean"
-          },
-          "description": {
-            "type": "string"
-          },
-          "modifiers": {
-            "items": {
-              "$ref": "#/components/schemas/ModifierDef"
-            },
-            "type": "array"
-          },
-          "name": {
-            "enum": [
-              "access_admin",
-              "edit_capabilities",
-              "finance_dashboard"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "description",
-          "modifiers",
-          "default"
         ],
         "type": "object"
       },
@@ -360,7 +360,7 @@
         ],
         "type": "object"
       },
-      "Held": {
+      "HeldCapability": {
         "additionalProperties": false,
         "properties": {
           "capability": {
@@ -388,7 +388,7 @@
         ],
         "type": "object"
       },
-      "ModifierDef": {
+      "ModifierDefinition": {
         "additionalProperties": false,
         "properties": {
           "description": {
@@ -563,13 +563,13 @@
         ],
         "type": "object"
       },
-      "UserDetail": {
+      "UserWithCapabilities": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/api/schemas/UserDetail.json"
+              "https://example.com/api/schemas/UserWithCapabilities.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -578,7 +578,7 @@
           "capabilities": {
             "description": "What the user holds right now: their grants plus defaults, or nothing once the account has expired.",
             "items": {
-              "$ref": "#/components/schemas/Held"
+              "$ref": "#/components/schemas/HeldCapability"
             },
             "type": "array"
           },
@@ -720,7 +720,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Def"
+                    "$ref": "#/components/schemas/CapabilityDefinition"
                   },
                   "type": "array"
                 }
@@ -1024,7 +1024,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserDetail"
+                  "$ref": "#/components/schemas/UserWithCapabilities"
                 }
               }
             },
@@ -1136,7 +1136,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserDetail"
+                  "$ref": "#/components/schemas/UserWithCapabilities"
                 }
               }
             },

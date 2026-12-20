@@ -24,6 +24,13 @@ export type AuthConfig = {
     testMode: boolean;
 };
 
+export type CapabilityDefinition = {
+    default: boolean;
+    description: string;
+    modifiers: Array<ModifierDefinition>;
+    name: 'access_admin' | 'edit_capabilities' | 'finance_dashboard';
+};
+
 export type CurrentUser = {
     /**
      * A URL to the JSON Schema for this object.
@@ -32,7 +39,7 @@ export type CurrentUser = {
     /**
      * What the user may do: their grants plus defaults, or nothing once the account has expired. A modifier is listed only while its capability is held.
      */
-    capabilities: Array<Held>;
+    capabilities: Array<HeldCapability>;
     email: string;
     expired: boolean;
     /**
@@ -42,7 +49,7 @@ export type CurrentUser = {
     /**
      * What the user may grant to or revoke from others: everything with access_admin, what they hold with edit_capabilities, otherwise nothing.
      */
-    grantable: Array<Held>;
+    grantable: Array<HeldCapability>;
     /**
      * This app's user id.
      */
@@ -60,13 +67,6 @@ export type CurrentUser = {
      * True when TEST_MODE is on and this is the built-in dev user.
      */
     testUser: boolean;
-};
-
-export type Def = {
-    default: boolean;
-    description: string;
-    modifiers: Array<ModifierDef>;
-    name: 'access_admin' | 'edit_capabilities' | 'finance_dashboard';
 };
 
 export type ErrorDetail = {
@@ -165,12 +165,12 @@ export type Health = {
     testMode: boolean;
 };
 
-export type Held = {
+export type HeldCapability = {
     capability: 'access_admin' | 'edit_capabilities' | 'finance_dashboard';
     modifiers: Array<'create_claims' | 'manage_claims'>;
 };
 
-export type ModifierDef = {
+export type ModifierDefinition = {
     description: string;
     name: 'create_claims' | 'manage_claims';
 };
@@ -239,7 +239,7 @@ export type User = {
     supabaseId: string;
 };
 
-export type UserDetail = {
+export type UserWithCapabilities = {
     /**
      * A URL to the JSON Schema for this object.
      */
@@ -247,7 +247,7 @@ export type UserDetail = {
     /**
      * What the user holds right now: their grants plus defaults, or nothing once the account has expired.
      */
-    capabilities: Array<Held>;
+    capabilities: Array<HeldCapability>;
     createdAt: string;
     email?: string;
     expired: boolean;
@@ -307,7 +307,7 @@ export type CurrentUserWritable = {
     /**
      * What the user may do: their grants plus defaults, or nothing once the account has expired. A modifier is listed only while its capability is held.
      */
-    capabilities: Array<Held>;
+    capabilities: Array<HeldCapability>;
     email: string;
     expired: boolean;
     /**
@@ -317,7 +317,7 @@ export type CurrentUserWritable = {
     /**
      * What the user may grant to or revoke from others: everything with access_admin, what they hold with edit_capabilities, otherwise nothing.
      */
-    grantable: Array<Held>;
+    grantable: Array<HeldCapability>;
     /**
      * This app's user id.
      */
@@ -440,11 +440,11 @@ export type UserWritable = {
     supabaseId: string;
 };
 
-export type UserDetailWritable = {
+export type UserWithCapabilitiesWritable = {
     /**
      * What the user holds right now: their grants plus defaults, or nothing once the account has expired.
      */
-    capabilities: Array<Held>;
+    capabilities: Array<HeldCapability>;
     createdAt: string;
     email?: string;
     expired: boolean;
@@ -529,7 +529,7 @@ export type ListCapabilitiesResponses = {
     /**
      * OK
      */
-    200: Array<Def>;
+    200: Array<CapabilityDefinition>;
 };
 
 export type ListCapabilitiesResponse = ListCapabilitiesResponses[keyof ListCapabilitiesResponses];
@@ -709,7 +709,7 @@ export type GetUserResponses = {
     /**
      * OK
      */
-    200: UserDetail;
+    200: UserWithCapabilities;
 };
 
 export type GetUserResponse = GetUserResponses[keyof GetUserResponses];
@@ -753,7 +753,7 @@ export type SetCapabilityResponses = {
     /**
      * OK
      */
-    200: UserDetail;
+    200: UserWithCapabilities;
 };
 
 export type SetCapabilityResponse = SetCapabilityResponses[keyof SetCapabilityResponses];
