@@ -135,7 +135,7 @@ export const listUsersQueryKey = (options?: Options<ListUsersData>) => createQue
  *
  * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.
  *
- * Requires the access_admin capability or the grant_any_capability capability or the edit_roles capability.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability.
  */
 export const listUsersOptions = (options?: Options<ListUsersData>) => queryOptions<ListUsersResponse, ListUsersError, ListUsersResponse, ReturnType<typeof listUsersQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -186,7 +186,7 @@ export const listUsersInfiniteQueryKey = (options?: Options<ListUsersData>): Que
  *
  * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.
  *
- * Requires the access_admin capability or the grant_any_capability capability or the edit_roles capability.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability.
  */
 export const listUsersInfiniteOptions = (options?: Options<ListUsersData>) => {
     const opts = infiniteQueryOptions<ListUsersResponse, ListUsersError, InfiniteData<ListUsersResponse>, QueryKey<Options<ListUsersData>>, number | Pick<QueryKey<Options<ListUsersData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
@@ -218,7 +218,7 @@ export const getUserQueryKey = (options: Options<GetUserData>) => createQueryKey
 /**
  * One user, with their grants and what they hold
  *
- * Requires the access_admin capability or the grant_any_capability capability or the edit_roles capability.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability.
  */
 export const getUserOptions = (options: Options<GetUserData>) => queryOptions<GetUserResponse, GetUserError, GetUserResponse, ReturnType<typeof getUserQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -315,7 +315,7 @@ export const listCapabilityHistoryInfiniteOptions = (options: Options<ListCapabi
  *
  * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Accounts holding access_admin or grant_any_capability never expire: they can't be given an expiry, and granting either capability clears one.
  *
- * Requires the access_admin capability.
+ * Requires the access_admin capability or the edit_account_expiry capability.
  */
 export const setAccountExpiryMutation = (options?: Partial<Options<SetAccountExpiryData>>): UseMutationOptions<SetAccountExpiryResponse, SetAccountExpiryError, Options<SetAccountExpiryData>> => {
     const mutationOptions: UseMutationOptions<SetAccountExpiryResponse, SetAccountExpiryError, Options<SetAccountExpiryData>> = {

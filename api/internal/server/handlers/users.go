@@ -17,7 +17,7 @@ import (
 )
 
 var memberViewers = []capability.Requirement{
-	capability.AccessAdmin, capability.GrantAnyCapability, capability.EditRoles,
+	capability.AccessAdmin, capability.GrantAnyCapability, capability.EditAccountExpiry, capability.EditRoles,
 }
 
 func (h *handlers) registerUsers(api huma.API) {
@@ -39,7 +39,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Errors:      []int{http.StatusNotFound},
 	}, memberViewers...), h.getUser)
 
-	huma.Register(api, middleware.WithCapability(huma.Operation{
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "set-account-expiry",
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/expiry",
@@ -47,7 +47,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Description: "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. " + adminsNeverExpireNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
-	}, capability.AccessAdmin), h.setAccountExpiry)
+	}, capability.AccessAdmin, capability.EditAccountExpiry), h.setAccountExpiry)
 
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "set-role",

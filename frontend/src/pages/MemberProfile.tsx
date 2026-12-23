@@ -5,8 +5,9 @@ import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList } from '../CapabilityList'
 import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
-import { canGrantCapabilities, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
-import { RoleSelect } from '../Membership'
+import { canGrantCapabilities, grantsIncludeAdmin, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
+import { describeExpiry } from '../accountExpiry'
+import { AccountExpiryEditor, RoleSelect } from '../Membership'
 import { ROLE_LABELS } from '../roles'
 import { SkeletonGroup, Skeleton } from '../Skeleton'
 import { memberDisplayName } from '../names'
@@ -42,6 +43,7 @@ export function MemberProfile() {
   const name = memberDisplayName(user)
   const canGrant = canGrantCapabilities(me)
   const canEditRole = holdsAnyCapability(me, 'access_admin', 'edit_roles')
+  const canEditExpiry = holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !grantsIncludeAdmin(user.grants)
   // Once an account expires it holds nothing, but its grants are kept: show those, so they can still be edited.
   const shownCapabilities = user.expired ? heldCapabilitiesFromGrants(user.grants) : user.capabilities
 
@@ -79,20 +81,18 @@ export function MemberProfile() {
         <dl className="membership">
           <dt>Role</dt>
           <dd>{canEditRole ? <RoleSelect user={user} /> : ROLE_LABELS[user.role]}</dd>
+          <dt>Expiry</dt>
+          <dd>{canEditExpiry ? <AccountExpiryEditor user={user} /> : describeExpiry(user)}</dd>
         </dl>
       </section>
 
       <section className="card stack fade-in">
         <h2>Access</h2>
-        {user.expired ? (
+        {user.expired && (
           <p className="notice">
             This account expired on {new Date(user.expiresAt!).toLocaleDateString()}, so none of this counts until
             it is renewed.
           </p>
-        ) : (
-          user.expiresAt && (
-            <p className="muted small">This account expires on {new Date(user.expiresAt).toLocaleDateString()}.</p>
-          )
         )}
         {canGrant ? (
           <CapabilityEditor userId={user.id} held={shownCapabilities} grants={user.grants} />
@@ -149,14 +149,16 @@ function MemberProfileSkeleton() {
           <section className="card stack">
             <h2>Membership</h2>
             <dl>
-              <div className="skeleton-dl-row">
-                <dt className="skeleton-line">
-                  <Skeleton width="3rem" height="0.875rem" />
-                </dt>
-                <dd className="skeleton-line">
-                  <Skeleton width="6rem" height="0.875rem" />
-                </dd>
-              </div>
+              {['6rem', '8rem'].map((w, i) => (
+                <div key={i} className="skeleton-dl-row">
+                  <dt className="skeleton-line">
+                    <Skeleton width="3rem" height="0.875rem" />
+                  </dt>
+                  <dd className="skeleton-line">
+                    <Skeleton width={w} height="0.875rem" />
+                  </dd>
+                </div>
+              ))}
             </dl>
           </section>
           <section className="card stack">
