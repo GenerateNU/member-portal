@@ -4,7 +4,9 @@ import { errorMessage, getUserOptions } from '../api/client'
 import { CapabilityEditor, CapabilityList } from '../CapabilityList'
 import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
-import { canManageUsers, heldCapabilitiesFromGrants } from '../capabilities'
+import { canGrantCapabilities, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
+import { RoleSelect } from '../Membership'
+import { ROLE_LABELS } from '../roles'
 import { SkeletonGroup, Skeleton } from '../Skeleton'
 import { memberDisplayName } from '../names'
 import { ChevronLeftIcon } from '../icons'
@@ -37,7 +39,8 @@ export function MemberProfile() {
 
   const user = query.data
   const name = memberDisplayName(user)
-  const canGrant = canManageUsers(me)
+  const canGrant = canGrantCapabilities(me)
+  const canEditRole = holdsAnyCapability(me, 'access_admin', 'edit_roles')
   // Once an account expires it holds nothing, but its grants are kept: show those, so they can still be edited.
   const shownCapabilities = user.expired ? heldCapabilitiesFromGrants(user.grants) : user.capabilities
 
@@ -67,6 +70,14 @@ export function MemberProfile() {
           )}
           <dt>Joined</dt>
           <dd>{new Date(user.createdAt).toLocaleDateString()}</dd>
+        </dl>
+      </section>
+
+      <section className="card stack fade-in">
+        <h2>Membership</h2>
+        <dl className="membership">
+          <dt>Role</dt>
+          <dd>{canEditRole ? <RoleSelect user={user} /> : ROLE_LABELS[user.role]}</dd>
         </dl>
       </section>
 
@@ -131,6 +142,19 @@ function MemberProfileSkeleton() {
                   </dd>
                 </div>
               ))}
+            </dl>
+          </section>
+          <section className="card stack">
+            <h2>Membership</h2>
+            <dl>
+              <div className="skeleton-dl-row">
+                <dt className="skeleton-line">
+                  <Skeleton width="3rem" height="0.875rem" />
+                </dt>
+                <dd className="skeleton-line">
+                  <Skeleton width="6rem" height="0.875rem" />
+                </dd>
+              </div>
             </dl>
           </section>
           <section className="card stack">
