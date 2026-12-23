@@ -10,6 +10,14 @@ import (
 	"github.com/joho/godotenv"
 )
 
+// Public values: the portal ships them to every browser.
+const (
+	DefaultSupabaseURL            = "https://tctzajwaudffmixpppqk.supabase.co"
+	DefaultSupabasePublishableKey = "sb_publishable_yI5BggBiGBpPH8X3KL12DA_K0VDMaSi"
+	DefaultPortalAPIURL           = "https://appportal-background-5p7fv.ondigitalocean.app"
+	DefaultPortalURL              = "https://portal.generatenu.com"
+)
+
 type Config struct {
 	AppEnv string
 	Port   string
@@ -19,6 +27,13 @@ type Config struct {
 	DatabaseURL string
 	LocalDBDir  string
 	LocalDBPort uint32
+
+	SupabaseURL            string
+	SupabasePublishableKey string
+	PortalAPIURL           string
+	PortalURL              string
+
+	AlwaysAdminEmails []string
 }
 
 func (c Config) IsProduction() bool { return c.AppEnv == "production" }
@@ -40,12 +55,17 @@ func Load() (Config, error) {
 	}
 
 	cfg := Config{
-		AppEnv:      get("APP_ENV", "development"),
-		Port:        get("PORT", "8080"),
-		TestMode:    parseBool(os.Getenv("TEST_MODE")),
-		DatabaseURL: os.Getenv("DATABASE_URL"),
-		LocalDBDir:  get("LOCAL_DB_DIR", ".devdata/postgres"),
-		LocalDBPort: uint32(port),
+		AppEnv:                 get("APP_ENV", "development"),
+		Port:                   get("PORT", "8080"),
+		TestMode:               parseBool(os.Getenv("TEST_MODE")),
+		DatabaseURL:            os.Getenv("DATABASE_URL"),
+		LocalDBDir:             get("LOCAL_DB_DIR", ".devdata/postgres"),
+		LocalDBPort:            uint32(port),
+		SupabaseURL:            strings.TrimRight(get("SUPABASE_URL", DefaultSupabaseURL), "/"),
+		SupabasePublishableKey: get("SUPABASE_PUBLISHABLE_KEY", DefaultSupabasePublishableKey),
+		PortalAPIURL:           strings.TrimRight(get("PORTAL_API_URL", DefaultPortalAPIURL), "/"),
+		PortalURL:              strings.TrimRight(get("PORTAL_URL", DefaultPortalURL), "/"),
+		AlwaysAdminEmails:      parseEmails(os.Getenv("ALWAYS_ADMIN_EMAILS")),
 	}
 	return cfg, cfg.validate()
 }
@@ -65,6 +85,16 @@ func get(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func parseEmails(s string) []string {
+	var out []string
+	for _, e := range strings.Split(s, ",") {
+		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 func parseBool(s string) bool {

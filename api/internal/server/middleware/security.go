@@ -1,0 +1,73 @@
+package middleware
+
+import (
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/josh-torre/member-portal/api/internal/capability"
+)
+
+const BearerAuth = "bearer"
+
+const capabilityRequirementsKey = "capability"
+
+var secured = []map[string][]string{{BearerAuth: {}}}
+
+func WithAuth(op huma.Operation) huma.Operation {
+	op.Security = secured
+	op.Errors = appendUnique(op.Errors, http.StatusUnauthorized)
+	return op
+}
+
+func WithCapability(op huma.Operation, r capability.Requirement) huma.Operation {
+	return WithAnyCapability(op, r)
+}
+
+func WithAnyCapability(op huma.Operation, reqs ...capability.Requirement) huma.Operation {
+	for _, r := range reqs {
+		if p := r.Permission(); !capability.InList(p.Capability, p.Modifier) {
+			panic(fmt.Sprintf("WithCapability: %q/%q is not in the catalog", p.Capability, p.Modifier))
+		}
+	}
+	op = WithAuth(op)
+	if op.Metadata == nil {
+		op.Metadata = map[string]any{}
+	}
+	op.Metadata[capabilityRequirementsKey] = reqs
+	op.Description = strings.TrimSpace(op.Description + "\n\nRequires " + DescribeRequirements(reqs) + ".")
+	op.Errors = appendUnique(op.Errors, http.StatusForbidden)
+	return op
+}
+
+func requiresAuth(op *huma.Operation) bool {
+	for _, req := range op.Security {
+		if _, ok := req[BearerAuth]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+func capabilityRequirements(op *huma.Operation) ([]capability.Requirement, bool) {
+	reqs, ok := op.Metadata[capabilityRequirementsKey].([]capability.Requirement)
+	return reqs, ok
+}
+
+func DescribeRequirements(reqs []capability.Requirement) string {
+	parts := make([]string, len(reqs))
+	for i, r := range reqs {
+		parts[i] = r.Permission().String()
+	}
+	return strings.Join(parts, " or ")
+}
+
+func appendUnique(codes []int, code int) []int {
+	if slices.Contains(codes, code) {
+		return codes
+	}
+	return append(codes, code)
+}

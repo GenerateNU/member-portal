@@ -1,6 +1,6 @@
 # Member Portal
 
-Go API (Huma on Fiber) and Postgres.
+Go API (Huma on Fiber) and Postgres. Sign-in uses Generate portal (portal.generatenu.com) accounts.
 
 ```
 api/        Go API
@@ -17,13 +17,24 @@ Go 1.27+, [Bun](https://bun.sh).
 bun run dev:api    # API on :8080
 ```
 
-The first run creates `.env` from `.env.example` with `TEST_MODE=true`, which runs an embedded Postgres in `api/.devdata` when `DATABASE_URL` is empty. Delete `api/.devdata` to reset it. Set `TEST_MODE=false` and a `DATABASE_URL` to use your own Postgres.
+The first run creates `.env` from `.env.example` with `TEST_MODE=true`, which skips auth (every request is `dev@generatenu.test`), and runs an embedded Postgres in `api/.devdata` when `DATABASE_URL` is empty. Delete `api/.devdata` to reset it. Set `TEST_MODE=false` and a `DATABASE_URL` to test real sign-in.
 
 API docs: http://localhost:8080/api/docs. Every rebuild writes the spec to `api/openapi.json`.
 
 ```sh
 cd api && go test ./...
 ```
+
+## Auth and access
+
+Clients sign in against the portal's Supabase project and send the access token as a bearer token. The API verifies it against the project's JWKS. Wrap a route in `middleware.WithAuth(...)` and read the caller with `auth.UserFromContext(ctx)`.
+
+Access is granted per user as capabilities (e.g. `finance_dashboard`) with optional modifiers (e.g. `manage_claims`), which only count while the capability is held. Portal roles are ignored.
+
+- Define capabilities in `api/internal/capability/catalog.go`; grants live in `capability_grants`.
+- A requirement is a capability (`capability.FinanceDashboard`) or a capability with a modifier (`capability.FinanceDashboard.WithModifier(capability.ManageClaims)`). Guard routes with `middleware.WithCapability(op, req)` / `middleware.WithAnyCapability(op, reqs...)`, check inside handlers with `h.requireCapability(ctx, req)`, or test a set with `set.Has(req)`.
+- Expired accounts (`users.expires_at`) hold no capabilities.
+- `ALWAYS_ADMIN_EMAILS` (comma-separated emails, set in the environment, not the database) always hold `access_admin`.
 
 ## Database
 
