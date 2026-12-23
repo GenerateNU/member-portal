@@ -48,6 +48,51 @@ func (h *handlers) registerGrants(api huma.API) {
 		DefaultStatus: http.StatusNoContent,
 		Errors:        []int{http.StatusNotFound},
 	}, capability.AccessAdmin, capability.GrantAnyCapability), h.revokeCapability)
+
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+		OperationID: "list-capability-history",
+		Method:      http.MethodGet,
+		Path:        "/api/users/{userId}/capability-history",
+		Summary:     "Every grant and revoke of a user's capabilities, newest first, a page at a time",
+		Description: "Requests that changed nothing are not recorded. Revoking a capability records a revoke for each of its modifiers too.",
+		Tags:        []string{"Access"},
+		Errors:      []int{http.StatusNotFound},
+	}, capability.AccessAdmin, capability.GrantAnyCapability), h.listCapabilityHistory)
+}
+
+type CapabilityHistoryInput struct {
+	UserID int64 `path:"userId" minimum:"1"`
+	Before int64 `query:"before" minimum:"1" doc:"Only events older than this one: the previous page's nextBefore. Leave out for the newest."`
+	Limit  int   `query:"limit" minimum:"1" maximum:"100" default:"50" doc:"Page size."`
+}
+
+type CapabilityHistoryPage struct {
+	Events     []store.CapabilityGrantEvent `json:"events" nullable:"false"`
+	NextBefore *int64                       `json:"nextBefore,omitempty" doc:"Pass as before for the next page. Absent on the last page."`
+}
+
+type CapabilityHistoryOutput struct{ Body CapabilityHistoryPage }
+
+func (h *handlers) listCapabilityHistory(ctx context.Context, in *CapabilityHistoryInput) (*CapabilityHistoryOutput, error) {
+	if err := h.requireUserExists(ctx, in.UserID); err != nil {
+		return nil, err
+	}
+	var before *int64
+	if in.Before > 0 {
+		before = &in.Before
+	}
+	events, more, err := h.deps.Store.CapabilityHistory(ctx, in.UserID, before, in.Limit)
+	if err != nil {
+		return nil, err
+	}
+	page := CapabilityHistoryPage{Events: events}
+	if page.Events == nil {
+		page.Events = []store.CapabilityGrantEvent{}
+	}
+	if more {
+		page.NextBefore = &events[len(events)-1].ID
+	}
+	return &CapabilityHistoryOutput{Body: page}, nil
 }
 
 type GrantRequest struct {
@@ -82,7 +127,7 @@ func (h *handlers) grantCapability(ctx context.Context, in *GrantInput) (*GrantO
 	}
 
 	me, _ := auth.UserFromContext(ctx)
-	g, err := h.deps.Store.AddGrant(ctx, in.UserID, req.Capability, req.Modifier, me.ID)
+	g, err := h.deps.Store.AddGrant(ctx, in.UserID, req.Capability, req.Modifier, store.ChangedByMember(me.ID))
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +157,7 @@ func (h *handlers) setCapability(ctx context.Context, in *SetCapabilityInput) (*
 	}
 
 	me, _ := auth.UserFromContext(ctx)
-	if err := h.deps.Store.SetCapabilityModifiers(ctx, in.UserID, c, want, me.ID); err != nil {
+	if err := h.deps.Store.SetCapabilityModifiers(ctx, in.UserID, c, want, store.ChangedByMember(me.ID)); err != nil {
 		return nil, err
 	}
 	if err := h.clearExpiryOnAdminGrant(ctx, in.UserID, capability.Permission{Capability: c}); err != nil {
@@ -135,7 +180,8 @@ func (h *handlers) revokeCapability(ctx context.Context, in *RevokeInput) (*stru
 	if err := h.requireUserExists(ctx, in.UserID); err != nil {
 		return nil, err
 	}
-	ok, err := h.deps.Store.DeleteGrant(ctx, in.UserID, in.Capability, in.Modifier)
+	me, _ := auth.UserFromContext(ctx)
+	ok, err := h.deps.Store.DeleteGrant(ctx, in.UserID, in.Capability, in.Modifier, store.ChangedByMember(me.ID))
 	if err != nil {
 		return nil, err
 	}

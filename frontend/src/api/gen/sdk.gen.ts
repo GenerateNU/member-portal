@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetAuthConfigData, GetAuthConfigErrors, GetAuthConfigResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetUserData, GetUserErrors, GetUserResponses, GrantCapabilityData, GrantCapabilityErrors, GrantCapabilityResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListUsersData, ListUsersErrors, ListUsersResponses, RevokeCapabilityData, RevokeCapabilityErrors, RevokeCapabilityResponses, SetAccountExpiryData, SetAccountExpiryErrors, SetAccountExpiryResponses, SetCapabilityData, SetCapabilityErrors, SetCapabilityResponses, SetPreferredNameData, SetPreferredNameErrors, SetPreferredNameResponses, SetRoleData, SetRoleErrors, SetRoleResponses } from './types.gen';
+import type { GetAuthConfigData, GetAuthConfigErrors, GetAuthConfigResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetUserData, GetUserErrors, GetUserResponses, GrantCapabilityData, GrantCapabilityErrors, GrantCapabilityResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListCapabilityHistoryData, ListCapabilityHistoryErrors, ListCapabilityHistoryResponses, ListUsersData, ListUsersErrors, ListUsersResponses, RevokeCapabilityData, RevokeCapabilityErrors, RevokeCapabilityResponses, SetAccountExpiryData, SetAccountExpiryErrors, SetAccountExpiryResponses, SetCapabilityData, SetCapabilityErrors, SetCapabilityResponses, SetPreferredNameData, SetPreferredNameErrors, SetPreferredNameResponses, SetRoleData, SetRoleErrors, SetRoleResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -98,6 +98,19 @@ export const setCapability = <ThrowOnError extends boolean = false>(options: Opt
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Every grant and revoke of a user's capabilities, newest first, a page at a time
+ *
+ * Requests that changed nothing are not recorded. Revoking a capability records a revoke for each of its modifiers too.
+ *
+ * Requires the access_admin capability or the grant_any_capability capability.
+ */
+export const listCapabilityHistory = <ThrowOnError extends boolean = false>(options: Options<ListCapabilityHistoryData, ThrowOnError>): RequestResult<ListCapabilityHistoryResponses, ListCapabilityHistoryErrors, ThrowOnError> => (options.client ?? client).get<ListCapabilityHistoryResponses, ListCapabilityHistoryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/users/{userId}/capability-history',
+    ...options
 });
 
 /**
