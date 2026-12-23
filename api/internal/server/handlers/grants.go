@@ -15,13 +15,15 @@ import (
 
 const whoCanGrantNote = "Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it."
 
+const adminGrantClearsExpiryNote = "Granting access_admin or grant_any_capability clears the user's account expiry."
+
 func (h *handlers) registerGrants(api huma.API) {
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "grant-capability",
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/grants",
 		Summary:     "Grant a capability or one of its modifiers",
-		Description: "Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. " + whoCanGrantNote,
+		Description: "Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. " + whoCanGrantNote + " " + adminGrantClearsExpiryNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
 	}, capability.AccessAdmin, capability.GrantAnyCapability), h.grantCapability)
@@ -31,7 +33,7 @@ func (h *handlers) registerGrants(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/capabilities/{capability}",
 		Summary:     "Grant a capability with exactly these modifiers",
-		Description: "Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. " + whoCanGrantNote,
+		Description: "Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. " + whoCanGrantNote + " " + adminGrantClearsExpiryNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
 	}, capability.AccessAdmin, capability.GrantAnyCapability), h.setCapability)
@@ -129,6 +131,9 @@ func (h *handlers) grantCapability(ctx context.Context, in *GrantInput) (*GrantO
 	if err != nil {
 		return nil, err
 	}
+	if err := h.clearExpiryOnAdminGrant(ctx, in.UserID, capability.Permission{Capability: req.Capability, Modifier: req.Modifier}); err != nil {
+		return nil, err
+	}
 	return &GrantOutput{Body: g}, nil
 }
 
@@ -153,6 +158,9 @@ func (h *handlers) setCapability(ctx context.Context, in *SetCapabilityInput) (*
 
 	me, _ := auth.UserFromContext(ctx)
 	if err := h.deps.Store.SetCapabilityModifiers(ctx, in.UserID, c, want, store.ChangedByMember(me.ID)); err != nil {
+		return nil, err
+	}
+	if err := h.clearExpiryOnAdminGrant(ctx, in.UserID, capability.Permission{Capability: c}); err != nil {
 		return nil, err
 	}
 	d, err := h.userWithCapabilities(ctx, in.UserID)
@@ -181,4 +189,12 @@ func (h *handlers) revokeCapability(ctx context.Context, in *RevokeInput) (*stru
 		return nil, huma.Error404NotFound("the user does not have that grant")
 	}
 	return nil, nil
+}
+
+func (h *handlers) clearExpiryOnAdminGrant(ctx context.Context, userID int64, granted capability.Permission) error {
+	if !capability.GrantsIncludeAdmin([]capability.Permission{granted}) {
+		return nil
+	}
+	_, err := h.deps.Store.SetExpiry(ctx, userID, nil)
+	return err
 }

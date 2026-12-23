@@ -28,7 +28,7 @@ export type CapabilityDefinition = {
     default: boolean;
     description: string;
     modifiers: Array<ModifierDefinition>;
-    name: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
+    name: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
 };
 
 export type CapabilityGrantEvent = {
@@ -162,7 +162,7 @@ export type Grant = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
@@ -183,7 +183,7 @@ export type GrantRequest = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
@@ -201,7 +201,7 @@ export type Health = {
 };
 
 export type HeldCapability = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
     modifiers: Array<'create_claims' | 'manage_claims'>;
 };
 
@@ -438,7 +438,7 @@ export type ExpiryInputBodyWritable = {
 };
 
 export type GrantWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
@@ -455,7 +455,7 @@ export type GrantWritable = {
 };
 
 export type GrantRequestWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
@@ -794,7 +794,7 @@ export type SetCapabilityData = {
     body: SetCapabilityInputBodyWritable;
     path: {
         userId: number;
-        capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
     };
     query?: never;
     url: '/api/users/{userId}/capabilities/{capability}';
@@ -935,7 +935,7 @@ export type RevokeCapabilityData = {
         userId: number;
     };
     query: {
-        capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
         /**
          * Leave out to revoke the capability and all its modifiers.
          */

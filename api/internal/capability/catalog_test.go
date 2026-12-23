@@ -21,3 +21,21 @@ func TestInList(t *testing.T) {
 		}
 	}
 }
+
+func TestGrantsIncludeAdmin(t *testing.T) {
+	cases := []struct {
+		grants []Permission
+		want   bool
+	}{
+		{nil, false},
+		{[]Permission{{FinanceDashboard, ""}, {EditAccountExpiry, ""}}, false},
+		{[]Permission{{AccessAdmin, ""}}, true},
+		{[]Permission{{FinanceDashboard, ""}, {GrantAnyCapability, ""}}, true},
+		{[]Permission{{AccessAdmin, "not_a_modifier"}}, false},
+	}
+	for _, c := range cases {
+		if got := GrantsIncludeAdmin(c.grants); got != c.want {
+			t.Errorf("GrantsIncludeAdmin(%v) = %v", c.grants, got)
+		}
+	}
+}

@@ -4,7 +4,6 @@ import { Link } from 'react-router'
 import { errorMessage, listUsers, listUsersInfiniteQueryKey } from '../api/client'
 import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
-import { humanizeName } from '../capabilities'
 import { SearchIcon, XIcon } from '../icons'
 import { memberDisplayName } from '../names'
 import { ROLE_LABELS } from '../roles'
@@ -112,7 +111,6 @@ export function Members() {
             <ul className="member-list fade-in" aria-busy={usersQuery.isPlaceholderData} data-stale={usersQuery.isPlaceholderData || undefined}>
               {members.map((u) => {
                 const name = memberDisplayName(u)
-                const caps = u.grants.filter((g) => !g.modifier)
                 return (
                   <li key={u.id}>
                     <Link to={u.id === state.user.id ? '/profile' : `/profile/${u.id}`} className="member">
@@ -127,14 +125,17 @@ export function Members() {
                           {u.email && name !== u.email && ` · ${u.email}`}
                         </span>
                       </span>
-                      <span className="chips">
-                        {u.expired && <span className="chip chip-warn">Expired</span>}
-                        {caps.map((g) => (
-                          <span key={g.capability} className="chip">
-                            {humanizeName(g.capability)}
-                          </span>
-                        ))}
-                      </span>
+                      {u.expiresAt && (
+                        <span className="chips">
+                          {u.expired ? (
+                            <span className="chip chip-warn">Expired</span>
+                          ) : (
+                            <span className="chip" title="When this account stops holding capabilities">
+                              Expires {new Date(u.expiresAt).toLocaleDateString()}
+                            </span>
+                          )}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 )

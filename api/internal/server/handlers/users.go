@@ -17,7 +17,7 @@ import (
 )
 
 var memberViewers = []capability.Requirement{
-	capability.AccessAdmin, capability.GrantAnyCapability, capability.EditRoles,
+	capability.AccessAdmin, capability.GrantAnyCapability, capability.EditAccountExpiry, capability.EditRoles,
 }
 
 func (h *handlers) registerUsers(api huma.API) {
@@ -39,15 +39,15 @@ func (h *handlers) registerUsers(api huma.API) {
 		Errors:      []int{http.StatusNotFound},
 	}, memberViewers...), h.getUser)
 
-	huma.Register(api, middleware.WithCapability(huma.Operation{
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "set-account-expiry",
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/expiry",
 		Summary:     "Set or clear when a user's account expires",
-		Description: "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later.",
+		Description: "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. " + adminsNeverExpireNote,
 		Tags:        []string{"Access"},
-		Errors:      []int{http.StatusNotFound},
-	}, capability.AccessAdmin), h.setAccountExpiry)
+		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
+	}, capability.AccessAdmin, capability.EditAccountExpiry), h.setAccountExpiry)
 
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "set-role",
@@ -139,7 +139,18 @@ type ExpiryInput struct {
 
 type UserOutput struct{ Body store.User }
 
+const adminsNeverExpireNote = "Accounts holding access_admin or grant_any_capability never expire: they can't be given an expiry, and granting either capability clears one."
+
 func (h *handlers) setAccountExpiry(ctx context.Context, in *ExpiryInput) (*UserOutput, error) {
+	if in.Body.ExpiresAt != nil {
+		grants, _, err := h.deps.Store.Grants(ctx, in.UserID)
+		if err != nil {
+			return nil, err
+		}
+		if capability.GrantsIncludeAdmin(grants) {
+			return nil, huma.Error422UnprocessableEntity("admin accounts never expire: revoke access_admin and grant_any_capability first")
+		}
+	}
 	ok, err := h.deps.Store.SetExpiry(ctx, in.UserID, in.Body.ExpiresAt)
 	if err != nil {
 		return nil, err

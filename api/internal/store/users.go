@@ -66,9 +66,9 @@ func (s *Store) SetRole(ctx context.Context, id int64, r role.Role) (bool, error
 
 func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.Permission, expired bool, err error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT u.expires_at IS NOT NULL AND u.expires_at <= now(), g.capability, g.modifier
-		 FROM users u LEFT JOIN capability_grants g ON g.user_id = u.id
-		 WHERE u.id = $1`, userID)
+		`SELECT `+accountExpired+`, g.capability, g.modifier
+		 FROM users LEFT JOIN capability_grants g ON g.user_id = users.id
+		 WHERE users.id = $1`, userID)
 	if err != nil {
 		return nil, false, err
 	}
@@ -107,8 +107,21 @@ type User struct {
 	Grants        []Grant    `json:"grants" nullable:"false" doc:"Capabilities no longer in the catalog are left out."`
 }
 
-const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, expires_at,
-	expires_at IS NOT NULL AND expires_at <= now(), created_at`
+var accountExpired = `(users.expires_at IS NOT NULL AND users.expires_at <= now() AND NOT EXISTS (
+	SELECT 1 FROM capability_grants admin_grant
+	WHERE admin_grant.user_id = users.id AND admin_grant.modifier = ''
+	  AND admin_grant.capability = ANY('{` + adminCapabilityNames() + `}')))`
+
+func adminCapabilityNames() string {
+	names := make([]string, len(capability.AdminCapabilities))
+	for i, c := range capability.AdminCapabilities {
+		names[i] = string(c)
+	}
+	return strings.Join(names, ",")
+}
+
+var userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, expires_at,
+	` + accountExpired + `, created_at`
 
 func scanUser(r pgx.CollectableRow) (User, error) {
 	u := User{Grants: []Grant{}}
