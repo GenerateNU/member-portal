@@ -13,6 +13,7 @@ import (
 	"github.com/josh-torre/member-portal/api/internal/auth"
 	"github.com/josh-torre/member-portal/api/internal/capability"
 	"github.com/josh-torre/member-portal/api/internal/portal"
+	"github.com/josh-torre/member-portal/api/internal/role"
 	"github.com/josh-torre/member-portal/api/internal/server/middleware"
 	"github.com/josh-torre/member-portal/api/internal/store"
 )
@@ -41,6 +42,7 @@ type CurrentUser struct {
 	SupabaseID    string            `json:"supabaseId"`
 	Email         string            `json:"email"`
 	PreferredName string            `json:"preferredName,omitempty" doc:"Set by the user in this app."`
+	Role          role.Role         `json:"role"`
 	ExpiresAt     *time.Time        `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
 	Expired       bool              `json:"expired"`
 	TestUser      bool              `json:"testUser" doc:"True when TEST_MODE is on and this is the built-in dev user."`
@@ -95,6 +97,7 @@ func (h *handlers) me(ctx context.Context, _ *struct{}) (*MeOutput, error) {
 	if row.PreferredName != nil {
 		out.PreferredName = *row.PreferredName
 	}
+	out.Role = row.Role
 	out.ExpiresAt, out.Expired = row.ExpiresAt, row.Expired && !u.IsTestUser
 
 	set, err := h.deps.CapabilityLookup.CapabilitiesOf(ctx, u)

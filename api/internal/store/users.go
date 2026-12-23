@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/josh-torre/member-portal/api/internal/capability"
+	"github.com/josh-torre/member-portal/api/internal/role"
 )
 
 var ErrNUIDTaken = errors.New("NUID belongs to another user")
@@ -58,6 +59,11 @@ func (s *Store) SetExpiry(ctx context.Context, id int64, expiresAt *time.Time) (
 	return tag.RowsAffected() == 1, err
 }
 
+func (s *Store) SetRole(ctx context.Context, id int64, r role.Role) (bool, error) {
+	tag, err := s.pool.Exec(ctx, `UPDATE users SET role = $2 WHERE id = $1`, id, r)
+	return tag.RowsAffected() == 1, err
+}
+
 func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.Permission, expired bool, err error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT u.expires_at IS NOT NULL AND u.expires_at <= now(), g.capability, g.modifier
@@ -93,18 +99,19 @@ type User struct {
 	NUID          *string    `json:"nuid,omitempty" doc:"From the portal profile. Absent until the user has one and has loaded the app."`
 	FullName      *string    `json:"fullName,omitempty" doc:"From the portal profile."`
 	PreferredName *string    `json:"preferredName,omitempty" doc:"Set by the user in this app."`
+	Role          role.Role  `json:"role"`
 	ExpiresAt     *time.Time `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
 	Expired       bool       `json:"expired"`
 	CreatedAt     time.Time  `json:"createdAt"`
 	Grants        []Grant    `json:"grants" nullable:"false" doc:"Capabilities no longer in the catalog are left out."`
 }
 
-const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, expires_at,
+const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, expires_at,
 	expires_at IS NOT NULL AND expires_at <= now(), created_at`
 
 func scanUser(r pgx.CollectableRow) (User, error) {
 	u := User{Grants: []Grant{}}
-	return u, r.Scan(&u.ID, &u.SupabaseID, &u.Email, &u.NUID, &u.FullName, &u.PreferredName,
+	return u, r.Scan(&u.ID, &u.SupabaseID, &u.Email, &u.NUID, &u.FullName, &u.PreferredName, &u.Role,
 		&u.ExpiresAt, &u.Expired, &u.CreatedAt)
 }
 
@@ -285,10 +292,11 @@ func modifierNames(mods []capability.Modifier) []string {
 
 var testUsers = []struct {
 	supabaseID, email, nuid, fullName string
+	role                              role.Role
 	grants                            []capability.Permission
 }{
-	{"00000000-0000-0000-0000-000000000002", "ada@generatenu.test", "000000002", "Ada Lovelace", nil},
-	{"00000000-0000-0000-0000-000000000003", "grace@generatenu.test", "000000003", "Grace Hopper", []capability.Permission{
+	{"00000000-0000-0000-0000-000000000002", "ada@generatenu.test", "000000002", "Ada Lovelace", role.Lead, nil},
+	{"00000000-0000-0000-0000-000000000003", "grace@generatenu.test", "000000003", "Grace Hopper", role.Director, []capability.Permission{
 		{Capability: capability.EditCapabilities},
 		{Capability: capability.FinanceDashboard},
 		{Capability: capability.FinanceDashboard, Modifier: capability.CreateClaims},
@@ -299,8 +307,8 @@ func (s *Store) SeedTestUsers(ctx context.Context) error {
 	for _, u := range testUsers {
 		var id int64
 		err := s.pool.QueryRow(ctx,
-			`INSERT INTO users (supabase_id, email, nuid, full_name) VALUES ($1, $2, $3, $4)
-			 ON CONFLICT DO NOTHING RETURNING id`, u.supabaseID, u.email, u.nuid, u.fullName,
+			`INSERT INTO users (supabase_id, email, nuid, full_name, role) VALUES ($1, $2, $3, $4, $5)
+			 ON CONFLICT DO NOTHING RETURNING id`, u.supabaseID, u.email, u.nuid, u.fullName, u.role,
 		).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue

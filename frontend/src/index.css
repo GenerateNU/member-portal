@@ -206,6 +206,9 @@ button.link:hover { color: var(--blue); }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0.75rem 0 0; }
 dt { color: var(--muted); }
 dd { margin: 0; }
+.membership { align-items: baseline; row-gap: 0.75rem; }
+.membership-field { gap: 0.5rem; max-width: 28rem; }
+.membership-field select { width: 100%; }
 
 .tag {
   font: 700 0.75rem/1 var(--font-mono);

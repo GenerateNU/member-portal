@@ -7,6 +7,7 @@ import { Avatar } from '../Avatar'
 import { humanizeName } from '../capabilities'
 import { SearchIcon, XIcon } from '../icons'
 import { memberDisplayName } from '../names'
+import { ROLE_LABELS } from '../roles'
 import { SkeletonGroup, Skeleton, Spinner } from '../Skeleton'
 
 const PAGE_SIZE = 20
@@ -121,7 +122,10 @@ export function Members() {
                           {name}
                           {u.id === state.user.id && <span className="muted small"> (you)</span>}
                         </span>
-                        {u.email && name !== u.email && <span className="muted small">{u.email}</span>}
+                        <span className="muted small">
+                          {ROLE_LABELS[u.role]}
+                          {u.email && name !== u.email && ` · ${u.email}`}
+                        </span>
                       </span>
                       <span className="chips">
                         {u.expired && <span className="chip chip-warn">Expired</span>}

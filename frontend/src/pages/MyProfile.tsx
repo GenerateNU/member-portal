@@ -5,6 +5,7 @@ import { CapabilityList } from '../CapabilityList'
 import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
 import { currentUserDisplayName } from '../names'
+import { ROLE_LABELS } from '../roles'
 
 export function MyProfile() {
   const { state, patchCurrentUserLocally } = useAuth()
@@ -45,6 +46,8 @@ export function MyProfile() {
             <dd>{profile.full_name}</dd>
             <dt>NUID</dt>
             <dd>{profile.nuid}</dd>
+            <dt>Role</dt>
+            <dd>{ROLE_LABELS[user.role]}</dd>
             {profile.major && (
               <>
                 <dt>Major</dt>

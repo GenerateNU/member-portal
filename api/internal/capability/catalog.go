@@ -14,6 +14,7 @@ type (
 const (
 	AccessAdmin      Capability = "access_admin"
 	EditCapabilities Capability = "edit_capabilities"
+	EditRoles        Capability = "edit_roles"
 
 	// Example only; nothing checks it yet.
 	FinanceDashboard Capability = "finance_dashboard"
@@ -42,6 +43,11 @@ var List = []Definition{
 	{
 		Name:        EditCapabilities,
 		Description: "Edit other users' capabilities from their profile. Only what you hold yourself can be handed out or taken away.",
+		Modifiers:   []ModifierDefinition{},
+	},
+	{
+		Name:        EditRoles,
+		Description: "See members and set their role from their profile.",
 		Modifiers:   []ModifierDefinition{},
 	},
 	{
