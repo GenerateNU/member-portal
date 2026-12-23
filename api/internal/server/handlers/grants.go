@@ -1,0 +1,154 @@
+package handlers
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/josh-torre/member-portal/api/internal/auth"
+	"github.com/josh-torre/member-portal/api/internal/capability"
+	"github.com/josh-torre/member-portal/api/internal/server/middleware"
+	"github.com/josh-torre/member-portal/api/internal/store"
+)
+
+const whoCanGrantNote = "Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it."
+
+const adminGrantClearsExpiryNote = "Granting access_admin or grant_any_capability clears the user's account expiry."
+
+func (h *handlers) registerGrants(api huma.API) {
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+		OperationID: "grant-capability",
+		Method:      http.MethodPut,
+		Path:        "/api/users/{userId}/grants",
+		Summary:     "Grant a capability or one of its modifiers",
+		Description: "Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. " + whoCanGrantNote + " " + adminGrantClearsExpiryNote,
+		Tags:        []string{"Access"},
+		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
+	}, capability.AccessAdmin, capability.GrantAnyCapability), h.grantCapability)
+
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+		OperationID: "set-capability",
+		Method:      http.MethodPut,
+		Path:        "/api/users/{userId}/capabilities/{capability}",
+		Summary:     "Grant a capability with exactly these modifiers",
+		Description: "Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. " + whoCanGrantNote + " " + adminGrantClearsExpiryNote,
+		Tags:        []string{"Access"},
+		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
+	}, capability.AccessAdmin, capability.GrantAnyCapability), h.setCapability)
+
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+		OperationID:   "revoke-capability",
+		Method:        http.MethodDelete,
+		Path:          "/api/users/{userId}/grants",
+		Summary:       "Revoke a capability or one of its modifiers",
+		Description:   "Revoking a capability also revokes its modifiers. " + whoCanGrantNote,
+		Tags:          []string{"Access"},
+		DefaultStatus: http.StatusNoContent,
+		Errors:        []int{http.StatusNotFound},
+	}, capability.AccessAdmin, capability.GrantAnyCapability), h.revokeCapability)
+}
+
+type GrantRequest struct {
+	Capability capability.Capability `json:"capability"`
+	Modifier   capability.Modifier   `json:"modifier,omitempty" doc:"Leave out to grant the capability itself."`
+}
+
+type GrantInput struct {
+	UserID int64 `path:"userId" minimum:"1"`
+	Body   GrantRequest
+}
+
+type GrantOutput struct{ Body store.Grant }
+
+func (h *handlers) grantCapability(ctx context.Context, in *GrantInput) (*GrantOutput, error) {
+	req := in.Body
+	if !capability.InList(req.Capability, req.Modifier) {
+		return nil, huma.Error422UnprocessableEntity(fmt.Sprintf("%s is not a modifier of %s", req.Modifier, req.Capability))
+	}
+	if err := h.requireUserExists(ctx, in.UserID); err != nil {
+		return nil, err
+	}
+	if req.Modifier != "" {
+		grants, _, err := h.deps.Store.Grants(ctx, in.UserID)
+		if err != nil {
+			return nil, err
+		}
+		if !capability.HeldFromGrants(grants).Has(req.Capability) {
+			return nil, huma.Error422UnprocessableEntity(
+				fmt.Sprintf("grant %s before its modifier %s", req.Capability, req.Modifier))
+		}
+	}
+
+	me, _ := auth.UserFromContext(ctx)
+	g, err := h.deps.Store.AddGrant(ctx, in.UserID, req.Capability, req.Modifier, me.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.clearExpiryOnAdminGrant(ctx, in.UserID, capability.Permission{Capability: req.Capability, Modifier: req.Modifier}); err != nil {
+		return nil, err
+	}
+	return &GrantOutput{Body: g}, nil
+}
+
+type SetCapabilityInput struct {
+	UserID     int64                 `path:"userId" minimum:"1"`
+	Capability capability.Capability `path:"capability"`
+	Body       struct {
+		Modifiers []capability.Modifier `json:"modifiers" nullable:"false" doc:"The modifiers of the capability the user should hold. Empty for the capability alone."`
+	}
+}
+
+func (h *handlers) setCapability(ctx context.Context, in *SetCapabilityInput) (*UserWithCapabilitiesOutput, error) {
+	c, want := in.Capability, in.Body.Modifiers
+	for _, m := range want {
+		if !capability.InList(c, m) {
+			return nil, huma.Error422UnprocessableEntity(fmt.Sprintf("%s is not a modifier of %s", m, c))
+		}
+	}
+	if err := h.requireUserExists(ctx, in.UserID); err != nil {
+		return nil, err
+	}
+
+	me, _ := auth.UserFromContext(ctx)
+	if err := h.deps.Store.SetCapabilityModifiers(ctx, in.UserID, c, want, me.ID); err != nil {
+		return nil, err
+	}
+	if err := h.clearExpiryOnAdminGrant(ctx, in.UserID, capability.Permission{Capability: c}); err != nil {
+		return nil, err
+	}
+	d, err := h.userWithCapabilities(ctx, in.UserID)
+	if err != nil {
+		return nil, err
+	}
+	return &UserWithCapabilitiesOutput{Body: d}, nil
+}
+
+type RevokeInput struct {
+	UserID     int64                 `path:"userId" minimum:"1"`
+	Capability capability.Capability `query:"capability" required:"true"`
+	Modifier   capability.Modifier   `query:"modifier" doc:"Leave out to revoke the capability and all its modifiers."`
+}
+
+func (h *handlers) revokeCapability(ctx context.Context, in *RevokeInput) (*struct{}, error) {
+	if err := h.requireUserExists(ctx, in.UserID); err != nil {
+		return nil, err
+	}
+	ok, err := h.deps.Store.DeleteGrant(ctx, in.UserID, in.Capability, in.Modifier)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, huma.Error404NotFound("the user does not have that grant")
+	}
+	return nil, nil
+}
+
+func (h *handlers) clearExpiryOnAdminGrant(ctx context.Context, userID int64, granted capability.Permission) error {
+	if !capability.GrantsIncludeAdmin([]capability.Permission{granted}) {
+		return nil
+	}
+	_, err := h.deps.Store.SetExpiry(ctx, userID, nil)
+	return err
+}

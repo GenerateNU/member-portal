@@ -17,7 +17,7 @@ Go 1.27+, [Bun](https://bun.sh).
 bun run dev:api    # API on :8080
 ```
 
-The first run creates `.env` from `.env.example` with `TEST_MODE=true`, which skips auth (every request is `dev@generatenu.test`), and runs an embedded Postgres in `api/.devdata` when `DATABASE_URL` is empty. Delete `api/.devdata` to reset it. Set `TEST_MODE=false` and a `DATABASE_URL` to test real sign-in.
+The first run creates `.env` from `.env.example` with `TEST_MODE=true`, which skips auth (every request is `dev@generatenu.test`), seeds sample users, and runs an embedded Postgres in `api/.devdata` when `DATABASE_URL` is empty. Delete `api/.devdata` to reset it. Set `TEST_MODE=false` and a `DATABASE_URL` to test real sign-in.
 
 API docs: http://localhost:8080/api/docs. Every rebuild writes the spec to `api/openapi.json`.
 
@@ -33,7 +33,9 @@ Access is granted per user as capabilities (e.g. `finance_dashboard`) with optio
 
 - Define capabilities in `api/internal/capability/catalog.go`; grants live in `capability_grants`.
 - A requirement is a capability (`capability.FinanceDashboard`) or a capability with a modifier (`capability.FinanceDashboard.WithModifier(capability.ManageClaims)`). Guard routes with `middleware.WithCapability(op, req)` / `middleware.WithAnyCapability(op, reqs...)`, check inside handlers with `h.requireCapability(ctx, req)`, or test a set with `set.Has(req)`.
+- Only `access_admin` and `grant_any_capability` can grant or revoke capabilities, and either can grant or revoke any of them. Holding a capability does not let you hand it on.
 - Expired accounts (`users.expires_at`) hold no capabilities.
+- Admin accounts (holding `access_admin` or `grant_any_capability`, `capability.AdminCapabilities`) never expire: they can't be given an expiry, granting either clears one, and any stray `expires_at` on them is ignored.
 - `ALWAYS_ADMIN_EMAILS` (comma-separated emails, set in the environment, not the database) always hold `access_admin`.
 
 ## Database

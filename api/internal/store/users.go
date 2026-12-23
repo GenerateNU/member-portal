@@ -53,6 +53,11 @@ func (s *Store) SetPreferredName(ctx context.Context, id int64, name string) err
 	return err
 }
 
+func (s *Store) SetExpiry(ctx context.Context, id int64, expiresAt *time.Time) (bool, error) {
+	tag, err := s.pool.Exec(ctx, `UPDATE users SET expires_at = $2 WHERE id = $1`, id, expiresAt)
+	return tag.RowsAffected() == 1, err
+}
+
 func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.Permission, expired bool, err error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+accountExpired+`, g.capability, g.modifier
@@ -143,3 +148,186 @@ func (s *Store) GetUser(ctx context.Context, id int64) (User, error) {
 }
 
 const grantColumns = `capability, modifier, granted_by, granted_at`
+
+type ListUsersParams struct {
+	Query  string
+	Offset int
+	Limit  int
+}
+
+// Postgres default (0.6) misses one-letter typos in short words: "grce" scores 0.4 against "grace".
+const searchThreshold = "0.4"
+
+func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User, more bool, err error) {
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, false, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	const byName = `coalesce(preferred_name, full_name, email), id`
+	var rows pgx.Rows
+	if q := strings.ToLower(strings.TrimSpace(p.Query)); q == "" {
+		rows, err = tx.Query(ctx,
+			`SELECT `+userColumns+` FROM users ORDER BY `+byName+` LIMIT $1 OFFSET $2`,
+			p.Limit+1, p.Offset)
+	} else {
+		// Transaction-scoped so `<%` (unlike word_similarity(), it can use the trigram index) gets our threshold.
+		if _, err = tx.Exec(ctx, `SELECT set_config('pg_trgm.word_similarity_threshold', $1, true)`, searchThreshold); err != nil {
+			return nil, false, err
+		}
+		rows, err = tx.Query(ctx,
+			`SELECT `+userColumns+` FROM users
+			 WHERE search_text LIKE $2 OR $1 <% search_text
+			 ORDER BY search_text LIKE $2 DESC, word_similarity($1, search_text) DESC, `+byName+`
+			 LIMIT $3 OFFSET $4`,
+			q, "%"+escapeLike(q)+"%", p.Limit+1, p.Offset)
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	users, err = pgx.CollectRows(rows, scanUser)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(users) > p.Limit {
+		users, more = users[:p.Limit], true
+	}
+	if len(users) == 0 {
+		return users, false, nil
+	}
+
+	ids := make([]int64, len(users))
+	index := make(map[int64]int, len(users))
+	for i, u := range users {
+		ids[i] = u.ID
+		index[u.ID] = i
+	}
+	rows, err = tx.Query(ctx,
+		`SELECT user_id, `+grantColumns+` FROM capability_grants WHERE user_id = ANY($1) ORDER BY user_id, capability, modifier`,
+		ids)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			userID int64
+			g      Grant
+		)
+		if err := rows.Scan(&userID, &g.Capability, &g.Modifier, &g.GrantedBy, &g.GrantedAt); err != nil {
+			return nil, false, err
+		}
+		if i, ok := index[userID]; ok && capability.InList(g.Capability, g.Modifier) {
+			users[i].Grants = append(users[i].Grants, g)
+		}
+	}
+	return users, more, rows.Err()
+}
+
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
+func (s *Store) UserExists(ctx context.Context, id int64) (bool, error) {
+	var ok bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, id).Scan(&ok)
+	return ok, err
+}
+
+func (s *Store) AddGrant(ctx context.Context, userID int64, c capability.Capability, m capability.Modifier, grantedBy int64) (Grant, error) {
+	var g Grant
+	err := s.pool.QueryRow(ctx,
+		`INSERT INTO capability_grants (user_id, capability, modifier, granted_by)
+		 VALUES ($1, $2, $3, $4)
+		 ON CONFLICT (user_id, capability, modifier) DO NOTHING
+		 RETURNING `+grantColumns,
+		userID, c, m, grantedBy,
+	).Scan(&g.Capability, &g.Modifier, &g.GrantedBy, &g.GrantedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = s.pool.QueryRow(ctx,
+			`SELECT `+grantColumns+` FROM capability_grants WHERE user_id = $1 AND capability = $2 AND modifier = $3`,
+			userID, c, m,
+		).Scan(&g.Capability, &g.Modifier, &g.GrantedBy, &g.GrantedAt)
+	}
+	return g, err
+}
+
+func (s *Store) DeleteGrant(ctx context.Context, userID int64, c capability.Capability, m capability.Modifier) (bool, error) {
+	tag, err := s.pool.Exec(ctx,
+		`DELETE FROM capability_grants
+		 WHERE user_id = $1 AND capability = $2 AND ($3 = '' OR modifier = $3)`, userID, c, m)
+	return tag.RowsAffected() > 0, err
+}
+
+// SetCapabilityModifiers grants c and sets its modifiers to exactly modifiers.
+func (s *Store) SetCapabilityModifiers(ctx context.Context, userID int64, c capability.Capability, modifiers []capability.Modifier, grantedBy int64) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO capability_grants (user_id, capability, modifier, granted_by)
+		 VALUES ($1, $2, '', $3) ON CONFLICT DO NOTHING`, userID, c, grantedBy); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM capability_grants
+		 WHERE user_id = $1 AND capability = $2 AND modifier <> '' AND NOT modifier = ANY($3)`,
+		userID, c, modifierNames(modifiers)); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO capability_grants (user_id, capability, modifier, granted_by)
+		 SELECT $1, $2, m, $3 FROM unnest($4::text[]) AS m
+		 ON CONFLICT DO NOTHING`, userID, c, grantedBy, modifierNames(modifiers)); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func modifierNames(mods []capability.Modifier) []string {
+	out := make([]string, len(mods))
+	for i, m := range mods {
+		out[i] = string(m)
+	}
+	return out
+}
+
+var testUsers = []struct {
+	supabaseID, email, nuid, fullName string
+	grants                            []capability.Permission
+}{
+	{"00000000-0000-0000-0000-000000000002", "ada@generatenu.test", "000000002", "Ada Lovelace", nil},
+	{"00000000-0000-0000-0000-000000000003", "grace@generatenu.test", "000000003", "Grace Hopper", []capability.Permission{
+		{Capability: capability.GrantAnyCapability},
+		{Capability: capability.FinanceDashboard},
+		{Capability: capability.FinanceDashboard, Modifier: capability.CreateClaims},
+	}},
+}
+
+func (s *Store) SeedTestUsers(ctx context.Context) error {
+	for _, u := range testUsers {
+		var id int64
+		err := s.pool.QueryRow(ctx,
+			`INSERT INTO users (supabase_id, email, nuid, full_name) VALUES ($1, $2, $3, $4)
+			 ON CONFLICT DO NOTHING RETURNING id`, u.supabaseID, u.email, u.nuid, u.fullName,
+		).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		for _, g := range u.grants {
+			if _, err := s.pool.Exec(ctx,
+				`INSERT INTO capability_grants (user_id, capability, modifier) VALUES ($1, $2, $3)`,
+				id, g.Capability, g.Modifier); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
