@@ -56,6 +56,7 @@
             "enum": [
               "access_admin",
               "grant_any_capability",
+              "edit_account_expiry",
               "edit_roles",
               "finance_dashboard"
             ],
@@ -348,6 +349,7 @@
             "enum": [
               "access_admin",
               "grant_any_capability",
+              "edit_account_expiry",
               "edit_roles",
               "finance_dashboard"
             ],
@@ -402,6 +404,7 @@
             "enum": [
               "access_admin",
               "grant_any_capability",
+              "edit_account_expiry",
               "edit_roles",
               "finance_dashboard"
             ],
@@ -465,6 +468,7 @@
             "enum": [
               "access_admin",
               "grant_any_capability",
+              "edit_account_expiry",
               "edit_roles",
               "finance_dashboard"
             ],
@@ -1086,7 +1090,7 @@
     },
     "/api/users": {
       "get": {
-        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.\n\nRequires the access_admin capability or the grant_any_capability capability or the edit_roles capability.",
+        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.\n\nRequires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability.",
         "operationId": "list-users",
         "parameters": [
           {
@@ -1193,7 +1197,7 @@
     },
     "/api/users/{userId}": {
       "get": {
-        "description": "Requires the access_admin capability or the grant_any_capability capability or the edit_roles capability.",
+        "description": "Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability.",
         "operationId": "get-user",
         "parameters": [
           {
@@ -1303,6 +1307,7 @@
               "enum": [
                 "access_admin",
                 "grant_any_capability",
+                "edit_account_expiry",
                 "edit_roles",
                 "finance_dashboard"
               ],
@@ -1510,7 +1515,7 @@
     },
     "/api/users/{userId}/expiry": {
       "put": {
-        "description": "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Accounts holding access_admin or grant_any_capability never expire: they can't be given an expiry, and granting either capability clears one.\n\nRequires the access_admin capability.",
+        "description": "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Accounts holding access_admin or grant_any_capability never expire: they can't be given an expiry, and granting either capability clears one.\n\nRequires the access_admin capability or the edit_account_expiry capability.",
         "operationId": "set-account-expiry",
         "parameters": [
           {
@@ -1631,6 +1636,7 @@
               "enum": [
                 "access_admin",
                 "grant_any_capability",
+                "edit_account_expiry",
                 "edit_roles",
                 "finance_dashboard"
               ],

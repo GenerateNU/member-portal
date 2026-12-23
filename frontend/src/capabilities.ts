@@ -36,9 +36,15 @@ export function holdsAnyCapability(user: CurrentUser, ...capabilities: Capabilit
 }
 
 export function canManageUsers(user: CurrentUser) {
-  return holdsAnyCapability(user, 'access_admin', 'grant_any_capability', 'edit_roles')
+  return holdsAnyCapability(user, 'access_admin', 'grant_any_capability', 'edit_account_expiry', 'edit_roles')
 }
 
 export function canGrantCapabilities(user: CurrentUser) {
   return holdsAnyCapability(user, 'access_admin', 'grant_any_capability')
+}
+
+export const ADMIN_CAPABILITIES: Capability[] = ['access_admin', 'grant_any_capability']
+
+export function grantsIncludeAdmin(grants: Grant[]) {
+  return grants.some((g) => !g.modifier && ADMIN_CAPABILITIES.includes(g.capability))
 }

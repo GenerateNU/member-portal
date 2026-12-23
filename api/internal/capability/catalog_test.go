@@ -28,7 +28,7 @@ func TestGrantsIncludeAdmin(t *testing.T) {
 		want   bool
 	}{
 		{nil, false},
-		{[]Permission{{FinanceDashboard, ""}, {FinanceDashboard, CreateClaims}}, false},
+		{[]Permission{{FinanceDashboard, ""}, {EditAccountExpiry, ""}}, false},
 		{[]Permission{{AccessAdmin, ""}}, true},
 		{[]Permission{{FinanceDashboard, ""}, {GrantAnyCapability, ""}}, true},
 		{[]Permission{{AccessAdmin, "not_a_modifier"}}, false},

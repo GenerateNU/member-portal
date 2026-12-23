@@ -14,6 +14,7 @@ type (
 const (
 	AccessAdmin        Capability = "access_admin"
 	GrantAnyCapability Capability = "grant_any_capability"
+	EditAccountExpiry  Capability = "edit_account_expiry"
 	EditRoles          Capability = "edit_roles"
 
 	// Example only; nothing checks it yet.
@@ -43,6 +44,11 @@ var List = []Definition{
 	{
 		Name:        GrantAnyCapability,
 		Description: "See members, and grant or revoke any capability or modifier from their profile, access_admin and this one included.",
+		Modifiers:   []ModifierDefinition{},
+	},
+	{
+		Name:        EditAccountExpiry,
+		Description: "See members and when their accounts expire, and set or clear that date from their profile. Accounts holding access_admin or grant_any_capability never expire.",
 		Modifiers:   []ModifierDefinition{},
 	},
 	{

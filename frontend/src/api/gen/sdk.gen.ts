@@ -64,7 +64,7 @@ export const setPreferredName = <ThrowOnError extends boolean = false>(options: 
  *
  * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.
  *
- * Requires the access_admin capability or the grant_any_capability capability or the edit_roles capability.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability.
  */
 export const listUsers = <ThrowOnError extends boolean = false>(options?: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -75,7 +75,7 @@ export const listUsers = <ThrowOnError extends boolean = false>(options?: Option
 /**
  * One user, with their grants and what they hold
  *
- * Requires the access_admin capability or the grant_any_capability capability or the edit_roles capability.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability.
  */
 export const getUser = <ThrowOnError extends boolean = false>(options: Options<GetUserData, ThrowOnError>): RequestResult<GetUserResponses, GetUserErrors, ThrowOnError> => (options.client ?? client).get<GetUserResponses, GetUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -118,7 +118,7 @@ export const listCapabilityHistory = <ThrowOnError extends boolean = false>(opti
  *
  * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Accounts holding access_admin or grant_any_capability never expire: they can't be given an expiry, and granting either capability clears one.
  *
- * Requires the access_admin capability.
+ * Requires the access_admin capability or the edit_account_expiry capability.
  */
 export const setAccountExpiry = <ThrowOnError extends boolean = false>(options: Options<SetAccountExpiryData, ThrowOnError>): RequestResult<SetAccountExpiryResponses, SetAccountExpiryErrors, ThrowOnError> => (options.client ?? client).put<SetAccountExpiryResponses, SetAccountExpiryErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

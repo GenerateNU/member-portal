@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
 import {
   errorMessage,
   getUserQueryKey,
   listUsersQueryKey,
+  setAccountExpiryMutation,
   setRoleMutation,
   type User,
 } from './api/client'
@@ -43,4 +45,73 @@ export function RoleSelect({ user }: { user: User }) {
       )}
     </div>
   )
+}
+
+export function AccountExpiryEditor({ user }: { user: User }) {
+  const refetchMember = useRefetchMember(user.id)
+  const [draft, setDraft] = useState<string | null>(null)
+  const setExpiry = useMutation({
+    ...setAccountExpiryMutation(),
+    onSuccess: async () => {
+      await refetchMember()
+      setDraft(null)
+    },
+  })
+  const savedDate = user.expiresAt ? dateInputValue(user.expiresAt) : ''
+  const date = draft ?? savedDate
+  const save = (expiresAt: string | null) =>
+    setExpiry.mutate({ path: { userId: user.id }, body: { expiresAt } })
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (date) save(startOfLocalDay(date))
+  }
+
+  return (
+    <div className="stack membership-field">
+      <form className="row" onSubmit={submit}>
+        <input
+          type="date"
+          aria-label="Account expires on"
+          value={date}
+          disabled={setExpiry.isPending}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <button
+          type="submit"
+          aria-busy={(setExpiry.isPending && setExpiry.variables.body.expiresAt !== null) || undefined}
+          disabled={setExpiry.isPending || !date || date === savedDate}
+        >
+          Save
+        </button>
+        {user.expiresAt && (
+          <button
+            type="button"
+            className="secondary"
+            aria-busy={(setExpiry.isPending && setExpiry.variables.body.expiresAt === null) || undefined}
+            disabled={setExpiry.isPending}
+            onClick={() => save(null)}
+          >
+            Never expire
+          </button>
+        )}
+      </form>
+      {setExpiry.error && (
+        <p className="error" role="alert">
+          {errorMessage(setExpiry.error)}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function dateInputValue(iso: string) {
+  const d = new Date(iso)
+  const twoDigits = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())}`
+}
+
+function startOfLocalDay(dateInput: string) {
+  const [year, month, day] = dateInput.split('-').map(Number)
+  return new Date(year!, month! - 1, day).toISOString()
 }
