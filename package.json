@@ -2,8 +2,18 @@
   "name": "member-portal",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "api/worker"
+  ],
   "scripts": {
     "dev:api": "bun scripts/ensure-env.mjs && cd api && go tool air",
-    "build:api": "cd api && go build -o bin/api ./cmd/api"
-  }
+    "typecheck": "cd api/worker && bun run typecheck",
+    "build:api": "cd api && go build -o bin/api ./cmd/api",
+    "deploy:api": "bun run migrate:production && cd api/worker && bun run deploy",
+    "migrate:production": "bun scripts/migrate-production.mjs"
+  },
+  "trustedDependencies": [
+    "esbuild",
+    "workerd"
+  ]
 }
