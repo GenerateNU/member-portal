@@ -64,7 +64,7 @@ export const setPreferredName = <ThrowOnError extends boolean = false>(options: 
  *
  * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.
  *
- * Requires the access_admin capability or the edit_capabilities capability or the edit_roles capability.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_roles capability.
  */
 export const listUsers = <ThrowOnError extends boolean = false>(options?: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -75,7 +75,7 @@ export const listUsers = <ThrowOnError extends boolean = false>(options?: Option
 /**
  * One user, with their grants and what they hold
  *
- * Requires the access_admin capability or the edit_capabilities capability or the edit_roles capability.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_roles capability.
  */
 export const getUser = <ThrowOnError extends boolean = false>(options: Options<GetUserData, ThrowOnError>): RequestResult<GetUserResponses, GetUserErrors, ThrowOnError> => (options.client ?? client).get<GetUserResponses, GetUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -86,9 +86,9 @@ export const getUser = <ThrowOnError extends boolean = false>(options: Options<G
 /**
  * Grant a capability with exactly these modifiers
  *
- * Grants the capability if the user lacks it, then grants or revokes its modifiers so the ones you may grant match `modifiers`. Modifiers you may not grant are left as they are. Holders of edit_capabilities may only grant or revoke capabilities and modifiers they hold themselves; access_admin may grant or revoke anything.
+ * Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
  *
- * Requires the access_admin capability or the edit_capabilities capability.
+ * Requires the access_admin capability or the grant_any_capability capability.
  */
 export const setCapability = <ThrowOnError extends boolean = false>(options: Options<SetCapabilityData, ThrowOnError>): RequestResult<SetCapabilityResponses, SetCapabilityErrors, ThrowOnError> => (options.client ?? client).put<SetCapabilityResponses, SetCapabilityErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -105,7 +105,7 @@ export const setCapability = <ThrowOnError extends boolean = false>(options: Opt
  *
  * Requests that changed nothing are not recorded. Revoking a capability records a revoke for each of its modifiers too.
  *
- * Requires the access_admin capability or the edit_capabilities capability.
+ * Requires the access_admin capability or the grant_any_capability capability.
  */
 export const listCapabilityHistory = <ThrowOnError extends boolean = false>(options: Options<ListCapabilityHistoryData, ThrowOnError>): RequestResult<ListCapabilityHistoryResponses, ListCapabilityHistoryErrors, ThrowOnError> => (options.client ?? client).get<ListCapabilityHistoryResponses, ListCapabilityHistoryErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -133,9 +133,9 @@ export const setAccountExpiry = <ThrowOnError extends boolean = false>(options: 
 /**
  * Revoke a capability or one of its modifiers
  *
- * Revoking a capability also revokes its modifiers. Holders of edit_capabilities may only grant or revoke capabilities and modifiers they hold themselves; access_admin may grant or revoke anything.
+ * Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
  *
- * Requires the access_admin capability or the edit_capabilities capability.
+ * Requires the access_admin capability or the grant_any_capability capability.
  */
 export const revokeCapability = <ThrowOnError extends boolean = false>(options: Options<RevokeCapabilityData, ThrowOnError>): RequestResult<RevokeCapabilityResponses, RevokeCapabilityErrors, ThrowOnError> => (options.client ?? client).delete<RevokeCapabilityResponses, RevokeCapabilityErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -146,9 +146,9 @@ export const revokeCapability = <ThrowOnError extends boolean = false>(options: 
 /**
  * Grant a capability or one of its modifiers
  *
- * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Holders of edit_capabilities may only grant or revoke capabilities and modifiers they hold themselves; access_admin may grant or revoke anything.
+ * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
  *
- * Requires the access_admin capability or the edit_capabilities capability.
+ * Requires the access_admin capability or the grant_any_capability capability.
  */
 export const grantCapability = <ThrowOnError extends boolean = false>(options: Options<GrantCapabilityData, ThrowOnError>): RequestResult<GrantCapabilityResponses, GrantCapabilityErrors, ThrowOnError> => (options.client ?? client).put<GrantCapabilityResponses, GrantCapabilityErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

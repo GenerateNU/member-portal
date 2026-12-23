@@ -41,7 +41,7 @@ Access is granted per user as capabilities (e.g. `finance_dashboard`) with optio
 
 - Define capabilities in `api/internal/capability/catalog.go`; grants live in `capability_grants`.
 - A requirement is a capability (`capability.FinanceDashboard`) or a capability with a modifier (`capability.FinanceDashboard.WithModifier(capability.ManageClaims)`). Guard routes with `middleware.WithCapability(op, req)` / `middleware.WithAnyCapability(op, reqs...)`, check inside handlers with `h.requireCapability(ctx, req)`, or test a set with `set.Has(req)`.
-- `access_admin` can grant anything; `edit_capabilities` can grant only what the holder has.
+- Only `access_admin` and `grant_any_capability` can grant or revoke capabilities, and either can grant or revoke any of them. Holding a capability does not let you hand it on.
 - Expired accounts (`users.expires_at`) hold no capabilities.
 - Roles (`users.role`: member, lead, chief, director, executive director) are titles only and grant nothing. `edit_roles` sets them.
 - `ALWAYS_ADMIN_EMAILS` (comma-separated emails, set in the environment, not the database) always hold `access_admin`.

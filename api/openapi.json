@@ -55,7 +55,7 @@
           "name": {
             "enum": [
               "access_admin",
-              "edit_capabilities",
+              "grant_any_capability",
               "edit_roles",
               "finance_dashboard"
             ],
@@ -183,13 +183,6 @@
             "format": "date-time",
             "type": "string"
           },
-          "grantable": {
-            "description": "What the user may grant to or revoke from others: everything with access_admin, what they hold with edit_capabilities, otherwise nothing.",
-            "items": {
-              "$ref": "#/components/schemas/HeldCapability"
-            },
-            "type": "array"
-          },
           "id": {
             "description": "This app's user id.",
             "format": "int64",
@@ -228,8 +221,7 @@
           "role",
           "expired",
           "testUser",
-          "capabilities",
-          "grantable"
+          "capabilities"
         ],
         "type": "object"
       },
@@ -355,7 +347,7 @@
           "capability": {
             "enum": [
               "access_admin",
-              "edit_capabilities",
+              "grant_any_capability",
               "edit_roles",
               "finance_dashboard"
             ],
@@ -409,7 +401,7 @@
           "capability": {
             "enum": [
               "access_admin",
-              "edit_capabilities",
+              "grant_any_capability",
               "edit_roles",
               "finance_dashboard"
             ],
@@ -472,7 +464,7 @@
           "capability": {
             "enum": [
               "access_admin",
-              "edit_capabilities",
+              "grant_any_capability",
               "edit_roles",
               "finance_dashboard"
             ],
@@ -1094,7 +1086,7 @@
     },
     "/api/users": {
       "get": {
-        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.\n\nRequires the access_admin capability or the edit_capabilities capability or the edit_roles capability.",
+        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.\n\nRequires the access_admin capability or the grant_any_capability capability or the edit_roles capability.",
         "operationId": "list-users",
         "parameters": [
           {
@@ -1201,7 +1193,7 @@
     },
     "/api/users/{userId}": {
       "get": {
-        "description": "Requires the access_admin capability or the edit_capabilities capability or the edit_roles capability.",
+        "description": "Requires the access_admin capability or the grant_any_capability capability or the edit_roles capability.",
         "operationId": "get-user",
         "parameters": [
           {
@@ -1290,7 +1282,7 @@
     },
     "/api/users/{userId}/capabilities/{capability}": {
       "put": {
-        "description": "Grants the capability if the user lacks it, then grants or revokes its modifiers so the ones you may grant match `modifiers`. Modifiers you may not grant are left as they are. Holders of edit_capabilities may only grant or revoke capabilities and modifiers they hold themselves; access_admin may grant or revoke anything.\n\nRequires the access_admin capability or the edit_capabilities capability.",
+        "description": "Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.\n\nRequires the access_admin capability or the grant_any_capability capability.",
         "operationId": "set-capability",
         "parameters": [
           {
@@ -1310,7 +1302,7 @@
             "schema": {
               "enum": [
                 "access_admin",
-                "edit_capabilities",
+                "grant_any_capability",
                 "edit_roles",
                 "finance_dashboard"
               ],
@@ -1403,7 +1395,7 @@
     },
     "/api/users/{userId}/capability-history": {
       "get": {
-        "description": "Requests that changed nothing are not recorded. Revoking a capability records a revoke for each of its modifiers too.\n\nRequires the access_admin capability or the edit_capabilities capability.",
+        "description": "Requests that changed nothing are not recorded. Revoking a capability records a revoke for each of its modifiers too.\n\nRequires the access_admin capability or the grant_any_capability capability.",
         "operationId": "list-capability-history",
         "parameters": [
           {
@@ -1617,7 +1609,7 @@
     },
     "/api/users/{userId}/grants": {
       "delete": {
-        "description": "Revoking a capability also revokes its modifiers. Holders of edit_capabilities may only grant or revoke capabilities and modifiers they hold themselves; access_admin may grant or revoke anything.\n\nRequires the access_admin capability or the edit_capabilities capability.",
+        "description": "Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.\n\nRequires the access_admin capability or the grant_any_capability capability.",
         "operationId": "revoke-capability",
         "parameters": [
           {
@@ -1638,7 +1630,7 @@
             "schema": {
               "enum": [
                 "access_admin",
-                "edit_capabilities",
+                "grant_any_capability",
                 "edit_roles",
                 "finance_dashboard"
               ],
@@ -1726,7 +1718,7 @@
         ]
       },
       "put": {
-        "description": "Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Holders of edit_capabilities may only grant or revoke capabilities and modifiers they hold themselves; access_admin may grant or revoke anything.\n\nRequires the access_admin capability or the edit_capabilities capability.",
+        "description": "Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.\n\nRequires the access_admin capability or the grant_any_capability capability.",
         "operationId": "grant-capability",
         "parameters": [
           {

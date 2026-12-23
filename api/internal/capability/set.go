@@ -32,18 +32,6 @@ func HeldFromGrants(grants []Permission) Set {
 	return s
 }
 
-func All() Set {
-	s := Set{held: map[Capability][]Modifier{}}
-	for _, d := range List {
-		mods := []Modifier{}
-		for _, m := range d.Modifiers {
-			mods = append(mods, m.Name)
-		}
-		s.held[d.Name] = mods
-	}
-	return s
-}
-
 func (s Set) WithCapability(c Capability) Set {
 	out := Set{held: map[Capability][]Modifier{}}
 	for k, v := range s.held {
@@ -63,25 +51,6 @@ func (s Set) Has(r Requirement) bool {
 
 func (s Set) HasAny(rs ...Requirement) bool {
 	return slices.ContainsFunc(rs, s.Has)
-}
-
-func (s Set) GrantableByHolder() Set {
-	switch {
-	case s.Has(AccessAdmin):
-		return All()
-	case s.Has(EditCapabilities):
-		return s
-	}
-	return Set{}
-}
-
-func (s Set) HeldModifiers(c Capability) ([]Modifier, bool) {
-	for _, h := range s.Held() {
-		if h.Capability == c {
-			return h.Modifiers, true
-		}
-	}
-	return nil, false
 }
 
 func (s Set) Held() []Held {

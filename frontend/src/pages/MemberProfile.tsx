@@ -5,7 +5,7 @@ import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList } from '../CapabilityList'
 import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
-import { heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
+import { canGrantCapabilities, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
 import { RoleSelect } from '../Membership'
 import { ROLE_LABELS } from '../roles'
 import { SkeletonGroup, Skeleton } from '../Skeleton'
@@ -40,7 +40,7 @@ export function MemberProfile() {
 
   const user = query.data
   const name = memberDisplayName(user)
-  const canEdit = me.grantable.length > 0
+  const canGrant = canGrantCapabilities(me)
   const canEditRole = holdsAnyCapability(me, 'access_admin', 'edit_roles')
   // Once an account expires it holds nothing, but its grants are kept: show those, so they can still be edited.
   const shownCapabilities = user.expired ? heldCapabilitiesFromGrants(user.grants) : user.capabilities
@@ -94,19 +94,14 @@ export function MemberProfile() {
             <p className="muted small">This account expires on {new Date(user.expiresAt).toLocaleDateString()}.</p>
           )
         )}
-        {canEdit ? (
-          <>
-            <CapabilityEditor userId={user.id} held={shownCapabilities} grants={user.grants} grantable={me.grantable} />
-            {!me.capabilities.some((c) => c.capability === 'access_admin') && (
-              <p className="muted small">You can grant or remove only the capabilities and modifiers you hold.</p>
-            )}
-          </>
+        {canGrant ? (
+          <CapabilityEditor userId={user.id} held={shownCapabilities} grants={user.grants} />
         ) : shownCapabilities.length > 0 ? (
           <CapabilityList held={shownCapabilities} />
         ) : (
           <p className="muted">No access yet.</p>
         )}
-        {canEdit && <CapabilityHistory userId={user.id} />}
+        {canGrant && <CapabilityHistory userId={user.id} />}
       </section>
     </main>
   )

@@ -15,6 +15,7 @@ export function useCapabilityCatalog() {
   const { data, isPending } = useQuery(capabilityCatalogOptions())
   return {
     isPending,
+    definitions: data ?? [],
     definitionOf: (c: Capability): CapabilityDefinition | undefined => data?.find((d) => d.name === c),
     describeModifier: (c: Capability, m: Modifier) =>
       data?.find((d) => d.name === c)?.modifiers.find((md) => md.name === m)?.description,
@@ -35,5 +36,9 @@ export function holdsAnyCapability(user: CurrentUser, ...capabilities: Capabilit
 }
 
 export function canManageUsers(user: CurrentUser) {
-  return holdsAnyCapability(user, 'access_admin', 'edit_capabilities', 'edit_roles')
+  return holdsAnyCapability(user, 'access_admin', 'grant_any_capability', 'edit_roles')
+}
+
+export function canGrantCapabilities(user: CurrentUser) {
+  return holdsAnyCapability(user, 'access_admin', 'grant_any_capability')
 }

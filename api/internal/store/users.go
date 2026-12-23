@@ -272,7 +272,7 @@ func (s *Store) DeleteGrant(ctx context.Context, userID int64, c capability.Capa
 }
 
 // SetCapabilityModifiers grants c and sets its modifiers within editableModifiers to exactly modifiers.
-func (s *Store) SetCapabilityModifiers(ctx context.Context, userID int64, c capability.Capability, modifiers, editableModifiers []capability.Modifier, changedBy ChangedBy) error {
+func (s *Store) SetCapabilityModifiers(ctx context.Context, userID int64, c capability.Capability, modifiers []capability.Modifier, changedBy ChangedBy) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -294,12 +294,12 @@ func (s *Store) SetCapabilityModifiers(ctx context.Context, userID int64, c capa
 	if _, err := tx.Exec(ctx,
 		`WITH removed AS (
 			DELETE FROM capability_grants
-			WHERE user_id = $1 AND capability = $2 AND modifier = ANY($3) AND NOT modifier = ANY($4)
+			WHERE user_id = $1 AND capability = $2 AND modifier <> '' AND NOT modifier = ANY($3)
 			RETURNING user_id, capability, modifier
 		)
 		INSERT INTO capability_grant_events (user_id, capability, modifier, action, actor_kind, actor_id)
-		SELECT user_id, capability, modifier, 'revoked', $5::text, $6::bigint FROM removed`,
-		userID, c, modifierNames(editableModifiers), modifierNames(modifiers), kind, memberID); err != nil {
+		SELECT user_id, capability, modifier, 'revoked', $4::text, $5::bigint FROM removed`,
+		userID, c, modifierNames(modifiers), kind, memberID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx,
@@ -332,7 +332,7 @@ var testUsers = []struct {
 }{
 	{"00000000-0000-0000-0000-000000000002", "ada@generatenu.test", "000000002", "Ada Lovelace", role.Lead, nil},
 	{"00000000-0000-0000-0000-000000000003", "grace@generatenu.test", "000000003", "Grace Hopper", role.Director, []capability.Permission{
-		{Capability: capability.EditCapabilities},
+		{Capability: capability.GrantAnyCapability},
 		{Capability: capability.FinanceDashboard},
 		{Capability: capability.FinanceDashboard, Modifier: capability.CreateClaims},
 	}},

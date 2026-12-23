@@ -47,7 +47,6 @@ type CurrentUser struct {
 	Expired       bool              `json:"expired"`
 	TestUser      bool              `json:"testUser" doc:"True when TEST_MODE is on and this is the built-in dev user."`
 	Capabilities  []capability.Held `json:"capabilities" nullable:"false" doc:"What the user may do: their grants plus defaults, or nothing once the account has expired. A modifier is listed only while its capability is held."`
-	Grantable     []capability.Held `json:"grantable" nullable:"false" doc:"What the user may grant to or revoke from others: everything with access_admin, what they hold with edit_capabilities, otherwise nothing."`
 	Profile       *portal.Profile   `json:"profile,omitempty" doc:"The user's portal profile, from the portal's GET /users/me. Absent if they have not created one."`
 }
 
@@ -105,7 +104,6 @@ func (h *handlers) me(ctx context.Context, _ *struct{}) (*MeOutput, error) {
 		return nil, err
 	}
 	out.Capabilities = set.Held()
-	out.Grantable = set.GrantableByHolder().Held()
 	return &MeOutput{Body: out}, nil
 }
 

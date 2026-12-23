@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -14,7 +13,7 @@ import (
 	"github.com/josh-torre/member-portal/api/internal/store"
 )
 
-const grantableNote = "Holders of edit_capabilities may only grant or revoke capabilities and modifiers they hold themselves; access_admin may grant or revoke anything."
+const whoCanGrantNote = "Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it."
 
 func (h *handlers) registerGrants(api huma.API) {
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
@@ -22,31 +21,31 @@ func (h *handlers) registerGrants(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/grants",
 		Summary:     "Grant a capability or one of its modifiers",
-		Description: "Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. " + grantableNote,
+		Description: "Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. " + whoCanGrantNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
-	}, capability.AccessAdmin, capability.EditCapabilities), h.grantCapability)
+	}, capability.AccessAdmin, capability.GrantAnyCapability), h.grantCapability)
 
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "set-capability",
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/capabilities/{capability}",
 		Summary:     "Grant a capability with exactly these modifiers",
-		Description: "Grants the capability if the user lacks it, then grants or revokes its modifiers so the ones you may grant match `modifiers`. Modifiers you may not grant are left as they are. " + grantableNote,
+		Description: "Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. " + whoCanGrantNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
-	}, capability.AccessAdmin, capability.EditCapabilities), h.setCapability)
+	}, capability.AccessAdmin, capability.GrantAnyCapability), h.setCapability)
 
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID:   "revoke-capability",
 		Method:        http.MethodDelete,
 		Path:          "/api/users/{userId}/grants",
 		Summary:       "Revoke a capability or one of its modifiers",
-		Description:   "Revoking a capability also revokes its modifiers. " + grantableNote,
+		Description:   "Revoking a capability also revokes its modifiers. " + whoCanGrantNote,
 		Tags:          []string{"Access"},
 		DefaultStatus: http.StatusNoContent,
 		Errors:        []int{http.StatusNotFound},
-	}, capability.AccessAdmin, capability.EditCapabilities), h.revokeCapability)
+	}, capability.AccessAdmin, capability.GrantAnyCapability), h.revokeCapability)
 
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "list-capability-history",
@@ -56,7 +55,7 @@ func (h *handlers) registerGrants(api huma.API) {
 		Description: "Requests that changed nothing are not recorded. Revoking a capability records a revoke for each of its modifiers too.",
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound},
-	}, capability.AccessAdmin, capability.EditCapabilities), h.listCapabilityHistory)
+	}, capability.AccessAdmin, capability.GrantAnyCapability), h.listCapabilityHistory)
 }
 
 type CapabilityHistoryInput struct {
@@ -111,9 +110,6 @@ func (h *handlers) grantCapability(ctx context.Context, in *GrantInput) (*GrantO
 	if !capability.InList(req.Capability, req.Modifier) {
 		return nil, huma.Error422UnprocessableEntity(fmt.Sprintf("%s is not a modifier of %s", req.Modifier, req.Capability))
 	}
-	if err := h.requireCallerCanGrant(ctx, req.Capability, req.Modifier); err != nil {
-		return nil, err
-	}
 	if err := h.requireUserExists(ctx, in.UserID); err != nil {
 		return nil, err
 	}
@@ -151,25 +147,12 @@ func (h *handlers) setCapability(ctx context.Context, in *SetCapabilityInput) (*
 			return nil, huma.Error422UnprocessableEntity(fmt.Sprintf("%s is not a modifier of %s", m, c))
 		}
 	}
-	set, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
-	if err != nil {
-		return nil, err
-	}
-	grantableModifiers, ok := set.GrantableByHolder().HeldModifiers(c)
-	if !ok {
-		return nil, h.requireCallerCanGrant(ctx, c, "")
-	}
-	for _, m := range want {
-		if !slices.Contains(grantableModifiers, m) {
-			return nil, h.requireCallerCanGrant(ctx, c, m)
-		}
-	}
 	if err := h.requireUserExists(ctx, in.UserID); err != nil {
 		return nil, err
 	}
 
 	me, _ := auth.UserFromContext(ctx)
-	if err := h.deps.Store.SetCapabilityModifiers(ctx, in.UserID, c, want, grantableModifiers, store.ChangedByMember(me.ID)); err != nil {
+	if err := h.deps.Store.SetCapabilityModifiers(ctx, in.UserID, c, want, store.ChangedByMember(me.ID)); err != nil {
 		return nil, err
 	}
 	d, err := h.userWithCapabilities(ctx, in.UserID)
@@ -186,9 +169,6 @@ type RevokeInput struct {
 }
 
 func (h *handlers) revokeCapability(ctx context.Context, in *RevokeInput) (*struct{}, error) {
-	if err := h.requireCallerCanGrant(ctx, in.Capability, in.Modifier); err != nil {
-		return nil, err
-	}
 	if err := h.requireUserExists(ctx, in.UserID); err != nil {
 		return nil, err
 	}
@@ -201,15 +181,4 @@ func (h *handlers) revokeCapability(ctx context.Context, in *RevokeInput) (*stru
 		return nil, huma.Error404NotFound("the user does not have that grant")
 	}
 	return nil, nil
-}
-
-func (h *handlers) requireCallerCanGrant(ctx context.Context, c capability.Capability, m capability.Modifier) error {
-	set, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
-	if err != nil {
-		return err
-	}
-	if !set.GrantableByHolder().Has(c.WithModifier(m)) {
-		return huma.Error403Forbidden(fmt.Sprintf("you can only grant or revoke what you hold yourself, and you do not hold %s", c.WithModifier(m)))
-	}
-	return nil
 }

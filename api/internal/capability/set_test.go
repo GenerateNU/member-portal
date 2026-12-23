@@ -35,10 +35,7 @@ func TestModifierNeedsBase(t *testing.T) {
 	}
 }
 
-func TestAllAndWithCapability(t *testing.T) {
-	if !All().Has(FinanceDashboard.WithModifier(ManageClaims)) || !All().Has(AccessAdmin) {
-		t.Error("All() should hold the whole catalog")
-	}
+func TestWithCapability(t *testing.T) {
 	var empty Set
 	if empty.Has(AccessAdmin) {
 		t.Error("zero Set should hold nothing")
@@ -65,25 +62,5 @@ func TestRequirement(t *testing.T) {
 	}
 	if got := FinanceDashboard.WithModifier(ManageClaims).String(); got != "the finance_dashboard capability with manage_claims" {
 		t.Errorf("String() = %q", got)
-	}
-}
-
-func TestGrantableByHolder(t *testing.T) {
-	editor := HeldFromGrants([]Permission{{EditCapabilities, ""}, {FinanceDashboard, ""}, {FinanceDashboard, CreateClaims}})
-	g := editor.GrantableByHolder()
-	if !g.Has(FinanceDashboard.WithModifier(CreateClaims)) || !g.Has(EditCapabilities) {
-		t.Error("an editor can grant what they hold")
-	}
-	if g.Has(FinanceDashboard.WithModifier(ManageClaims)) || g.Has(AccessAdmin) {
-		t.Error("an editor must not grant what they do not hold")
-	}
-	if !HeldFromGrants([]Permission{{AccessAdmin, ""}}).GrantableByHolder().Has(FinanceDashboard.WithModifier(ManageClaims)) {
-		t.Error("access_admin can grant anything")
-	}
-	if HeldFromGrants([]Permission{{FinanceDashboard, ""}}).GrantableByHolder().Has(FinanceDashboard) {
-		t.Error("without access_admin or edit_capabilities nothing is grantable")
-	}
-	if mods, ok := editor.HeldModifiers(FinanceDashboard); !ok || !reflect.DeepEqual(mods, []Modifier{CreateClaims}) {
-		t.Errorf("HeldModifiers(finance_dashboard) = %v, %v", mods, ok)
 	}
 }

@@ -17,7 +17,7 @@ import (
 )
 
 var memberViewers = []capability.Requirement{
-	capability.AccessAdmin, capability.EditCapabilities, capability.EditRoles,
+	capability.AccessAdmin, capability.GrantAnyCapability, capability.EditRoles,
 }
 
 func (h *handlers) registerUsers(api huma.API) {
