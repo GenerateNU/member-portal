@@ -11,9 +11,14 @@ import (
 
 	"github.com/josh-torre/member-portal/api/internal/auth"
 	"github.com/josh-torre/member-portal/api/internal/capability"
+	"github.com/josh-torre/member-portal/api/internal/role"
 	"github.com/josh-torre/member-portal/api/internal/server/middleware"
 	"github.com/josh-torre/member-portal/api/internal/store"
 )
+
+var memberViewers = []capability.Requirement{
+	capability.AccessAdmin, capability.GrantAnyCapability, capability.EditRoles,
+}
 
 func (h *handlers) registerUsers(api huma.API) {
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
@@ -23,7 +28,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Summary:     "Users who have signed in, with their grants, a page at a time",
 		Description: "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.",
 		Tags:        []string{"Access"},
-	}, capability.AccessAdmin, capability.GrantAnyCapability), h.listUsers)
+	}, memberViewers...), h.listUsers)
 
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "get-user",
@@ -32,7 +37,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Summary:     "One user, with their grants and what they hold",
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound},
-	}, capability.AccessAdmin, capability.GrantAnyCapability), h.getUser)
+	}, memberViewers...), h.getUser)
 
 	huma.Register(api, middleware.WithCapability(huma.Operation{
 		OperationID: "set-account-expiry",
@@ -43,6 +48,16 @@ func (h *handlers) registerUsers(api huma.API) {
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
 	}, capability.AccessAdmin), h.setAccountExpiry)
+
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+		OperationID: "set-role",
+		Method:      http.MethodPut,
+		Path:        "/api/users/{userId}/role",
+		Summary:     "Set a user's role",
+		Description: "A role is a title only: it grants no capabilities.",
+		Tags:        []string{"Access"},
+		Errors:      []int{http.StatusNotFound},
+	}, capability.AccessAdmin, capability.EditRoles), h.setRole)
 }
 
 type ListUsersInput struct {
@@ -137,6 +152,28 @@ func (h *handlers) setAccountExpiry(ctx context.Context, in *ExpiryInput) (*User
 		}
 	}
 	ok, err := h.deps.Store.SetExpiry(ctx, in.UserID, in.Body.ExpiresAt)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, huma.Error404NotFound("user not found")
+	}
+	u, err := h.deps.Store.GetUser(ctx, in.UserID)
+	if err != nil {
+		return nil, err
+	}
+	return &UserOutput{Body: u}, nil
+}
+
+type RoleInput struct {
+	UserID int64 `path:"userId" minimum:"1"`
+	Body   struct {
+		Role role.Role `json:"role"`
+	}
+}
+
+func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, error) {
+	ok, err := h.deps.Store.SetRole(ctx, in.UserID, in.Body.Role)
 	if err != nil {
 		return nil, err
 	}

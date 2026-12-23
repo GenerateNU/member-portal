@@ -28,7 +28,7 @@ export type CapabilityDefinition = {
     default: boolean;
     description: string;
     modifiers: Array<ModifierDefinition>;
-    name: 'access_admin' | 'grant_any_capability' | 'finance_dashboard';
+    name: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
 };
 
 export type CurrentUser = {
@@ -58,6 +58,7 @@ export type CurrentUser = {
      * The user's portal profile, from the portal's GET /users/me. Absent if they have not created one.
      */
     profile?: Profile;
+    role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     supabaseId: string;
     /**
      * True when TEST_MODE is on and this is the built-in dev user.
@@ -127,7 +128,7 @@ export type Grant = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of who granted it.
@@ -144,7 +145,7 @@ export type GrantRequest = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
@@ -162,7 +163,7 @@ export type Health = {
 };
 
 export type HeldCapability = {
-    capability: 'access_admin' | 'grant_any_capability' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
     modifiers: Array<'create_claims' | 'manage_claims'>;
 };
 
@@ -190,6 +191,14 @@ export type Profile = {
     major?: string;
     nuid: string;
     roles: Array<string> | null;
+};
+
+export type RoleInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
 };
 
 export type SetCapabilityInputBody = {
@@ -232,6 +241,7 @@ export type User = {
      * Set by the user in this app.
      */
     preferredName?: string;
+    role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     supabaseId: string;
 };
 
@@ -268,6 +278,7 @@ export type UserWithCapabilities = {
      * Set by the user in this app.
      */
     preferredName?: string;
+    role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     supabaseId: string;
 };
 
@@ -322,6 +333,7 @@ export type CurrentUserWritable = {
      * The user's portal profile, from the portal's GET /users/me. Absent if they have not created one.
      */
     profile?: Profile;
+    role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     supabaseId: string;
     /**
      * True when TEST_MODE is on and this is the built-in dev user.
@@ -364,7 +376,7 @@ export type ExpiryInputBodyWritable = {
 };
 
 export type GrantWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of who granted it.
@@ -377,7 +389,7 @@ export type GrantWritable = {
 };
 
 export type GrantRequestWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
@@ -395,6 +407,10 @@ export type PreferredNameInputBodyWritable = {
      * Empty to clear it.
      */
     preferredName: string;
+};
+
+export type RoleInputBodyWritable = {
+    role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
 };
 
 export type SetCapabilityInputBodyWritable = {
@@ -429,6 +445,7 @@ export type UserWritable = {
      * Set by the user in this app.
      */
     preferredName?: string;
+    role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     supabaseId: string;
 };
 
@@ -461,6 +478,7 @@ export type UserWithCapabilitiesWritable = {
      * Set by the user in this app.
      */
     preferredName?: string;
+    role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     supabaseId: string;
 };
 
@@ -710,7 +728,7 @@ export type SetCapabilityData = {
     body: SetCapabilityInputBodyWritable;
     path: {
         userId: number;
-        capability: 'access_admin' | 'grant_any_capability' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
     };
     query?: never;
     url: '/api/users/{userId}/capabilities/{capability}';
@@ -799,7 +817,7 @@ export type RevokeCapabilityData = {
         userId: number;
     };
     query: {
-        capability: 'access_admin' | 'grant_any_capability' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
         /**
          * Leave out to revoke the capability and all its modifiers.
          */
@@ -884,3 +902,46 @@ export type GrantCapabilityResponses = {
 };
 
 export type GrantCapabilityResponse = GrantCapabilityResponses[keyof GrantCapabilityResponses];
+
+export type SetRoleData = {
+    body: RoleInputBodyWritable;
+    path: {
+        userId: number;
+    };
+    query?: never;
+    url: '/api/users/{userId}/role';
+};
+
+export type SetRoleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type SetRoleError = SetRoleErrors[keyof SetRoleErrors];
+
+export type SetRoleResponses = {
+    /**
+     * OK
+     */
+    200: User;
+};
+
+export type SetRoleResponse = SetRoleResponses[keyof SetRoleResponses];
