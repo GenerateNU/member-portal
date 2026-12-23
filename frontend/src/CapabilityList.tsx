@@ -14,13 +14,19 @@ import {
 import { humanizeName, useCapabilityCatalog, type Capability, type Modifier } from './capabilities'
 import { PlusIcon } from './icons'
 import { MultiSelect } from './MultiSelect'
-import { Skeleton } from './Skeleton'
+import { Skeleton, SkeletonLine } from './Skeleton'
+import { Button } from './ui/Button'
+import { Chip } from './ui/Chip'
+import { Select } from './ui/FormControls'
+
+export const capabilityListClassName = 'border-t border-line'
+export const capabilityRowClassName = 'flex flex-col gap-2 border-b border-line py-3.5'
 
 export function CapabilityList({ held }: { held: HeldCapability[] }) {
   return (
-    <ul className="cap-list">
+    <ul className={capabilityListClassName}>
       {held.map((h) => (
-        <li key={h.capability} className="cap fade-in">
+        <li key={h.capability} className={`${capabilityRowClassName} animate-fade-in motion-reduce:animate-none`}>
           <CapabilityHead capability={h.capability} />
           {h.modifiers.length > 0 && <ModifierChips capability={h.capability} modifiers={h.modifiers} />}
         </li>
@@ -76,29 +82,33 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
   const adding = addable.find((a) => pending[a.name]?.kind === 'add')?.name
 
   return (
-    <div className="stack">
+    <div className="flex flex-col gap-4">
       {held.length === 0 ? (
-        <p className="muted">No access yet.</p>
+        <p className="text-muted">No access yet.</p>
       ) : (
-        <ul className="cap-list">
+        <ul className={capabilityListClassName}>
           {held.map((h) => {
             const granted = grants.some((g) => g.capability === h.capability && !g.modifier)
             const allMods = catalog.definitionOf(h.capability)?.modifiers
             const p = pending[h.capability]
             const displayedModifiers = p?.kind === 'save' ? p.modifiers : h.modifiers
             return (
-              <li key={h.capability} className="cap fade-in" data-removing={p?.kind === 'remove' || undefined}>
+              <li
+                key={h.capability}
+                className={`${capabilityRowClassName} animate-fade-in transition-opacity duration-150 data-removing:opacity-50 motion-reduce:animate-none`}
+                data-removing={p?.kind === 'remove' || undefined}
+              >
                 <CapabilityHead capability={h.capability}>
                   {granted && (
-                    <button
-                      type="button"
-                      className="secondary compact"
-                      aria-busy={p?.kind === 'remove' || undefined}
+                    <Button
+                      variant="secondary"
+                      size="small"
+                      busy={p?.kind === 'remove'}
                       disabled={!!p}
                       onClick={() => void remove(h.capability)}
                     >
                       Remove
-                    </button>
+                    </Button>
                   )}
                 </CapabilityHead>
                 {!allMods && catalog.isPending ? (
@@ -135,10 +145,10 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
           onAdd={(c, mods) => void save(c, mods, 'add')}
         />
       ) : (
-        !catalog.isPending && <p className="muted small">They already hold every capability.</p>
+        !catalog.isPending && <p className="text-sm text-muted">They already hold every capability.</p>
       )}
       {error ? (
-        <p className="error" role="alert">
+        <p className="text-sm text-danger" role="alert">
           {errorMessage(error)}
         </p>
       ) : null}
@@ -173,22 +183,35 @@ function AddCapability({
   }
 
   return (
-    <div className="cap-add" data-open={open || undefined}>
+    <div className="group/add" data-open={open || undefined}>
       <button
         type="button"
-        className="cap-add-toggle"
+        className="inline-flex items-center gap-1.5 py-1 font-mono text-sm leading-[1.3] font-bold text-muted transition-colors duration-120 group-data-open/add:text-ink not-disabled:hover:text-ink"
         aria-expanded={open}
         aria-controls={bodyId}
         disabled={busy}
         onClick={() => setOpen((o) => !o)}
       >
-        <PlusIcon width={16} height={16} />
+        <PlusIcon
+          width={16}
+          height={16}
+          className="flex-none transition-[rotate] duration-240 ease-snappy group-data-open/add:rotate-45"
+        />
         Add a capability
       </button>
-      <div className="cap-add-body" id={bodyId} inert={!open}>
-        <form className="cap-add-form" onSubmit={submit}>
-          <div className="cap-add-fields">
-            <select
+      <div
+        className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-240 ease-snappy group-data-open/add:grid-rows-[1fr]"
+        id={bodyId}
+        inert={!open}
+      >
+        {/* Clip while it moves; once open, let the modifiers dropdown hang past the edge. */}
+        <form
+          className="flex min-h-0 flex-col gap-2 overflow-hidden opacity-0 transition-[opacity,padding] duration-240 ease-snappy group-data-open/add:animate-unclip group-data-open/add:pt-2 group-data-open/add:opacity-100"
+          onSubmit={submit}
+        >
+          <div className="flex flex-wrap gap-2">
+            <Select
+              className="grow basis-48"
               ref={select}
               aria-label="Capability"
               value={capability}
@@ -203,9 +226,10 @@ function AddCapability({
                   {humanizeName(o.name)}
                 </option>
               ))}
-            </select>
+            </Select>
             {choice.modifiers.length > 0 && (
               <MultiSelect
+                className="grow basis-48"
                 label={`${humanizeName(capability)} modifiers`}
                 placeholder="No modifiers"
                 value={modifiers}
@@ -218,9 +242,9 @@ function AddCapability({
                 }))}
               />
             )}
-            <button type="submit" aria-busy={busy || undefined} disabled={busy}>
+            <Button type="submit" busy={busy}>
               Add
-            </button>
+            </Button>
           </div>
           <Description capability={capability} />
         </form>
@@ -231,9 +255,9 @@ function AddCapability({
 
 function CapabilityHead({ capability, children }: { capability: Capability; children?: ReactNode }) {
   return (
-    <div className="cap-head">
-      <div className="cap-text">
-        <p className="cap-name">{humanizeName(capability)}</p>
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{humanizeName(capability)}</p>
         <Description capability={capability} />
       </div>
       {children}
@@ -244,22 +268,18 @@ function CapabilityHead({ capability, children }: { capability: Capability; chil
 function Description({ capability }: { capability: Capability }) {
   const catalog = useCapabilityCatalog()
   const description = catalog.definitionOf(capability)?.description
-  if (description) return <p className="muted small">{description}</p>
+  if (description) return <p className="text-sm text-muted">{description}</p>
   if (!catalog.isPending) return null
-  return (
-    <span className="skeleton-line small">
-      <Skeleton width="60%" height="0.75em" />
-    </span>
-  )
+  return <SkeletonLine width="60%" height="0.75em" className="text-sm" />
 }
 
 function ModifierChips({ capability, modifiers }: { capability: Capability; modifiers: Modifier[] }) {
   const catalog = useCapabilityCatalog()
   return (
-    <ul className="chips" aria-label={`${humanizeName(capability)} modifiers`}>
+    <ul className="flex flex-wrap gap-1.5" aria-label={`${humanizeName(capability)} modifiers`}>
       {modifiers.map((m) => (
-        <li key={m} className="chip" title={catalog.describeModifier(capability, m)}>
-          {humanizeName(m)}
+        <li key={m}>
+          <Chip title={catalog.describeModifier(capability, m)}>{humanizeName(m)}</Chip>
         </li>
       ))}
     </ul>

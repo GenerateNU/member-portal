@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
+import { twMerge } from 'tailwind-merge'
 import {
   errorMessage,
   listCapabilityHistory,
@@ -10,6 +11,8 @@ import {
 import { useAuth } from './auth'
 import { humanizeName } from './capabilities'
 import { Skeleton } from './Skeleton'
+import { Button } from './ui/Button'
+import { Chip } from './ui/Chip'
 
 const PAGE_SIZE = 50
 
@@ -37,25 +40,32 @@ export function CapabilityHistory({ userId }: { userId: number }) {
   )
 
   return (
-    <details className="history" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>History</summary>
-      <div className="history-body">
+    <details className="group/history" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="w-fit cursor-pointer font-mono text-sm font-bold text-muted group-open/history:text-ink hover:text-ink">
+        History
+      </summary>
+      <div className="flex flex-col items-start gap-3 pt-3 [&>:not(button)]:self-stretch">
         {history.isPending ? (
           <Skeleton height="2.5rem" />
         ) : history.isError ? (
-          <p className="error" role="alert">
+          <p className="text-sm text-danger" role="alert">
             {errorMessage(history.error)}
           </p>
         ) : changes.length === 0 ? (
-          <p className="muted small">No capabilities have been granted or revoked yet.</p>
+          <p className="text-sm text-muted">No capabilities have been granted or revoked yet.</p>
         ) : (
-          <ol className="history-list">
+          <ol className="border-t border-line">
             {changes.map((change) => (
-              <li key={change.events.at(-1)!.id} className="history-change">
-                <ul className="history-events">
+              <li key={change.events.at(-1)!.id} className="flex flex-col gap-1 border-b border-line py-2.5">
+                <ul>
                   {change.events.map((e) => (
                     <li key={e.id}>
-                      <span className="history-action" data-action={e.action}>
+                      <span
+                        className={twMerge(
+                          'font-mono text-xs leading-none font-bold tracking-[0.06em] uppercase',
+                          e.action === 'granted' ? 'text-blue' : 'text-danger',
+                        )}
+                      >
                         {e.action === 'granted' ? 'Granted' : 'Revoked'}
                       </span>{' '}
                       {humanizeName(e.capability)}
@@ -63,7 +73,7 @@ export function CapabilityHistory({ userId }: { userId: number }) {
                     </li>
                   ))}
                 </ul>
-                <p className="muted small">
+                <p className="text-sm text-muted">
                   by <ActorName actor={change.actor} /> ·{' '}
                   <time dateTime={change.occurredAt}>
                     {new Date(change.occurredAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
@@ -74,15 +84,9 @@ export function CapabilityHistory({ userId }: { userId: number }) {
           </ol>
         )}
         {history.hasNextPage && (
-          <button
-            type="button"
-            className="secondary compact"
-            aria-busy={history.isFetchingNextPage || undefined}
-            disabled={history.isFetchingNextPage}
-            onClick={() => void history.fetchNextPage()}
-          >
+          <Button variant="secondary" size="small" busy={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>
             Show older
-          </button>
+          </Button>
         )}
       </div>
     </details>
@@ -110,7 +114,13 @@ function sameActor(a: Actor, b: Actor) {
 
 function ActorName({ actor }: { actor: Actor }) {
   const { state } = useAuth()
-  if (actor.kind === 'system') return <span className="history-system">System</span>
+  if (actor.kind === 'system') {
+    return (
+      <Chip tone="highlight" className="inline px-1.5 py-0.5">
+        System
+      </Chip>
+    )
+  }
   if (actor.id === undefined) return <>a deleted member</>
   const isMe = state.status === 'signed-in' && state.user.id === actor.id
   return <Link to={isMe ? '/profile' : `/profile/${actor.id}`}>{isMe ? 'you' : actor.name}</Link>

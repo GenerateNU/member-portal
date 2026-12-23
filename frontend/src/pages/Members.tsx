@@ -7,11 +7,21 @@ import { Avatar } from '../Avatar'
 import { SearchIcon, XIcon } from '../icons'
 import { memberDisplayName } from '../names'
 import { ROLE_LABELS } from '../roles'
-import { SkeletonGroup, Skeleton, Spinner } from '../Skeleton'
+import { SkeletonGroup, Skeleton, SkeletonLine, Spinner } from '../Skeleton'
+import { Button } from '../ui/Button'
+import { Card } from '../ui/Card'
+import { Chip } from '../ui/Chip'
+import { Input } from '../ui/FormControls'
+import { Page } from '../ui/Page'
 
 const PAGE_SIZE = 20
 
 const SEARCH_DELAY_MS = 250
+
+const memberListClassName = 'border-t border-line'
+const memberRowClassName = 'flex items-center gap-3 border-b border-line px-2 py-3 text-inherit no-underline'
+const memberTextClassName = 'flex min-w-0 flex-1 flex-col leading-[1.3]'
+const searchEndClassName = 'absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center text-muted'
 
 export function Members() {
   const { state } = useAuth()
@@ -57,12 +67,13 @@ export function Members() {
   if (state.status !== 'signed-in') return null
 
   return (
-    <main className="page stack">
-      <section className="card stack">
+    <Page>
+      <Card>
         <h1>Members</h1>
-        <div className="member-search">
-          <SearchIcon className="member-search-icon" />
-          <input
+        <div className="relative">
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+          <Input
+            className="w-full px-10 [&::-webkit-search-cancel-button]:appearance-none"
             ref={input}
             type="search"
             aria-label="Search members"
@@ -80,14 +91,14 @@ export function Members() {
             spellCheck={false}
           />
           {searching ? (
-            <span className="member-search-end" role="status" aria-label="Searching">
+            <span className={searchEndClassName} role="status" aria-label="Searching">
               <Spinner />
             </span>
           ) : (
             search && (
               <button
                 type="button"
-                className="member-search-end member-search-clear"
+                className={`${searchEndClassName} hover:bg-surface-hover hover:text-ink focus-visible:outline-offset-0`}
                 aria-label="Clear search"
                 title="Clear search"
                 onClick={() => {
@@ -103,36 +114,43 @@ export function Members() {
         {usersQuery.isPending ? (
           <MembersSkeleton />
         ) : usersQuery.isError && !usersQuery.data ? (
-          <p className="error">{errorMessage(usersQuery.error)}</p>
+          <p className="text-sm text-danger">{errorMessage(usersQuery.error)}</p>
         ) : members.length === 0 ? (
-          <p className="muted">{debouncedSearch ? `No members match “${debouncedSearch}”.` : 'No members yet.'}</p>
+          <p className="text-muted">{debouncedSearch ? `No members match “${debouncedSearch}”.` : 'No members yet.'}</p>
         ) : (
           <>
-            <ul className="member-list fade-in" aria-busy={usersQuery.isPlaceholderData} data-stale={usersQuery.isPlaceholderData || undefined}>
+            <ul
+              className={`${memberListClassName} animate-fade-in transition-opacity duration-120 data-stale:opacity-60 motion-reduce:animate-none`}
+              aria-busy={usersQuery.isPlaceholderData}
+              data-stale={usersQuery.isPlaceholderData || undefined}
+            >
               {members.map((u) => {
                 const name = memberDisplayName(u)
                 return (
                   <li key={u.id}>
-                    <Link to={u.id === state.user.id ? '/profile' : `/profile/${u.id}`} className="member">
+                    <Link
+                      to={u.id === state.user.id ? '/profile' : `/profile/${u.id}`}
+                      className={`${memberRowClassName} hover:bg-surface-hover`}
+                    >
                       <Avatar name={name} size={36} />
-                      <span className="member-text">
-                        <span className="member-name">
+                      <span className={memberTextClassName}>
+                        <span className="font-semibold">
                           {name}
-                          {u.id === state.user.id && <span className="muted small"> (you)</span>}
+                          {u.id === state.user.id && <span className="text-sm/[1.3] text-muted"> (you)</span>}
                         </span>
-                        <span className="muted small">
+                        <span className="text-sm/[1.3] text-muted">
                           {ROLE_LABELS[u.role]}
                           {u.email && name !== u.email && ` · ${u.email}`}
                         </span>
                       </span>
                       {u.expiresAt && (
-                        <span className="chips">
+                        <span className="flex flex-wrap justify-end gap-1.5">
                           {u.expired ? (
-                            <span className="chip chip-warn">Expired</span>
+                            <Chip tone="highlight">Expired</Chip>
                           ) : (
-                            <span className="chip" title="When this account stops holding capabilities">
+                            <Chip title="When this account stops holding capabilities">
                               Expires {new Date(u.expiresAt).toLocaleDateString()}
-                            </span>
+                            </Chip>
                           )}
                         </span>
                       )}
@@ -143,18 +161,18 @@ export function Members() {
             </ul>
             {isFetchingNextPage && <MembersSkeleton rows={3} />}
             {isFetchNextPageError && (
-              <p className="error">
+              <p className="text-sm text-danger">
                 {errorMessage(usersQuery.error)}{' '}
-                <button type="button" className="link" onClick={() => void fetchNextPage()}>
+                <Button variant="link" onClick={() => void fetchNextPage()}>
                   Try again
-                </button>
+                </Button>
               </p>
             )}
             <div ref={sentinel} aria-hidden="true" />
           </>
         )}
-      </section>
-    </main>
+      </Card>
+    </Page>
   )
 }
 
@@ -172,18 +190,18 @@ const SKELETON_WIDTHS = ['9rem', '7rem', '10rem', '8rem']
 function MembersSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <SkeletonGroup label="Loading members">
-      <ul className="member-list">
+      <ul className={memberListClassName}>
         {Array.from({ length: rows }, (_, i) => (
           <li key={i}>
-            <span className="member">
+            <span className={memberRowClassName}>
               <Skeleton circle width={36} height={36} />
-              <span className="member-text">
-                <span className="skeleton-line" style={{ height: '1.3em' }}>
-                  <Skeleton width={SKELETON_WIDTHS[i % SKELETON_WIDTHS.length]} height="0.875rem" />
-                </span>
-                <span className="skeleton-line small" style={{ height: '1.3em' }}>
-                  <Skeleton width="11rem" height="0.75rem" />
-                </span>
+              <span className={memberTextClassName}>
+                <SkeletonLine
+                  width={SKELETON_WIDTHS[i % SKELETON_WIDTHS.length]}
+                  height="0.875rem"
+                  className="h-[1.3em]"
+                />
+                <SkeletonLine width="11rem" height="0.75rem" className="h-[1.3em] text-sm" />
               </span>
             </span>
           </li>

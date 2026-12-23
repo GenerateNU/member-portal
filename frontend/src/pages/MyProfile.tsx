@@ -6,6 +6,12 @@ import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
 import { currentUserDisplayName } from '../names'
 import { ROLE_LABELS } from '../roles'
+import { Button } from '../ui/Button'
+import { Card } from '../ui/Card'
+import { Detail, DetailList } from '../ui/DetailList'
+import { Input } from '../ui/FormControls'
+import { Notice } from '../ui/Notice'
+import { Page } from '../ui/Page'
 
 export function MyProfile() {
   const { state, patchCurrentUserLocally } = useAuth()
@@ -30,99 +36,86 @@ export function MyProfile() {
   }
 
   return (
-    <main className="page stack">
-      <section className="card stack">
-        <div className="profile-head">
+    <Page>
+      <Card>
+        <div className="flex items-center gap-4">
           <Avatar name={name} src={avatarUrl} size={72} />
           <div>
             <h1>{name}</h1>
-            <p className="muted">{user.email}</p>
+            <p className="text-muted">{user.email}</p>
           </div>
         </div>
 
         {profile ? (
-          <dl>
-            <dt>Name</dt>
-            <dd>{profile.full_name}</dd>
-            <dt>NUID</dt>
-            <dd>{profile.nuid}</dd>
-            <dt>Role</dt>
-            <dd>{ROLE_LABELS[user.role]}</dd>
-            {profile.major && (
-              <>
-                <dt>Major</dt>
-                <dd>{profile.major}</dd>
-              </>
-            )}
-            {profile.graduation_year ? (
-              <>
-                <dt>Graduation</dt>
-                <dd>{profile.graduation_year}</dd>
-              </>
-            ) : null}
+          <DetailList>
+            <Detail term="Name">{profile.full_name}</Detail>
+            <Detail term="NUID">{profile.nuid}</Detail>
+            <Detail term="Role">{ROLE_LABELS[user.role]}</Detail>
+            {profile.major && <Detail term="Major">{profile.major}</Detail>}
+            {profile.graduation_year ? <Detail term="Graduation">{profile.graduation_year}</Detail> : null}
             {profile.github_username && (
-              <>
-                <dt>GitHub</dt>
-                <dd>
-                  <a href={`https://github.com/${encodeURIComponent(profile.github_username)}`}>
-                    {profile.github_username}
-                  </a>
-                </dd>
-              </>
+              <Detail term="GitHub">
+                <a href={`https://github.com/${encodeURIComponent(profile.github_username)}`}>
+                  {profile.github_username}
+                </a>
+              </Detail>
             )}
-          </dl>
+          </DetailList>
         ) : (
-          <p className="notice">
+          <Notice>
             Your portal profile isn't set up yet. <a href={config.portalUrl}>Finish it on the portal</a>.
-          </p>
+          </Notice>
         )}
 
         {profile && (
-          <p className="muted small">
+          <p className="text-sm text-muted">
             To change these details, edit your profile on <a href={config.portalUrl}>the Generate portal</a>.
           </p>
         )}
-      </section>
+      </Card>
 
-      <section className="card stack">
+      <Card>
         <h2>Preferred name</h2>
-        <form className="row" onSubmit={submit}>
-          <input
+        <form className="flex gap-2" onSubmit={submit}>
+          <Input
+            className="flex-1"
             value={preferred}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={profile?.full_name || 'What should we call you?'}
             maxLength={100}
             aria-label="Preferred name"
           />
-          <button
+          <Button
             type="submit"
-            aria-busy={save.isPending || undefined}
-            disabled={save.isPending || preferred.trim() === (user.preferredName ?? '')}
+            busy={save.isPending}
+            disabled={preferred.trim() === (user.preferredName ?? '')}
           >
             Save
-          </button>
+          </Button>
         </form>
-        {save.error && <p className="error">{errorMessage(save.error)}</p>}
-      </section>
+        {save.error && <p className="text-sm text-danger">{errorMessage(save.error)}</p>}
+      </Card>
 
-      <section className="card stack">
+      <Card>
         <h2>Access</h2>
         {user.expired ? (
-          <p className="notice">
+          <Notice>
             Your account expired on {new Date(user.expiresAt!).toLocaleDateString()}, so it has no access. Ask an
             admin to renew it.
-          </p>
+          </Notice>
         ) : (
           user.expiresAt && (
-            <p className="muted small">Your account expires on {new Date(user.expiresAt).toLocaleDateString()}.</p>
+            <p className="text-sm text-muted">
+              Your account expires on {new Date(user.expiresAt).toLocaleDateString()}.
+            </p>
           )
         )}
         {user.capabilities.length > 0 ? (
           <CapabilityList held={user.capabilities} />
         ) : (
-          !user.expired && <p className="muted">No access yet.</p>
+          !user.expired && <p className="text-muted">No access yet.</p>
         )}
-      </section>
-    </main>
+      </Card>
+    </Page>
   )
 }

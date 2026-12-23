@@ -7,6 +7,7 @@ import { Members } from './pages/Members'
 import { MyProfile } from './pages/MyProfile'
 import { MemberProfile } from './pages/MemberProfile'
 import { Sidebar } from './Sidebar'
+import { Card } from './ui/Card'
 
 export default function App() {
   return (
@@ -47,9 +48,9 @@ function SignedInLayout() {
     return <Navigate to={to} replace />
   }
   return (
-    <div className="app-shell">
+    <div className="min-h-dvh md:pl-rail">
       <Sidebar />
-      <div className="app-main">
+      <div className="min-w-0">
         <Outlet />
       </div>
     </div>
@@ -65,25 +66,25 @@ function SignedOutLayout() {
   if (state.status === 'signed-in') return <Navigate to={safeNext(params.get('next'))} replace />
 
   return (
-    <div className="split">
-      <aside className="split-brand">
-        <Brand size={40} />
-        <div className="split-pitch">
-          <p className="eyebrow">Members only</p>
-          <h1 className="display">
+    <div className="grid min-h-dvh grid-cols-1 md:grid-cols-[minmax(20rem,5fr)_7fr]">
+      <aside className="relative hidden flex-col justify-between gap-12 overflow-hidden bg-ink p-10 text-white dot-grid-inverse md:flex">
+        <Brand size={40} logoClassName="rounded-full bg-white p-1" />
+        <div className="relative z-1 flex max-w-sm flex-col gap-4">
+          <p className="font-mono text-xs leading-none font-bold tracking-[0.12em] text-yellow uppercase">Members only</p>
+          <h1 className="m-0 text-[clamp(2.25rem,4.5vw,3.5rem)] leading-[1.05]">
             Build with
             <br />
             Generate.
           </h1>
-          <p>Your projects, your team and your account, in one place.</p>
+          <p className="text-lg font-light text-silver">Your projects, your team and your account, in one place.</p>
         </div>
-        <span className="split-shapes" aria-hidden="true">
-          <span />
-          <span />
-          <span />
+        <span className="absolute -top-12 -right-12 size-56" aria-hidden="true">
+          <span className="absolute inset-0 rounded-full border-36 border-blue" />
+          <span className="absolute top-62 left-4 size-16 bg-yellow" />
+          <span className="absolute top-50 -left-10 size-8 bg-white" />
         </span>
       </aside>
-      <main className="split-main">
+      <main className="grid place-items-center p-6">
         <Outlet />
       </main>
     </div>
@@ -92,9 +93,15 @@ function SignedOutLayout() {
 
 function FullPageLoader() {
   return (
-    <main className="center">
-      <span className="loader" role="status" aria-label="Loading">
-        <img src="/generate-logo.svg" alt="" width={40} height={40} />
+    <main className="grid min-h-dvh place-items-center p-6">
+      <span role="status" aria-label="Loading">
+        <img
+          className="animate-spin-slow motion-reduce:animate-none"
+          src="/generate-logo.svg"
+          alt=""
+          width={40}
+          height={40}
+        />
       </span>
     </main>
   )
@@ -102,15 +109,15 @@ function FullPageLoader() {
 
 function LoadError({ message }: { message: string }) {
   return (
-    <main className="center">
-      <div className="card stack">
+    <main className="grid min-h-dvh place-items-center p-6">
+      <Card className="max-w-page">
         <Brand />
         <h1>Can't load the portal</h1>
-        <p className="error">{message}</p>
-        <p className="muted">
+        <p className="text-sm text-danger">{message}</p>
+        <p className="text-muted">
           Is the API running? Start everything with <code>bun run dev</code>.
         </p>
-      </div>
+      </Card>
     </main>
   )
 }

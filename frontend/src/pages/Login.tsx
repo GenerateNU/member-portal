@@ -1,6 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth'
 import { Brand } from '../Brand'
+import { Button } from '../ui/Button'
+import { Card } from '../ui/Card'
+import { Input } from '../ui/FormControls'
+import { Notice } from '../ui/Notice'
+
+const fieldLabelClassName = 'flex flex-col gap-1 text-sm font-medium'
 
 export function Login() {
   const { state, signIn } = useAuth()
@@ -18,44 +24,40 @@ export function Login() {
   }
 
   return (
-    <form className="card stack login" onSubmit={onSubmit}>
-      <span className="login-brand">
-        <Brand />
-      </span>
-      <div>
-        <h1>Sign in</h1>
-        <p className="muted">Use your Generate portal account.</p>
-      </div>
-      {reason === 'expired' && !error && (
-        <p className="notice" role="status">
-          Your session expired or is no longer valid. Sign in again to continue.
+    <Card className="max-w-sm">
+      <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+        <span className="md:hidden">
+          <Brand />
+        </span>
+        <div>
+          <h1>Sign in</h1>
+          <p className="text-muted">Use your Generate portal account.</p>
+        </div>
+        {reason === 'expired' && !error && (
+          <Notice role="status">Your session expired or is no longer valid. Sign in again to continue.</Notice>
+        )}
+        {reason === 'signed-out' && !error && <Notice role="status">You've signed out.</Notice>}
+        <label className={fieldLabelClassName}>
+          Email
+          <Input name="email" type="email" autoComplete="email" required autoFocus />
+        </label>
+        <label className={fieldLabelClassName}>
+          Password
+          <Input name="password" type="password" autoComplete="current-password" required />
+        </label>
+        {error && (
+          <p className="text-sm text-danger" role="alert">
+            {error}
+          </p>
+        )}
+        <Button type="submit" busy={pending}>
+          Sign in
+        </Button>
+        <p className="text-sm text-muted">
+          No account? <a href={`${config.portalUrl}/signup`}>Sign up on the portal</a> ·{' '}
+          <a href={`${config.portalUrl}/forgot-password`}>Forgot password</a>
         </p>
-      )}
-      {reason === 'signed-out' && !error && (
-        <p className="notice" role="status">
-          You've signed out.
-        </p>
-      )}
-      <label>
-        Email
-        <input name="email" type="email" autoComplete="email" required autoFocus />
-      </label>
-      <label>
-        Password
-        <input name="password" type="password" autoComplete="current-password" required />
-      </label>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <button type="submit" disabled={pending} aria-busy={pending || undefined}>
-        Sign in
-      </button>
-      <p className="muted small">
-        No account? <a href={`${config.portalUrl}/signup`}>Sign up on the portal</a> ·{' '}
-        <a href={`${config.portalUrl}/forgot-password`}>Forgot password</a>
-      </p>
-    </form>
+      </form>
+    </Card>
   )
 }

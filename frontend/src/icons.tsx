@@ -19,6 +19,8 @@ function Icon({ children, ...props }: SVGProps<SVGSVGElement>) {
   )
 }
 
+type IconProps = SVGProps<SVGSVGElement>
+
 export function HomeIcon() {
   return (
     <Icon>
@@ -48,15 +50,13 @@ export function LogOutIcon() {
   )
 }
 
-export function ChevronIcon() {
+export function ChevronIcon(props: IconProps) {
   return (
-    <Icon width={16} height={16}>
+    <Icon width={16} height={16} {...props}>
       <path d="m18 15-6-6-6 6" />
     </Icon>
   )
 }
-
-type IconProps = SVGProps<SVGSVGElement>
 
 export function SunIcon(props: IconProps) {
   return (
