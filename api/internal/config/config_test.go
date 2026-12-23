@@ -22,3 +22,13 @@ func TestValidate(t *testing.T) {
 		t.Error("UseLocalDB should be true only in test mode without DATABASE_URL")
 	}
 }
+
+func TestParseEmails(t *testing.T) {
+	got := parseEmails(" A@b.c, ,d@e.f ")
+	if len(got) != 2 || got[0] != "a@b.c" || got[1] != "d@e.f" {
+		t.Errorf("parseEmails = %q", got)
+	}
+	if parseEmails("") != nil {
+		t.Error("empty input should give no emails")
+	}
+}

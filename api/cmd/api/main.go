@@ -17,8 +17,10 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/josh-torre/member-portal/api/internal/auth"
 	"github.com/josh-torre/member-portal/api/internal/config"
 	"github.com/josh-torre/member-portal/api/internal/db"
+	"github.com/josh-torre/member-portal/api/internal/portal"
 	"github.com/josh-torre/member-portal/api/internal/server"
 	"github.com/josh-torre/member-portal/api/internal/store"
 )
@@ -51,6 +53,10 @@ func serve() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if cfg.TestMode {
+		slog.Warn("TEST_MODE is on: authentication is skipped and every request is the dev user")
+	}
+
 	database, err := db.Open(ctx, cfg)
 	if err != nil {
 		return err
@@ -63,9 +69,20 @@ func serve() error {
 		}
 	}
 
+	var authn auth.Authenticator = auth.TestModeAuthenticator{}
+	if !cfg.TestMode {
+		if authn, err = auth.NewSupabaseAuthenticator(ctx, cfg.SupabaseURL); err != nil {
+			return err
+		}
+	}
+
+	st := store.New(database.Pool)
+
 	app, _ := server.New(server.Deps{
 		Config: cfg,
-		Store:  store.New(database.Pool),
+		Store:  st,
+		Auth:   authn,
+		Portal: portal.NewClient(cfg.PortalAPIURL),
 	})
 
 	errc := make(chan error, 1)
