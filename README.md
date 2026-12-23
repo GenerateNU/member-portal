@@ -1,19 +1,20 @@
 # Member Portal
 
-Go API (Huma on Fiber) and Postgres. Sign-in uses Generate portal (portal.generatenu.com) accounts.
+Go API (Huma on Fiber) and Postgres. Deploys to Cloudflare Workers. Sign-in uses Generate portal (portal.generatenu.com) accounts.
 
 ```
-api/        Go API
-scripts/    env setup
+api/        Go API; worker/ fronts it as a Cloudflare Container
+scripts/    env setup and production migrations
 ```
 
 ## Requirements
 
-Go 1.27+, [Bun](https://bun.sh).
+Go 1.27+, [Bun](https://bun.sh). Deploying also needs Docker with `buildx` and a Cloudflare Workers Paid plan.
 
 ## Develop
 
 ```sh
+bun install
 bun run dev:api    # API on :8080
 ```
 
@@ -22,6 +23,7 @@ The first run creates `.env` from `.env.example` with `TEST_MODE=true`, which sk
 API docs: http://localhost:8080/api/docs. Every rebuild writes the spec to `api/openapi.json`.
 
 ```sh
+bun run typecheck
 cd api && go test ./...
 ```
 
@@ -40,5 +42,14 @@ Access is granted per user as capabilities (e.g. `finance_dashboard`) with optio
 
 ## Database
 
-Goose migrations live in `api/internal/db/migrations`. Locally they run when the API starts. In production run them before starting the new version (`go run ./cmd/api migrate` with `DATABASE_URL` set), so a migration must work with the code that is already live.
+Goose migrations live in `api/internal/db/migrations`. Locally they run when the API starts. In production they run as a deploy step (`bun run migrate:production`, part of `deploy:api`) before the new image ships, so a migration must work with the code that is already live.
 
+## Deploy
+
+```sh
+cd api/worker && bunx wrangler login && bunx wrangler secret put DATABASE_URL
+# Set PRODUCTION_DATABASE_URL in .env to the same URL; deploy:api migrates it first.
+bun run deploy:api
+```
+
+Production vars are in `api/worker/wrangler.jsonc`.
