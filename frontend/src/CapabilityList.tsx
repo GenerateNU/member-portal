@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import {
   errorMessage,
   getUserQueryKey,
+  listCapabilityHistoryInfiniteQueryKey,
   listUsersQueryKey,
   revokeCapabilityMutation,
   setCapabilityMutation,
@@ -50,6 +51,7 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
     try {
       await change()
       void queryClient.invalidateQueries({ queryKey: listUsersQueryKey() })
+      void queryClient.invalidateQueries({ queryKey: listCapabilityHistoryInfiniteQueryKey({ path: { userId } }) })
       // Refetch (rather than use the response) so concurrent edits to other rows can't overwrite each other.
       await queryClient.invalidateQueries({ queryKey: getUserQueryKey({ path: { userId } }) })
     } catch (e) {
