@@ -1,10 +1,11 @@
 # Member Portal
 
-Go API (Huma on Fiber) and Postgres. Deploys to Cloudflare Workers. Sign-in uses Generate portal (portal.generatenu.com) accounts.
+React + Vite frontend, Go API (Huma on Fiber), Postgres. Deploys to Cloudflare Workers. Sign-in uses Generate portal (portal.generatenu.com) accounts.
 
 ```
 api/        Go API; worker/ fronts it as a Cloudflare Container
-scripts/    env setup and production migrations
+frontend/   Vite app; worker/ serves assets and proxies /api/* to the API Worker
+scripts/    codegen and env setup
 ```
 
 ## Requirements
@@ -15,21 +16,26 @@ Go 1.27+, [Bun](https://bun.sh). Deploying also needs Docker with `buildx` and a
 
 ```sh
 bun install
-bun run dev:api    # API on :8080
+bun run dev        # API on :8080 + Vite on :5173 (or dev:api / dev:web)
 ```
 
 The first run creates `.env` from `.env.example` with `TEST_MODE=true`, which skips auth (every request is `dev@generatenu.test`), seeds sample users, and runs an embedded Postgres in `api/.devdata` when `DATABASE_URL` is empty. Delete `api/.devdata` to reset it. Set `TEST_MODE=false` and a `DATABASE_URL` to test real sign-in.
 
-API docs: http://localhost:8080/api/docs. Every rebuild writes the spec to `api/openapi.json`.
+API docs: http://localhost:8080/api/docs
 
 ```sh
 bun run typecheck
+bun run build
 cd api && go test ./...
 ```
 
+## API types
+
+`bun run gen` writes `api/openapi.json` from the Huma routes and generates the typed client and TanStack Query helpers in `frontend/src/api/gen/` ([Hey API](https://heyapi.dev)). `bun run dev` reruns it on every Go rebuild. Don't edit `gen/`; import from `frontend/src/api/client.ts`.
+
 ## Auth and access
 
-Clients sign in against the portal's Supabase project and send the access token as a bearer token. The API verifies it against the project's JWKS. Wrap a route in `middleware.WithAuth(...)` and read the caller with `auth.UserFromContext(ctx)`.
+The frontend signs in against the portal's Supabase project and sends the access token as a bearer token. The API verifies it against the project's JWKS. Wrap a route in `middleware.WithAuth(...)` and read the caller with `auth.UserFromContext(ctx)`.
 
 Access is granted per user as capabilities (e.g. `finance_dashboard`) with optional modifiers (e.g. `manage_claims`), which only count while the capability is held. Portal roles are ignored.
 
@@ -49,7 +55,7 @@ Goose migrations live in `api/internal/db/migrations`. Locally they run when the
 ```sh
 cd api/worker && bunx wrangler login && bunx wrangler secret put DATABASE_URL
 # Set PRODUCTION_DATABASE_URL in .env to the same URL; deploy:api migrates it first.
-bun run deploy:api
+bun run deploy     # or deploy:api / deploy:web
 ```
 
 Production vars are in `api/worker/wrangler.jsonc`.

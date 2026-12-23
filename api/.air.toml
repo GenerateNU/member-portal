@@ -2,7 +2,7 @@ root = "."
 tmp_dir = "tmp"
 
 [build]
-  cmd = "go build -o ./tmp/api ./cmd/api && ./tmp/api openapi -o openapi.json"
+  cmd = "go build -o ./tmp/api ./cmd/api && ./tmp/api openapi -o openapi.json && bun ../scripts/gen-types.mjs --from-spec"
   entrypoint = ["./tmp/api"]
   include_ext = ["go", "sql"]
   exclude_dir = ["tmp", "bin", "worker", ".devdata"]
