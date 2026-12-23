@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { listCapabilitiesOptions, type CapabilityDefinition, type HeldCapability } from './api/client'
+import { listCapabilitiesOptions, type CurrentUser, type CapabilityDefinition, type Grant, type HeldCapability } from './api/client'
 
 export type Capability = HeldCapability['capability']
 export type Modifier = HeldCapability['modifiers'][number]
@@ -15,8 +15,22 @@ export function useCapabilityCatalog() {
   const { data, isPending } = useQuery(capabilityCatalogOptions())
   return {
     isPending,
+    definitions: data ?? [],
     definitionOf: (c: Capability): CapabilityDefinition | undefined => data?.find((d) => d.name === c),
     describeModifier: (c: Capability, m: Modifier) =>
       data?.find((d) => d.name === c)?.modifiers.find((md) => md.name === m)?.description,
   }
+}
+
+export function heldCapabilitiesFromGrants(grants: Grant[]): HeldCapability[] {
+  return grants
+    .filter((g) => !g.modifier)
+    .map((g) => ({
+      capability: g.capability,
+      modifiers: grants.filter((m) => m.capability === g.capability && m.modifier).map((m) => m.modifier!),
+    }))
+}
+
+export function canManageUsers(user: CurrentUser) {
+  return user.capabilities.some((c) => c.capability === 'access_admin' || c.capability === 'grant_any_capability')
 }
