@@ -22,35 +22,35 @@ type DB struct {
 }
 
 func Open(ctx context.Context, cfg config.Config) (*DB, error) {
-	d := &DB{}
-	url := cfg.DatabaseURL
-
-	if cfg.UseLocalDB() {
-		lp, err := startLocalPostgres(cfg.LocalDBDir, cfg.LocalDBPort)
-		if err != nil {
-			return nil, fmt.Errorf("starting local Postgres: %w", err)
-		}
-		d.local = lp
-		url = lp.url
-		slog.Info("local Postgres running", "url", url, "data", lp.dataDir)
+	if !cfg.UseLocalDB() {
+		return Connect(ctx, cfg.DatabaseURL)
 	}
-
-	pool, err := pgxpool.New(ctx, url)
+	lp, err := startLocalPostgres(cfg.LocalDBDir, cfg.LocalDBPort)
 	if err != nil {
-		d.Close()
-		return nil, fmt.Errorf("connecting to Postgres: %w", err)
+		return nil, fmt.Errorf("starting local Postgres: %w", err)
 	}
-	d.Pool = pool
-	if err := pool.Ping(ctx); err != nil {
-		d.Close()
-		return nil, fmt.Errorf("pinging Postgres: %w", err)
-	}
-
-	if err := migrate(ctx, pool); err != nil {
-		d.Close()
+	slog.Info("local Postgres running", "url", lp.url, "data", lp.dataDir)
+	d, err := Connect(ctx, lp.url)
+	if err != nil {
+		if stopErr := lp.stop(); stopErr != nil {
+			slog.Error("stopping local Postgres", "err", stopErr)
+		}
 		return nil, err
 	}
+	d.local = lp
 	return d, nil
+}
+
+func Connect(ctx context.Context, url string) (*DB, error) {
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		return nil, fmt.Errorf("connecting to Postgres: %w", err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("pinging Postgres: %w", err)
+	}
+	return &DB{Pool: pool}, nil
 }
 
 func (d *DB) Close() {
@@ -64,8 +64,8 @@ func (d *DB) Close() {
 	}
 }
 
-func migrate(ctx context.Context, pool *pgxpool.Pool) error {
-	sqlDB := stdlib.OpenDBFromPool(pool)
+func (d *DB) ApplyPendingMigrations(ctx context.Context) error {
+	sqlDB := stdlib.OpenDBFromPool(d.Pool)
 	defer sqlDB.Close()
 
 	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, mustSub(migrations, "migrations"))

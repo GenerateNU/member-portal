@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -26,9 +27,16 @@ import (
 
 func main() {
 	var err error
-	if len(os.Args) > 1 && os.Args[1] == "openapi" {
+	subcommand := ""
+	if len(os.Args) > 1 {
+		subcommand = os.Args[1]
+	}
+	switch subcommand {
+	case "openapi":
 		err = writeOpenAPI(os.Args[2:])
-	} else {
+	case "migrate":
+		err = applyPendingMigrations()
+	default:
 		err = serve()
 	}
 	if err != nil {
@@ -54,6 +62,12 @@ func serve() error {
 		return err
 	}
 	defer database.Close()
+
+	if !cfg.IsProduction() {
+		if err := database.ApplyPendingMigrations(ctx); err != nil {
+			return err
+		}
+	}
 
 	var authn auth.Authenticator = auth.TestModeAuthenticator{}
 	if !cfg.TestMode {
@@ -91,6 +105,22 @@ func serve() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return app.ShutdownWithContext(shutdownCtx)
+}
+
+func applyPendingMigrations() error {
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		return errors.New("DATABASE_URL is required")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	database, err := db.Connect(ctx, url)
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	return database.ApplyPendingMigrations(ctx)
 }
 
 func writeOpenAPI(args []string) error {

@@ -1,7 +1,7 @@
 import { Container, getRandom } from "@cloudflare/containers";
 
 // Keep at or below max_instances in wrangler.jsonc.
-const INSTANCES = 2;
+const INSTANCES = 1;
 
 export class ApiContainer extends Container<Env> {
   defaultPort = 8080;

@@ -47,12 +47,13 @@ Access is granted per user as capabilities (e.g. `finance_dashboard`) with optio
 
 ## Database
 
-Goose migrations live in `api/internal/db/migrations` and run on startup.
+Goose migrations live in `api/internal/db/migrations`. Locally they run when the API starts. In production they run as a deploy step (`bun run migrate:production`, part of `deploy:api`) before the new image ships, so a migration must work with the code that is already live.
 
 ## Deploy
 
 ```sh
 cd api/worker && bunx wrangler login && bunx wrangler secret put DATABASE_URL
+# Set PRODUCTION_DATABASE_URL in .env to the same URL; deploy:api migrates it first.
 bun run deploy     # or deploy:api / deploy:web
 ```
 

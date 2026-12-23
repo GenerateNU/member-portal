@@ -16,7 +16,8 @@
     "build:api": "cd api && go build -o bin/api ./cmd/api",
     "build:web": "cd frontend && bun run build",
     "deploy": "bun run gen && bun run deploy:api && bun run deploy:web",
-    "deploy:api": "cd api/worker && bun run deploy",
+    "deploy:api": "bun run migrate:production && cd api/worker && bun run deploy",
+    "migrate:production": "bun scripts/migrate-production.mjs",
     "deploy:web": "cd frontend && bun run deploy"
   },
   "devDependencies": {
