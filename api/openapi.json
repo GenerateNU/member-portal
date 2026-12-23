@@ -70,6 +70,89 @@
         ],
         "type": "object"
       },
+      "CapabilityGrantEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "granted",
+              "revoked"
+            ],
+            "type": "string"
+          },
+          "actor": {
+            "discriminator": {
+              "mapping": {
+                "member": "#/components/schemas/MemberActor",
+                "system": "#/components/schemas/SystemActor"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MemberActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ]
+          },
+          "capability": {
+            "description": "May name a capability no longer in the catalog.",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "modifier": {
+            "description": "Absent for the capability itself.",
+            "type": "string"
+          },
+          "occurredAt": {
+            "description": "Events from one change share this time and actor.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "capability",
+          "action",
+          "actor",
+          "occurredAt"
+        ],
+        "type": "object"
+      },
+      "CapabilityHistoryPage": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/CapabilityHistoryPage.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/CapabilityGrantEvent"
+            },
+            "type": "array"
+          },
+          "nextBefore": {
+            "description": "Pass as before for the next page. Absent on the last page.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "type": "object"
+      },
       "CurrentUser": {
         "additionalProperties": false,
         "properties": {
@@ -275,9 +358,17 @@
             "type": "string"
           },
           "grantedBy": {
-            "description": "users.id of who granted it.",
+            "description": "users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.",
             "format": "int64",
             "type": "integer"
+          },
+          "grantedByKind": {
+            "description": "system: granted by the app itself rather than by a member.",
+            "enum": [
+              "member",
+              "system"
+            ],
+            "type": "string"
           },
           "modifier": {
             "description": "Absent for the capability itself.",
@@ -290,6 +381,7 @@
         },
         "required": [
           "capability",
+          "grantedByKind",
           "grantedAt"
         ],
         "type": "object"
@@ -392,6 +484,30 @@
         "required": [
           "capability",
           "modifiers"
+        ],
+        "type": "object"
+      },
+      "MemberActor": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Absent once the member has been deleted.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "member"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Preferred name, else full name, else email. Absent once the member has been deleted.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
         ],
         "type": "object"
       },
@@ -532,6 +648,21 @@
         },
         "required": [
           "modifiers"
+        ],
+        "type": "object"
+      },
+      "SystemActor": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "system"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
         ],
         "type": "object"
       },
@@ -1257,6 +1388,121 @@
           }
         ],
         "summary": "Grant a capability with exactly these modifiers",
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/api/users/{userId}/capability-history": {
+      "get": {
+        "description": "Requests that changed nothing are not recorded. Revoking a capability records a revoke for each of its modifiers too.\n\nRequires the access_admin capability or the grant_any_capability capability.",
+        "operationId": "list-capability-history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only events older than this one: the previous page's nextBefore. Leave out for the newest.",
+            "explode": false,
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "description": "Only events older than this one: the previous page's nextBefore. Leave out for the newest.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "description": "Page size.",
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityHistoryPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every grant and revoke of a user's capabilities, newest first, a page at a time",
         "tags": [
           "Access"
         ]
