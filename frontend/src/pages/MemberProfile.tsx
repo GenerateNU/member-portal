@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useParams } from 'react-router'
 import { errorMessage, getUserOptions } from '../api/client'
+import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList } from '../CapabilityList'
 import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
@@ -105,6 +106,7 @@ export function MemberProfile() {
         ) : (
           <p className="muted">No access yet.</p>
         )}
+        {canEdit && <CapabilityHistory userId={user.id} />}
       </section>
     </main>
   )

@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { getAuthConfig, getHealth, getMe, getUser, grantCapability, listCapabilities, listUsers, type Options, revokeCapability, setAccountExpiry, setCapability, setPreferredName, setRole } from '../sdk.gen';
-import type { GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListUsersData, ListUsersError, ListUsersResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse } from '../types.gen';
+import { getAuthConfig, getHealth, getMe, getUser, grantCapability, listCapabilities, listCapabilityHistory, listUsers, type Options, revokeCapability, setAccountExpiry, setCapability, setPreferredName, setRole } from '../sdk.gen';
+import type { GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListUsersData, ListUsersError, ListUsersResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -252,6 +252,62 @@ export const setCapabilityMutation = (options?: Partial<Options<SetCapabilityDat
         }
     };
     return mutationOptions;
+};
+
+export const listCapabilityHistoryQueryKey = (options: Options<ListCapabilityHistoryData>) => createQueryKey('listCapabilityHistory', options);
+
+/**
+ * Every grant and revoke of a user's capabilities, newest first, a page at a time
+ *
+ * Requests that changed nothing are not recorded. Revoking a capability records a revoke for each of its modifiers too.
+ *
+ * Requires the access_admin capability or the edit_capabilities capability.
+ */
+export const listCapabilityHistoryOptions = (options: Options<ListCapabilityHistoryData>) => queryOptions<ListCapabilityHistoryResponse, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ReturnType<typeof listCapabilityHistoryQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listCapabilityHistory({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listCapabilityHistoryQueryKey(options)
+});
+
+export const listCapabilityHistoryInfiniteQueryKey = (options: Options<ListCapabilityHistoryData>): QueryKey<Options<ListCapabilityHistoryData>> => createQueryKey('listCapabilityHistory', options, true);
+
+/**
+ * Every grant and revoke of a user's capabilities, newest first, a page at a time
+ *
+ * Requests that changed nothing are not recorded. Revoking a capability records a revoke for each of its modifiers too.
+ *
+ * Requires the access_admin capability or the edit_capabilities capability.
+ */
+export const listCapabilityHistoryInfiniteOptions = (options: Options<ListCapabilityHistoryData>) => {
+    const opts = infiniteQueryOptions<ListCapabilityHistoryResponse, ListCapabilityHistoryError, InfiniteData<ListCapabilityHistoryResponse>, QueryKey<Options<ListCapabilityHistoryData>>, number | Pick<QueryKey<Options<ListCapabilityHistoryData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListCapabilityHistoryData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    before: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listCapabilityHistory({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listCapabilityHistoryInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
 };
 
 /**

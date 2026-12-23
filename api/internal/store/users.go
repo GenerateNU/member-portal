@@ -86,10 +86,11 @@ func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.P
 }
 
 type Grant struct {
-	Capability capability.Capability `json:"capability"`
-	Modifier   capability.Modifier   `json:"modifier,omitempty" doc:"Absent for the capability itself."`
-	GrantedBy  *int64                `json:"grantedBy,omitempty" doc:"users.id of who granted it."`
-	GrantedAt  time.Time             `json:"grantedAt"`
+	Capability    capability.Capability `json:"capability"`
+	Modifier      capability.Modifier   `json:"modifier,omitempty" doc:"Absent for the capability itself."`
+	GrantedByKind ActorKind             `json:"grantedByKind" doc:"system: granted by the app itself rather than by a member."`
+	GrantedBy     *int64                `json:"grantedBy,omitempty" doc:"users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted."`
+	GrantedAt     time.Time             `json:"grantedAt"`
 }
 
 type User struct {
@@ -141,7 +142,7 @@ func (s *Store) GetUser(ctx context.Context, id int64) (User, error) {
 	return u, nil
 }
 
-const grantColumns = `capability, modifier, granted_by, granted_at`
+const grantColumns = `capability, modifier, granted_by_kind, granted_by, granted_at`
 
 type ListUsersParams struct {
 	Query  string
@@ -209,7 +210,7 @@ func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User,
 			userID int64
 			g      Grant
 		)
-		if err := rows.Scan(&userID, &g.Capability, &g.Modifier, &g.GrantedBy, &g.GrantedAt); err != nil {
+		if err := rows.Scan(&userID, &g.Capability, &g.Modifier, &g.GrantedByKind, &g.GrantedBy, &g.GrantedAt); err != nil {
 			return nil, false, err
 		}
 		if i, ok := index[userID]; ok && capability.InList(g.Capability, g.Modifier) {
@@ -229,54 +230,88 @@ func (s *Store) UserExists(ctx context.Context, id int64) (bool, error) {
 	return ok, err
 }
 
-func (s *Store) AddGrant(ctx context.Context, userID int64, c capability.Capability, m capability.Modifier, grantedBy int64) (Grant, error) {
+func (s *Store) AddGrant(ctx context.Context, userID int64, c capability.Capability, m capability.Modifier, grantedBy ChangedBy) (Grant, error) {
 	var g Grant
 	err := s.pool.QueryRow(ctx,
-		`INSERT INTO capability_grants (user_id, capability, modifier, granted_by)
-		 VALUES ($1, $2, $3, $4)
-		 ON CONFLICT (user_id, capability, modifier) DO NOTHING
-		 RETURNING `+grantColumns,
-		userID, c, m, grantedBy,
-	).Scan(&g.Capability, &g.Modifier, &g.GrantedBy, &g.GrantedAt)
+		`WITH added AS (
+			INSERT INTO capability_grants (user_id, capability, modifier, granted_by_kind, granted_by)
+			VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (user_id, capability, modifier) DO NOTHING
+			RETURNING user_id, `+grantColumns+`
+		), logged AS (
+			INSERT INTO capability_grant_events (user_id, capability, modifier, action, actor_kind, actor_id)
+			SELECT user_id, capability, modifier, 'granted', granted_by_kind, granted_by FROM added
+		)
+		SELECT `+grantColumns+` FROM added`,
+		userID, c, m, grantedBy.kind(), grantedBy.memberIDOrNil(),
+	).Scan(&g.Capability, &g.Modifier, &g.GrantedByKind, &g.GrantedBy, &g.GrantedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = s.pool.QueryRow(ctx,
 			`SELECT `+grantColumns+` FROM capability_grants WHERE user_id = $1 AND capability = $2 AND modifier = $3`,
 			userID, c, m,
-		).Scan(&g.Capability, &g.Modifier, &g.GrantedBy, &g.GrantedAt)
+		).Scan(&g.Capability, &g.Modifier, &g.GrantedByKind, &g.GrantedBy, &g.GrantedAt)
 	}
 	return g, err
 }
 
-func (s *Store) DeleteGrant(ctx context.Context, userID int64, c capability.Capability, m capability.Modifier) (bool, error) {
-	tag, err := s.pool.Exec(ctx,
-		`DELETE FROM capability_grants
-		 WHERE user_id = $1 AND capability = $2 AND ($3 = '' OR modifier = $3)`, userID, c, m)
-	return tag.RowsAffected() > 0, err
+func (s *Store) DeleteGrant(ctx context.Context, userID int64, c capability.Capability, m capability.Modifier, revokedBy ChangedBy) (bool, error) {
+	var revoked int
+	err := s.pool.QueryRow(ctx,
+		`WITH removed AS (
+			DELETE FROM capability_grants
+			WHERE user_id = $1 AND capability = $2 AND ($3 = '' OR modifier = $3)
+			RETURNING user_id, capability, modifier
+		), logged AS (
+			INSERT INTO capability_grant_events (user_id, capability, modifier, action, actor_kind, actor_id)
+			SELECT user_id, capability, modifier, 'revoked', $4::text, $5::bigint FROM removed
+		)
+		SELECT count(*) FROM removed`,
+		userID, c, m, revokedBy.kind(), revokedBy.memberIDOrNil(),
+	).Scan(&revoked)
+	return revoked > 0, err
 }
 
 // SetCapabilityModifiers grants c and sets its modifiers within editableModifiers to exactly modifiers.
-func (s *Store) SetCapabilityModifiers(ctx context.Context, userID int64, c capability.Capability, modifiers, editableModifiers []capability.Modifier, grantedBy int64) error {
+func (s *Store) SetCapabilityModifiers(ctx context.Context, userID int64, c capability.Capability, modifiers, editableModifiers []capability.Modifier, changedBy ChangedBy) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 
+	kind, memberID := changedBy.kind(), changedBy.memberIDOrNil()
 	if _, err := tx.Exec(ctx,
-		`INSERT INTO capability_grants (user_id, capability, modifier, granted_by)
-		 VALUES ($1, $2, '', $3) ON CONFLICT DO NOTHING`, userID, c, grantedBy); err != nil {
+		`WITH added AS (
+			INSERT INTO capability_grants (user_id, capability, modifier, granted_by_kind, granted_by)
+			VALUES ($1, $2, '', $3, $4) ON CONFLICT DO NOTHING
+			RETURNING user_id, capability, modifier, granted_by_kind, granted_by
+		)
+		INSERT INTO capability_grant_events (user_id, capability, modifier, action, actor_kind, actor_id)
+		SELECT user_id, capability, modifier, 'granted', granted_by_kind, granted_by FROM added`,
+		userID, c, kind, memberID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx,
-		`DELETE FROM capability_grants
-		 WHERE user_id = $1 AND capability = $2 AND modifier = ANY($3) AND NOT modifier = ANY($4)`,
-		userID, c, modifierNames(editableModifiers), modifierNames(modifiers)); err != nil {
+		`WITH removed AS (
+			DELETE FROM capability_grants
+			WHERE user_id = $1 AND capability = $2 AND modifier = ANY($3) AND NOT modifier = ANY($4)
+			RETURNING user_id, capability, modifier
+		)
+		INSERT INTO capability_grant_events (user_id, capability, modifier, action, actor_kind, actor_id)
+		SELECT user_id, capability, modifier, 'revoked', $5::text, $6::bigint FROM removed`,
+		userID, c, modifierNames(editableModifiers), modifierNames(modifiers), kind, memberID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx,
-		`INSERT INTO capability_grants (user_id, capability, modifier, granted_by)
-		 SELECT $1, $2, m, $3 FROM unnest($4::text[]) AS m
-		 ON CONFLICT DO NOTHING`, userID, c, grantedBy, modifierNames(modifiers)); err != nil {
+		`WITH added AS (
+			INSERT INTO capability_grants (user_id, capability, modifier, granted_by_kind, granted_by)
+			SELECT $1, $2, m, $3, $4 FROM unnest($5::text[]) AS m
+			ON CONFLICT DO NOTHING
+			RETURNING user_id, capability, modifier, granted_by_kind, granted_by
+		)
+		INSERT INTO capability_grant_events (user_id, capability, modifier, action, actor_kind, actor_id)
+		SELECT user_id, capability, modifier, 'granted', granted_by_kind, granted_by FROM added`,
+		userID, c, kind, memberID, modifierNames(modifiers)); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -317,9 +352,7 @@ func (s *Store) SeedTestUsers(ctx context.Context) error {
 			return err
 		}
 		for _, g := range u.grants {
-			if _, err := s.pool.Exec(ctx,
-				`INSERT INTO capability_grants (user_id, capability, modifier) VALUES ($1, $2, $3)`,
-				id, g.Capability, g.Modifier); err != nil {
+			if _, err := s.AddGrant(ctx, id, g.Capability, g.Modifier, ChangedBySystem); err != nil {
 				return err
 			}
 		}
