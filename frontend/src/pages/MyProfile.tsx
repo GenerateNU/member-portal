@@ -100,7 +100,6 @@ export function MyProfile() {
           </button>
         </form>
         {save.error && <p className="error">{errorMessage(save.error)}</p>}
-        <p className="muted small">Shown instead of your portal name in this app. Leave empty to use your portal name.</p>
       </section>
 
       <section className="card stack">

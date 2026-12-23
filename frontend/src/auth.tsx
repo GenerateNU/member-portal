@@ -66,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Landing signed-out without the user asking means an existing session expired or was rejected.
   const hadSession = useRef(false)
   const signingOut = useRef(false)
+  const loadedSessionUserId = useRef<string | null>(null)
 
   const showSignedOut = useCallback((config: AuthConfig) => {
     const reason: SignedOutReason | undefined = signingOut.current
@@ -75,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         : undefined
     hadSession.current = false
     signingOut.current = false
+    loadedSessionUserId.current = null
     // Don't let the next user see this one's cached data.
     queryClient.clear()
     // Clearing a rejected session fires SIGNED_OUT afterwards; keep the reason we already have.
@@ -92,11 +94,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const loadUser = useCallback(
-    async (config: AuthConfig) => {
+    async (config: AuthConfig, sessionUserId?: string) => {
       void queryClient.prefetchQuery(capabilityCatalogOptions())
       const { data, error, response } = await getMe()
-      if (data) setState({ status: 'signed-in', config, user: data, avatarUrl: await findAvatarUrl(data) })
-      else if (response?.status === 401) endRejectedSession(config)
+      if (data) {
+        loadedSessionUserId.current = sessionUserId ?? null
+        setState({ status: 'signed-in', config, user: data, avatarUrl: await findAvatarUrl(data) })
+      } else if (response?.status === 401) endRejectedSession(config)
       else setState({ status: 'error', message: errorMessage(error, 'Could not load your account') })
     },
     [endRejectedSession, queryClient],
@@ -126,9 +130,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data } = client.auth.onAuthStateChange((event, session) => {
         if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') return
         if (session) hadSession.current = true
+        // Supabase re-sends SIGNED_IN for the same session every time the tab regains focus.
+        if (session && session.user.id === loadedSessionUserId.current) return
         // Defer: Supabase holds a lock during this callback, and loadUser reads the session.
         setTimeout(() => {
-          if (session) void loadUser(config)
+          if (session) void loadUser(config, session.user.id)
           else showSignedOut(config)
         })
       })

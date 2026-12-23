@@ -42,7 +42,7 @@ export function MemberProfile() {
   const shownCapabilities = user.expired ? heldCapabilitiesFromGrants(user.grants) : user.capabilities
 
   return (
-    <main className="page stack">
+    <main key={user.id} className="page stack">
       <BackLink />
       <section className="card stack fade-in">
         <div className="profile-head">

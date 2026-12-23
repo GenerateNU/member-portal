@@ -35,7 +35,7 @@ export function Members() {
     return (usersQuery.data?.pages ?? []).flatMap((p) => p.users).filter((u) => !seen.has(u.id) && seen.add(u.id))
   }, [usersQuery.data])
 
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = usersQuery
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = usersQuery
   // Typing hasn't paused yet, or the new search's first page is still loading.
   const searching = search.trim() !== debouncedSearch || (usersQuery.isFetching && usersQuery.isPlaceholderData)
 
@@ -43,7 +43,7 @@ export function Members() {
   const sentinel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = sentinel.current
-    if (!el || !hasNextPage) return
+    if (!el || !hasNextPage || isFetchNextPageError) return
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && !isFetchingNextPage) void fetchNextPage()
@@ -52,7 +52,7 @@ export function Members() {
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
 
   if (state.status !== 'signed-in') return null
 
@@ -137,7 +137,7 @@ export function Members() {
               })}
             </ul>
             {isFetchingNextPage && <MembersSkeleton rows={3} />}
-            {usersQuery.isFetchNextPageError && (
+            {isFetchNextPageError && (
               <p className="error">
                 {errorMessage(usersQuery.error)}{' '}
                 <button type="button" className="link" onClick={() => void fetchNextPage()}>
