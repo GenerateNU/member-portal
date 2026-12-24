@@ -1,0 +1,9 @@
+{
+  "name": "member-portal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:api": "bun scripts/ensure-env.mjs && cd api && go tool air",
+    "build:api": "cd api && go build -o bin/api ./cmd/api"
+  }
+}
