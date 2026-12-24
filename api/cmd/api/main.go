@@ -70,7 +70,11 @@ func serve() error {
 
 	errc := make(chan error, 1)
 	go func() {
-		slog.Info("API listening", "addr", "http://localhost:"+cfg.Port, "docs", "http://localhost:"+cfg.Port+"/api/docs")
+		if cfg.IsProduction() {
+			slog.Info("API listening", "port", cfg.Port)
+		} else {
+			slog.Info("API listening", "addr", "http://localhost:"+cfg.Port, "docs", "http://localhost:"+cfg.Port+"/api/docs")
+		}
 		errc <- app.Listen(":"+cfg.Port, fiber.ListenConfig{DisableStartupMessage: true})
 	}()
 
