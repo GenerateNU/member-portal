@@ -34,8 +34,10 @@ func main() {
 		err = writeOpenAPI(os.Args[2:])
 	case "migrate":
 		err = applyPendingMigrations()
-	default:
+	case "":
 		err = serve()
+	default:
+		err = fmt.Errorf("unknown subcommand %q", subcommand)
 	}
 	if err != nil {
 		slog.Error(err.Error())
