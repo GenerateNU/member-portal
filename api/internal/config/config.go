@@ -10,14 +10,6 @@ import (
 	"github.com/joho/godotenv"
 )
 
-// Public values: the portal ships them to every browser.
-const (
-	DefaultSupabaseURL            = "https://tctzajwaudffmixpppqk.supabase.co"
-	DefaultSupabasePublishableKey = "sb_publishable_yI5BggBiGBpPH8X3KL12DA_K0VDMaSi"
-	DefaultPortalAPIURL           = "https://appportal-background-5p7fv.ondigitalocean.app"
-	DefaultPortalURL              = "https://portal.generatenu.com"
-)
-
 type Config struct {
 	AppEnv string
 	Port   string
@@ -61,10 +53,10 @@ func Load() (Config, error) {
 		DatabaseURL:            os.Getenv("DATABASE_URL"),
 		LocalDBDir:             get("LOCAL_DB_DIR", ".devdata/postgres"),
 		LocalDBPort:            uint32(port),
-		SupabaseURL:            strings.TrimRight(get("SUPABASE_URL", DefaultSupabaseURL), "/"),
-		SupabasePublishableKey: get("SUPABASE_PUBLISHABLE_KEY", DefaultSupabasePublishableKey),
-		PortalAPIURL:           strings.TrimRight(get("PORTAL_API_URL", DefaultPortalAPIURL), "/"),
-		PortalURL:              strings.TrimRight(get("PORTAL_URL", DefaultPortalURL), "/"),
+		SupabaseURL:            strings.TrimRight(get("SUPABASE_URL", ""), "/"),
+		SupabasePublishableKey: get("SUPABASE_PUBLISHABLE_KEY", ""),
+		PortalAPIURL:           strings.TrimRight(get("PORTAL_API_URL", ""), "/"),
+		PortalURL:              strings.TrimRight(get("PORTAL_URL", ""), "/"),
 		AlwaysAdminEmails:      parseEmails(os.Getenv("ALWAYS_ADMIN_EMAILS")),
 	}
 	return cfg, cfg.validate()
@@ -76,6 +68,20 @@ func (c Config) validate() error {
 	}
 	if c.DatabaseURL == "" && !c.TestMode {
 		return errors.New("DATABASE_URL is required (or set TEST_MODE=true to run a local Postgres)")
+	}
+	var missing []string
+	for _, required := range []struct{ name, value string }{
+		{"SUPABASE_URL", c.SupabaseURL},
+		{"SUPABASE_PUBLISHABLE_KEY", c.SupabasePublishableKey},
+		{"PORTAL_API_URL", c.PortalAPIURL},
+		{"PORTAL_URL", c.PortalURL},
+	} {
+		if required.value == "" {
+			missing = append(missing, required.name)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("missing required environment variables: %s", strings.Join(missing, ", "))
 	}
 	return nil
 }
