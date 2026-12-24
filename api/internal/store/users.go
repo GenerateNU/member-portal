@@ -61,17 +61,17 @@ func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.P
 	if err != nil {
 		return nil, false, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var c, m *string
-		if err := rows.Scan(&expired, &c, &m); err != nil {
-			return nil, false, err
-		}
+	var c, m *string
+	_, err = pgx.ForEachRow(rows, []any{&expired, &c, &m}, func() error {
 		if c != nil {
 			grants = append(grants, capability.Permission{Capability: capability.Capability(*c), Modifier: capability.Modifier(*m)})
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, false, err
 	}
-	return grants, expired, rows.Err()
+	return grants, expired, nil
 }
 
 type Grant struct {
