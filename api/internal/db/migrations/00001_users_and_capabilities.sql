@@ -2,7 +2,7 @@
 CREATE TABLE users (
     id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     supabase_id    UUID        NOT NULL UNIQUE,
-    email          TEXT,
+    email          TEXT        UNIQUE,
     nuid           TEXT        UNIQUE,
     full_name      TEXT,
     preferred_name TEXT,
