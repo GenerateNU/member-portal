@@ -27,6 +27,8 @@ func Register(api huma.API, deps Deps) {
 	h.registerAuth(api)
 	h.registerMe(api)
 	h.registerCapabilities(api)
+	h.registerUsers(api)
+	h.registerGrants(api)
 }
 
 func (h *handlers) requireCapability(ctx context.Context, r capability.Requirement) error {
