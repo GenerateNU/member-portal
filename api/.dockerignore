@@ -1,0 +1,7 @@
+worker
+tmp
+bin
+.devdata
+.env
+.env.*
+*.log
