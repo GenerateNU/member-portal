@@ -19,6 +19,13 @@ type Config struct {
 	DatabaseURL string
 	LocalDBDir  string
 	LocalDBPort uint32
+
+	SupabaseURL            string
+	SupabasePublishableKey string
+	PortalAPIURL           string
+	PortalURL              string
+
+	AlwaysAdminEmails []string
 }
 
 func (c Config) IsProduction() bool { return c.AppEnv == "production" }
@@ -40,12 +47,17 @@ func Load() (Config, error) {
 	}
 
 	cfg := Config{
-		AppEnv:      get("APP_ENV", "development"),
-		Port:        get("PORT", "8080"),
-		TestMode:    parseBool(os.Getenv("TEST_MODE")),
-		DatabaseURL: os.Getenv("DATABASE_URL"),
-		LocalDBDir:  get("LOCAL_DB_DIR", ".devdata/postgres"),
-		LocalDBPort: uint32(port),
+		AppEnv:                 get("APP_ENV", "development"),
+		Port:                   get("PORT", "8080"),
+		TestMode:               parseBool(os.Getenv("TEST_MODE")),
+		DatabaseURL:            os.Getenv("DATABASE_URL"),
+		LocalDBDir:             get("LOCAL_DB_DIR", ".devdata/postgres"),
+		LocalDBPort:            uint32(port),
+		SupabaseURL:            strings.TrimRight(get("SUPABASE_URL", ""), "/"),
+		SupabasePublishableKey: get("SUPABASE_PUBLISHABLE_KEY", ""),
+		PortalAPIURL:           strings.TrimRight(get("PORTAL_API_URL", ""), "/"),
+		PortalURL:              strings.TrimRight(get("PORTAL_URL", ""), "/"),
+		AlwaysAdminEmails:      parseEmails(os.Getenv("ALWAYS_ADMIN_EMAILS")),
 	}
 	return cfg, cfg.validate()
 }
@@ -57,6 +69,20 @@ func (c Config) validate() error {
 	if c.DatabaseURL == "" && !c.TestMode {
 		return errors.New("DATABASE_URL is required (or set TEST_MODE=true to run a local Postgres)")
 	}
+	var missing []string
+	for _, required := range []struct{ name, value string }{
+		{"SUPABASE_URL", c.SupabaseURL},
+		{"SUPABASE_PUBLISHABLE_KEY", c.SupabasePublishableKey},
+		{"PORTAL_API_URL", c.PortalAPIURL},
+		{"PORTAL_URL", c.PortalURL},
+	} {
+		if required.value == "" {
+			missing = append(missing, required.name)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("missing required environment variables: %s", strings.Join(missing, ", "))
+	}
 	return nil
 }
 
@@ -65,6 +91,16 @@ func get(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func parseEmails(s string) []string {
+	var out []string
+	for _, e := range strings.Split(s, ",") {
+		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 func parseBool(s string) bool {

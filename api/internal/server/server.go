@@ -7,14 +7,20 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/logger"
 	"github.com/gofiber/fiber/v3/middleware/recover"
 
+	"github.com/josh-torre/member-portal/api/internal/auth"
+	"github.com/josh-torre/member-portal/api/internal/capability"
 	"github.com/josh-torre/member-portal/api/internal/config"
+	"github.com/josh-torre/member-portal/api/internal/portal"
 	"github.com/josh-torre/member-portal/api/internal/server/handlers"
+	"github.com/josh-torre/member-portal/api/internal/server/middleware"
 	"github.com/josh-torre/member-portal/api/internal/store"
 )
 
 type Deps struct {
 	Config config.Config
 	Store  *store.Store
+	Auth   auth.Authenticator
+	Portal *portal.Client
 }
 
 func New(deps Deps) (*fiber.App, huma.API) {
@@ -23,9 +29,13 @@ func New(deps Deps) (*fiber.App, huma.API) {
 	app.Use(logger.New())
 
 	api := humafiber.New(app, openAPIConfig())
+	capabilityLookup := capability.NewCapabilityLookup(deps.Store, deps.Config.AlwaysAdminEmails)
+	api.UseMiddleware(middleware.Auth(api, deps.Auth, deps.Store, capabilityLookup))
 	handlers.Register(api, handlers.Deps{
-		Config: deps.Config,
-		Store:  deps.Store,
+		Config:           deps.Config,
+		Store:            deps.Store,
+		Portal:           deps.Portal,
+		CapabilityLookup: capabilityLookup,
 	})
 	return app, api
 }

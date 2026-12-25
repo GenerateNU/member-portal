@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestValidate(t *testing.T) {
 	cases := []struct {
@@ -14,11 +17,36 @@ func TestValidate(t *testing.T) {
 		{"test mode in production", Config{AppEnv: "production", TestMode: true, DatabaseURL: "postgres://x"}, true},
 	}
 	for _, c := range cases {
+		c.cfg.SupabaseURL = "https://supabase.test"
+		c.cfg.SupabasePublishableKey = "key"
+		c.cfg.PortalAPIURL = "https://portal-api.test"
+		c.cfg.PortalURL = "https://portal.test"
 		if err := c.cfg.validate(); (err != nil) != c.wantErr {
 			t.Errorf("%s: err = %v, wantErr %v", c.name, err, c.wantErr)
 		}
 	}
 	if !(Config{TestMode: true}).UseLocalDB() || (Config{TestMode: true, DatabaseURL: "x"}).UseLocalDB() {
 		t.Error("UseLocalDB should be true only in test mode without DATABASE_URL")
+	}
+}
+
+func TestValidateNamesMissingPortalVariables(t *testing.T) {
+	err := Config{TestMode: true, SupabaseURL: "https://supabase.test"}.validate()
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	want := "missing required environment variables: SUPABASE_PUBLISHABLE_KEY, PORTAL_API_URL, PORTAL_URL"
+	if !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %q, want %q", err, want)
+	}
+}
+
+func TestParseEmails(t *testing.T) {
+	got := parseEmails(" A@b.c, ,d@e.f ")
+	if len(got) != 2 || got[0] != "a@b.c" || got[1] != "d@e.f" {
+		t.Errorf("parseEmails = %q", got)
+	}
+	if parseEmails("") != nil {
+		t.Error("empty input should give no emails")
 	}
 }
