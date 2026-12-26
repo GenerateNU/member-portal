@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, type ComponentProps, type ReactNode } from 'react'
-import { twMerge } from 'tailwind-merge'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { errorMessage, getAuthConfigOptions, setTokenProvider, type AuthConfig } from '../api/client'
 import { CodeIcon, XIcon } from '../icons'
 import { readTestSession, startTestSession, TEST_SCREEN_LABELS, type TestScreen } from './testSession'
@@ -128,14 +127,16 @@ function DevToolsWidget() {
                 <SectionHeading>Sign in as</SectionHeading>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   {accounts.map(({ email, name, description }) => (
-                    <SessionButton
+                    <button
+                      type="button"
                       key={email}
-                      current={!currentScreen && email === currentAccount}
+                      aria-current={(!currentScreen && email === currentAccount) || undefined}
+                      className="flex flex-col border border-gray-300 px-3 py-2 text-left leading-snug transition-colors duration-120 hover:border-ink hover:bg-gray-100 aria-[current=true]:border-ink aria-[current=true]:bg-yellow/30"
                       onClick={() => startTestSession({ account: email })}
                     >
                       <span className="font-semibold">{name}</span>
                       <span className="text-sm text-gray-600">{description}</span>
-                    </SessionButton>
+                    </button>
                   ))}
                 </div>
               </section>
@@ -143,13 +144,15 @@ function DevToolsWidget() {
                 <SectionHeading>Show screen</SectionHeading>
                 <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {TEST_SCREENS.map((screen) => (
-                    <SessionButton
+                    <button
+                      type="button"
                       key={screen}
-                      current={screen === currentScreen}
+                      aria-current={screen === currentScreen || undefined}
+                      className="flex flex-col border border-gray-300 px-3 py-2 text-left leading-snug transition-colors duration-120 hover:border-ink hover:bg-gray-100 aria-[current=true]:border-ink aria-[current=true]:bg-yellow/30"
                       onClick={() => startTestSession({ screen })}
                     >
                       <span className="font-semibold">{TEST_SCREEN_LABELS[screen]}</span>
-                    </SessionButton>
+                    </button>
                   ))}
                 </div>
               </section>
@@ -158,20 +161,5 @@ function DevToolsWidget() {
         </div>
       </dialog>
     </>
-  )
-}
-
-function SessionButton({ current, className, ...props }: ComponentProps<'button'> & { current: boolean }) {
-  return (
-    <button
-      type="button"
-      aria-current={current || undefined}
-      className={twMerge(
-        'flex flex-col border border-gray-300 px-3 py-2 text-left leading-snug transition-colors duration-120 hover:border-ink hover:bg-gray-100',
-        current && 'border-ink bg-yellow/30 hover:bg-yellow/30',
-        className,
-      )}
-      {...props}
-    />
   )
 }
