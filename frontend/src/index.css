@@ -266,6 +266,18 @@ select:focus, .select-button:focus-visible { outline: 2px solid var(--blue); out
 }
 .chip-warn { background: var(--yellow); }
 
+.history summary { cursor: pointer; width: fit-content; font: 700 0.875rem/1.5 var(--font-mono); color: var(--muted); }
+.history summary:hover, .history[open] summary { color: var(--ink); }
+.history-body { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; padding-top: 0.75rem; }
+.history-body > :not(button) { align-self: stretch; }
+.history-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.history-change { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.625rem 0; border-bottom: 1px solid var(--line); }
+.history-events { list-style: none; margin: 0; padding: 0; }
+.history-action { font: 700 0.75rem/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; }
+.history-action[data-action='granted'] { color: var(--blue); }
+.history-action[data-action='revoked'] { color: var(--danger); }
+.history-system { font: 700 0.75rem/1 var(--font-mono); padding: 0.125rem 0.375rem; border: 1px solid var(--ink); background: var(--yellow); color: var(--ink); }
+
 /* A text button that opens into the add form: the body grows from 0fr to 1fr rows. */
 button.cap-add-toggle {
   display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0;

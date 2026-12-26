@@ -31,6 +31,40 @@ export type CapabilityDefinition = {
     name: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
 };
 
+export type CapabilityGrantEvent = {
+    action: 'granted' | 'revoked';
+    actor: ({
+        kind: 'member';
+    } & MemberActor) | ({
+        kind: 'system';
+    } & SystemActor);
+    /**
+     * May name a capability no longer in the catalog.
+     */
+    capability: string;
+    id: number;
+    /**
+     * Absent for the capability itself.
+     */
+    modifier?: string;
+    /**
+     * Events from one change share this time and actor.
+     */
+    occurredAt: string;
+};
+
+export type CapabilityHistoryPage = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    events: Array<CapabilityGrantEvent>;
+    /**
+     * Pass as before for the next page. Absent on the last page.
+     */
+    nextBefore?: number;
+};
+
 export type CurrentUser = {
     /**
      * A URL to the JSON Schema for this object.
@@ -131,9 +165,13 @@ export type Grant = {
     capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
     grantedAt: string;
     /**
-     * users.id of who granted it.
+     * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
      */
     grantedBy?: number;
+    /**
+     * system: granted by the app itself rather than by a member.
+     */
+    grantedByKind: 'member' | 'system';
     /**
      * Absent for the capability itself.
      */
@@ -165,6 +203,18 @@ export type Health = {
 export type HeldCapability = {
     capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
     modifiers: Array<'create_claims' | 'manage_claims'>;
+};
+
+export type MemberActor = {
+    /**
+     * Absent once the member has been deleted.
+     */
+    id?: number;
+    kind: 'member';
+    /**
+     * Preferred name, else full name, else email. Absent once the member has been deleted.
+     */
+    name?: string;
 };
 
 export type ModifierDefinition = {
@@ -210,6 +260,10 @@ export type SetCapabilityInputBody = {
      * The modifiers of the capability the user should hold. Empty for the capability alone.
      */
     modifiers: Array<'create_claims' | 'manage_claims'>;
+};
+
+export type SystemActor = {
+    kind: 'system';
 };
 
 export type User = {
@@ -310,6 +364,14 @@ export type AuthConfigWritable = {
     testMode: boolean;
 };
 
+export type CapabilityHistoryPageWritable = {
+    events: Array<CapabilityGrantEvent>;
+    /**
+     * Pass as before for the next page. Absent on the last page.
+     */
+    nextBefore?: number;
+};
+
 export type CurrentUserWritable = {
     /**
      * What the user may do: their grants plus defaults, or nothing once the account has expired. A modifier is listed only while its capability is held.
@@ -379,9 +441,13 @@ export type GrantWritable = {
     capability: 'access_admin' | 'grant_any_capability' | 'edit_roles' | 'finance_dashboard';
     grantedAt: string;
     /**
-     * users.id of who granted it.
+     * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
      */
     grantedBy?: number;
+    /**
+     * system: granted by the app itself rather than by a member.
+     */
+    grantedByKind: 'member' | 'system';
     /**
      * Absent for the capability itself.
      */
@@ -767,6 +833,58 @@ export type SetCapabilityResponses = {
 };
 
 export type SetCapabilityResponse = SetCapabilityResponses[keyof SetCapabilityResponses];
+
+export type ListCapabilityHistoryData = {
+    body?: never;
+    path: {
+        userId: number;
+    };
+    query?: {
+        /**
+         * Only events older than this one: the previous page's nextBefore. Leave out for the newest.
+         */
+        before?: number;
+        /**
+         * Page size.
+         */
+        limit?: number;
+    };
+    url: '/api/users/{userId}/capability-history';
+};
+
+export type ListCapabilityHistoryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ListCapabilityHistoryError = ListCapabilityHistoryErrors[keyof ListCapabilityHistoryErrors];
+
+export type ListCapabilityHistoryResponses = {
+    /**
+     * OK
+     */
+    200: CapabilityHistoryPage;
+};
+
+export type ListCapabilityHistoryResponse = ListCapabilityHistoryResponses[keyof ListCapabilityHistoryResponses];
 
 export type SetAccountExpiryData = {
     body: ExpiryInputBodyWritable;
