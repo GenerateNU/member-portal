@@ -7,6 +7,7 @@ import { Avatar } from '../Avatar'
 import { SearchIcon, XIcon } from '../icons'
 import { memberDisplayName } from '../names'
 import { SkeletonGroup, Skeleton, Spinner } from '../Skeleton'
+import { useLoadMoreOnScroll } from '../useLoadMoreOnScroll'
 
 const PAGE_SIZE = 20
 
@@ -39,19 +40,8 @@ export function Members() {
   const searching = search.trim() !== debouncedSearch || (usersQuery.isFetching && usersQuery.isPlaceholderData)
 
   const input = useRef<HTMLInputElement>(null)
-  const sentinel = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = sentinel.current
-    if (!el || !hasNextPage || isFetchNextPageError) return
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !isFetchingNextPage) void fetchNextPage()
-      },
-      { rootMargin: '400px 0px' },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
+  const canLoadMore = hasNextPage && !isFetchingNextPage && !isFetchNextPageError
+  const listEndRef = useLoadMoreOnScroll<HTMLDivElement>(canLoadMore, fetchNextPage)
 
   if (state.status !== 'signed-in') return null
 
@@ -146,7 +136,7 @@ export function Members() {
                 </button>
               </p>
             )}
-            <div ref={sentinel} aria-hidden="true" />
+            <div ref={listEndRef} aria-hidden="true" />
           </>
         )}
       </section>
