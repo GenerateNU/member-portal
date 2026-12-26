@@ -4,12 +4,12 @@ import { errorMessage, getUserOptions } from '../api/client'
 import { CapabilityEditor, CapabilityList } from '../CapabilityList'
 import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
+import { BackButton } from '../BackButton'
 import { canGrantCapabilities, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
 import { RoleSelect } from '../Membership'
 import { ROLE_LABELS } from '../roles'
 import { SkeletonGroup, Skeleton } from '../Skeleton'
 import { memberDisplayName } from '../names'
-import { ChevronLeftIcon } from '../icons'
 
 export function MemberProfile() {
   const { state } = useAuth()
@@ -46,7 +46,7 @@ export function MemberProfile() {
 
   return (
     <main key={user.id} className="page stack">
-      <BackLink />
+      <BackButton to="/members" label="Back to members" />
       <section className="card stack fade-in">
         <div className="profile-head">
           <Avatar name={name} size={72} />
@@ -105,18 +105,10 @@ export function MemberProfile() {
   )
 }
 
-function BackLink() {
-  return (
-    <Link to="/members" className="back-link" aria-label="Back to members" title="Back to members">
-      <ChevronLeftIcon />
-    </Link>
-  )
-}
-
 function MemberProfileSkeleton() {
   return (
     <main className="page stack">
-      <BackLink />
+      <BackButton to="/members" label="Back to members" />
       <SkeletonGroup label="Loading profile">
         <div className="stack">
           <section className="card stack">
