@@ -48,7 +48,7 @@ var List = []Definition{
 	},
 	{
 		Name:        EditAccountExpiry,
-		Description: "See members and when their accounts expire, and set or clear that date from their profile. Accounts holding access_admin or grant_any_capability never expire.",
+		Description: "See members and when their accounts expire, and set or clear that date from their profile.",
 		Modifiers:   []ModifierDefinition{},
 	},
 	{
@@ -64,14 +64,6 @@ var List = []Definition{
 			{Name: ManageClaims, Description: "Review and act on everyone's claims."},
 		},
 	},
-}
-
-var AdminCapabilities = []Capability{AccessAdmin, GrantAnyCapability}
-
-func GrantsIncludeAdmin(grants []Permission) bool {
-	return slices.ContainsFunc(grants, func(g Permission) bool {
-		return g.Modifier == "" && slices.Contains(AdminCapabilities, g.Capability)
-	})
 }
 
 func FindDefinition(c Capability) (Definition, bool) {

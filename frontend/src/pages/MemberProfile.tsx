@@ -7,7 +7,7 @@ import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
 import { describeExpiry } from '../accountExpiry'
 import { BackButton } from '../BackButton'
-import { canGrantCapabilities, grantsIncludeAdmin, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
+import { canGrantCapabilities, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
 import { AccountExpiryEditor, RoleSelect } from '../Membership'
 import { ROLE_LABELS } from '../roles'
 import { SkeletonGroup, Skeleton } from '../Skeleton'
@@ -43,7 +43,7 @@ export function MemberProfile() {
   const name = memberDisplayName(user)
   const canGrant = canGrantCapabilities(me)
   const canEditRole = holdsAnyCapability(me, 'access_admin', 'edit_roles')
-  const canEditExpiry = holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !grantsIncludeAdmin(user.grants)
+  const canEditExpiry = holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !user.alwaysAdmin
   // Once an account expires it holds nothing, but its grants are kept: show those, so they can still be edited.
   const shownCapabilities = user.expired ? heldCapabilitiesFromGrants(user.grants) : user.capabilities
 

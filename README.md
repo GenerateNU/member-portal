@@ -42,10 +42,9 @@ Access is granted per user as capabilities (e.g. `finance_dashboard`) with optio
 - Define capabilities in `api/internal/capability/catalog.go`; grants live in `capability_grants`.
 - A requirement is a capability (`capability.FinanceDashboard`) or a capability with a modifier (`capability.FinanceDashboard.WithModifier(capability.ManageClaims)`). Guard routes with `middleware.WithCapability(op, req)` / `middleware.WithAnyCapability(op, reqs...)`, check inside handlers with `h.requireCapability(ctx, req)`, or test a set with `set.Has(req)`.
 - Only `access_admin` and `grant_any_capability` can grant or revoke capabilities, and either can grant or revoke any of them. Holding a capability does not let you hand it on.
-- Expired accounts (`users.expires_at`) hold no capabilities. `edit_account_expiry` sets the date.
-- Admin accounts (holding `access_admin` or `grant_any_capability`, `capability.AdminCapabilities`) never expire: they can't be given an expiry, granting either clears one, and any stray `expires_at` on them is ignored.
+- Expired accounts (`users.expires_at`) hold no capabilities. `edit_account_expiry` sets the date, but nobody can change their own.
 - Roles (`users.role`: member, lead, chief, director, executive director) are titles only and grant nothing. `edit_roles` sets them.
-- `ALWAYS_ADMIN_EMAILS` (comma-separated emails, set in the environment, not the database) always hold `access_admin`.
+- `ALWAYS_ADMIN_EMAILS` (comma-separated emails, set in the environment, not the database) always hold `access_admin` and are the only accounts that never expire: they can't be given an expiry, and any stray `expires_at` on them is ignored. Members granted `access_admin` or `grant_any_capability` can expire like anyone else.
 
 ## Database
 

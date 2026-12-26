@@ -271,6 +271,10 @@ export type User = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    /**
+     * Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires.
+     */
+    alwaysAdmin: boolean;
     createdAt: string;
     email?: string;
     expired: boolean;
@@ -304,6 +308,10 @@ export type UserWithCapabilities = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    /**
+     * Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires.
+     */
+    alwaysAdmin: boolean;
     /**
      * What the user holds right now: their grants plus defaults, or nothing once the account has expired.
      */
@@ -487,6 +495,10 @@ export type SetCapabilityInputBodyWritable = {
 };
 
 export type UserWritable = {
+    /**
+     * Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires.
+     */
+    alwaysAdmin: boolean;
     createdAt: string;
     email?: string;
     expired: boolean;
@@ -516,6 +528,10 @@ export type UserWritable = {
 };
 
 export type UserWithCapabilitiesWritable = {
+    /**
+     * Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires.
+     */
+    alwaysAdmin: boolean;
     /**
      * What the user holds right now: their grants plus defaults, or nothing once the account has expired.
      */

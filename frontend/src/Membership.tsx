@@ -47,6 +47,9 @@ export function RoleSelect({ user }: { user: User }) {
   )
 }
 
+const EARLIEST_EXPIRY_DATE = '2000-01-01'
+const LATEST_EXPIRY_DATE = '9999-12-31'
+
 export function AccountExpiryEditor({ user }: { user: User }) {
   const refetchMember = useRefetchMember(user.id)
   const [draft, setDraft] = useState<string | null>(null)
@@ -64,7 +67,11 @@ export function AccountExpiryEditor({ user }: { user: User }) {
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (date) save(startOfLocalDay(date))
+    if (!date) return
+    const expiresAt = startOfLocalDay(date)
+    const expiresNow = new Date(expiresAt) <= new Date()
+    if (expiresNow && !window.confirm('This date is not in the future, so the account will lose all its access now. Expire it?')) return
+    save(expiresAt)
   }
 
   return (
@@ -72,6 +79,8 @@ export function AccountExpiryEditor({ user }: { user: User }) {
       <form className="row" onSubmit={submit}>
         <input
           type="date"
+          min={EARLIEST_EXPIRY_DATE}
+          max={LATEST_EXPIRY_DATE}
           aria-label="Account expires on"
           value={date}
           disabled={setExpiry.isPending}

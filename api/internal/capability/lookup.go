@@ -29,12 +29,17 @@ func (l *CapabilityLookup) CapabilitiesOf(ctx context.Context, u *auth.User) (Se
 	return l.CapabilitiesFromGrants(grants, expired, u.Email, u.IsTestUser), nil
 }
 
+func (l *CapabilityLookup) IsAlwaysAdmin(email string) bool {
+	return slices.Contains(l.alwaysAdminEmails, strings.ToLower(email))
+}
+
 func (l *CapabilityLookup) CapabilitiesFromGrants(grants []Permission, expired bool, email string, isTestUser bool) Set {
+	isAlwaysAdmin := l.IsAlwaysAdmin(email)
 	var set Set
-	if !expired || isTestUser {
+	if !expired || isTestUser || isAlwaysAdmin {
 		set = HeldFromGrants(grants)
 	}
-	if isTestUser || slices.Contains(l.alwaysAdminEmails, strings.ToLower(email)) {
+	if isTestUser || isAlwaysAdmin {
 		set = set.WithCapability(AccessAdmin)
 	}
 	return set
