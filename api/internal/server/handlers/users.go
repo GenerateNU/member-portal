@@ -9,11 +9,11 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/josh-torre/member-portal/api/internal/auth"
-	"github.com/josh-torre/member-portal/api/internal/capability"
-	"github.com/josh-torre/member-portal/api/internal/role"
-	"github.com/josh-torre/member-portal/api/internal/server/middleware"
-	"github.com/josh-torre/member-portal/api/internal/store"
+	"github.com/GenerateNU/member-portal/api/internal/auth"
+	"github.com/GenerateNU/member-portal/api/internal/capability"
+	"github.com/GenerateNU/member-portal/api/internal/role"
+	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
+	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
 var memberViewers = []capability.Requirement{

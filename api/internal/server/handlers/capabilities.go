@@ -6,8 +6,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/josh-torre/member-portal/api/internal/capability"
-	"github.com/josh-torre/member-portal/api/internal/server/middleware"
+	"github.com/GenerateNU/member-portal/api/internal/capability"
+	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
 )
 
 func (h *handlers) registerCapabilities(api huma.API) {
