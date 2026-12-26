@@ -45,7 +45,7 @@ type CurrentUser struct {
 	PreferredName string            `json:"preferredName,omitempty" doc:"Set by the user in this app."`
 	Role          role.Role         `json:"role"`
 	Branch        *branch.Branch    `json:"branch,omitempty" doc:"Absent until someone sets it."`
-	Team          *string           `json:"team,omitempty" doc:"Absent when the user is not on a team."`
+	Team          *store.Team       `json:"team,omitempty" doc:"Absent when the user is not on a team."`
 	ExpiresAt     *time.Time        `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
 	Expired       bool              `json:"expired"`
 	TestUser      bool              `json:"testUser" doc:"True when TEST_MODE is on and this is the built-in dev user."`

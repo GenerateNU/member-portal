@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -19,34 +18,36 @@ import (
 )
 
 var memberViewers = []capability.Requirement{
-	capability.AccessAdmin, capability.GrantAnyCapability, capability.EditAccountExpiry, capability.EditRoles, capability.EditTeams,
+	capability.AccessAdmin, capability.GrantAnyCapability, capability.EditAccountExpiry, capability.EditRoles,
 }
 
 func (h *handlers) registerUsers(api huma.API) {
-	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+	huma.Register(api, middleware.WithAuth(huma.Operation{
 		OperationID: "list-users",
 		Method:      http.MethodGet,
 		Path:        "/api/users",
 		Summary:     "Users who have signed in, with their grants, a page at a time",
-		Description: "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.",
+		Description: "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches." + " " + memberViewersNote,
 		Tags:        []string{"Access"},
-	}, memberViewers...), h.listUsers)
+		Errors:      []int{http.StatusForbidden},
+	}), h.listUsers)
 
-	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+	huma.Register(api, middleware.WithAuth(huma.Operation{
 		OperationID: "get-user",
 		Method:      http.MethodGet,
 		Path:        "/api/users/{userId}",
 		Summary:     "One user, with their grants and what they hold",
+		Description: memberViewersNote,
 		Tags:        []string{"Access"},
-		Errors:      []int{http.StatusNotFound},
-	}, memberViewers...), h.getUser)
+		Errors:      []int{http.StatusForbidden, http.StatusNotFound},
+	}), h.getUser)
 
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "set-account-expiry",
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/expiry",
 		Summary:     "Set or clear when a user's account expires",
-		Description: "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. " + whoseExpiryIsFixedNote,
+		Description: "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. " + whoseExpiryIsFixedNote + " " + outrankedNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
 	}, capability.AccessAdmin, capability.EditAccountExpiry), h.setAccountExpiry)
@@ -56,28 +57,20 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/role",
 		Summary:     "Set a user's role",
-		Description: "A role is a title only: it grants no capabilities.",
+		Description: "A role grants no capabilities, but it ranks people. " + outrankedNote + " Nor can you give anyone a role above yours.",
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound},
 	}, capability.AccessAdmin, capability.EditRoles), h.setRole)
 
-	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+	huma.Register(api, middleware.WithAuth(huma.Operation{
 		OperationID: "set-branch",
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/branch",
 		Summary:     "Set or clear a user's branch",
+		Description: outrankedNote + " " + chiefsOnlyNote,
 		Tags:        []string{"Access"},
-		Errors:      []int{http.StatusNotFound},
-	}, capability.AccessAdmin, capability.EditRoles), h.setBranch)
-
-	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
-		OperationID: "set-team",
-		Method:      http.MethodPut,
-		Path:        "/api/users/{userId}/team",
-		Summary:     "Assign a user to a team, or remove them from it",
-		Tags:        []string{"Access"},
-		Errors:      []int{http.StatusNotFound},
-	}, capability.AccessAdmin, capability.EditRoles, capability.EditTeams), h.setTeam)
+		Errors:      []int{http.StatusForbidden, http.StatusNotFound},
+	}), h.setBranch)
 }
 
 type ListUsersInput struct {
@@ -96,6 +89,9 @@ type UsersOutput struct {
 }
 
 func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOutput, error) {
+	if err := h.requireCanViewMembers(ctx); err != nil {
+		return nil, err
+	}
 	users, more, err := h.deps.Store.ListUsers(ctx, store.ListUsersParams{Query: in.Q, Offset: in.Offset, Limit: in.Limit})
 	if err != nil {
 		return nil, err
@@ -126,6 +122,9 @@ type UserIDInput struct {
 type UserWithCapabilitiesOutput struct{ Body UserWithCapabilities }
 
 func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapabilitiesOutput, error) {
+	if err := h.requireCanViewMembers(ctx); err != nil {
+		return nil, err
+	}
 	return h.userWithCapabilities(ctx, in.UserID)
 }
 
@@ -181,6 +180,9 @@ func (h *handlers) setAccountExpiry(ctx context.Context, in *ExpiryInput) (*User
 	if in.UserID == me.ID {
 		return nil, huma.Error403Forbidden("you can't change your own account expiry")
 	}
+	if err := h.requireCanEdit(ctx, in.UserID); err != nil {
+		return nil, err
+	}
 	target, err := h.userByID(ctx, in.UserID)
 	if err != nil {
 		return nil, err
@@ -215,6 +217,12 @@ type RoleInput struct {
 }
 
 func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, error) {
+	if err := h.requireCanEdit(ctx, in.UserID); err != nil {
+		return nil, err
+	}
+	if err := h.requireRole(ctx, in.Body.Role, "you can't give someone a role that ranks above yours"); err != nil {
+		return nil, err
+	}
 	ok, err := h.deps.Store.SetRole(ctx, in.UserID, in.Body.Role)
 	return h.updatedUser(ctx, in.UserID, ok, err)
 }
@@ -227,19 +235,13 @@ type BranchInput struct {
 }
 
 func (h *handlers) setBranch(ctx context.Context, in *BranchInput) (*UserOutput, error) {
-	ok, err := h.deps.Store.SetBranch(ctx, in.UserID, in.Body.Branch)
-	return h.updatedUser(ctx, in.UserID, ok, err)
-}
-
-type TeamInput struct {
-	UserIDInput
-	Body struct {
-		Team string `json:"team" maxLength:"100" doc:"Empty to remove them from their team."`
+	if err := h.requireChiefOrAbove(ctx); err != nil {
+		return nil, err
 	}
-}
-
-func (h *handlers) setTeam(ctx context.Context, in *TeamInput) (*UserOutput, error) {
-	ok, err := h.deps.Store.SetTeam(ctx, in.UserID, strings.TrimSpace(in.Body.Team))
+	if err := h.requireCanEdit(ctx, in.UserID); err != nil {
+		return nil, err
+	}
+	ok, err := h.deps.Store.SetBranch(ctx, in.UserID, in.Body.Branch)
 	return h.updatedUser(ctx, in.UserID, ok, err)
 }
 

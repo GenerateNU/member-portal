@@ -39,7 +39,7 @@ export type CapabilityDefinition = {
     default: boolean;
     description: string;
     modifiers: Array<ModifierDefinition>;
-    name: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_teams' | 'finance_dashboard';
+    name: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
 };
 
 export type CapabilityGrantEvent = {
@@ -74,6 +74,14 @@ export type CapabilityHistoryPage = {
      * Pass as before for the next page. Absent on the last page.
      */
     nextBefore?: number;
+};
+
+export type CreateTeamInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    name: string;
 };
 
 export type CurrentUser = {
@@ -112,7 +120,7 @@ export type CurrentUser = {
     /**
      * Absent when the user is not on a team.
      */
-    team?: string;
+    team?: Team;
     /**
      * True when TEST_MODE is on and this is the built-in dev user.
      */
@@ -181,7 +189,7 @@ export type Grant = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_teams' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
@@ -202,7 +210,7 @@ export type GrantRequest = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_teams' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
@@ -220,7 +228,7 @@ export type Health = {
 };
 
 export type HeldCapability = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_teams' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
     modifiers: Array<'create_claims' | 'manage_claims'>;
 };
 
@@ -281,19 +289,28 @@ export type SetCapabilityInputBody = {
     modifiers: Array<'create_claims' | 'manage_claims'>;
 };
 
-export type SystemActor = {
-    kind: 'system';
-};
-
-export type TeamInputBody = {
+export type SetTeamInputBody = {
     /**
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
     /**
-     * Empty to remove them from their team.
+     * Leave out to remove them from their team.
      */
-    team: string;
+    teamId?: number;
+};
+
+export type SystemActor = {
+    kind: 'system';
+};
+
+export type Team = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    id: number;
+    name: string;
 };
 
 export type User = {
@@ -338,7 +355,7 @@ export type User = {
     /**
      * Absent when the user is not on a team.
      */
-    team?: string;
+    team?: Team;
 };
 
 export type UserWithCapabilities = {
@@ -387,7 +404,7 @@ export type UserWithCapabilities = {
     /**
      * Absent when the user is not on a team.
      */
-    team?: string;
+    team?: Team;
 };
 
 export type UsersPage = {
@@ -433,6 +450,10 @@ export type CapabilityHistoryPageWritable = {
     nextBefore?: number;
 };
 
+export type CreateTeamInputBodyWritable = {
+    name: string;
+};
+
 export type CurrentUserWritable = {
     /**
      * Absent until someone sets it.
@@ -465,7 +486,7 @@ export type CurrentUserWritable = {
     /**
      * Absent when the user is not on a team.
      */
-    team?: string;
+    team?: TeamWritable;
     /**
      * True when TEST_MODE is on and this is the built-in dev user.
      */
@@ -507,7 +528,7 @@ export type ExpiryInputBodyWritable = {
 };
 
 export type GrantWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_teams' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
@@ -524,7 +545,7 @@ export type GrantWritable = {
 };
 
 export type GrantRequestWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_teams' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
@@ -555,11 +576,16 @@ export type SetCapabilityInputBodyWritable = {
     modifiers: Array<'create_claims' | 'manage_claims'>;
 };
 
-export type TeamInputBodyWritable = {
+export type SetTeamInputBodyWritable = {
     /**
-     * Empty to remove them from their team.
+     * Leave out to remove them from their team.
      */
-    team: string;
+    teamId?: number;
+};
+
+export type TeamWritable = {
+    id: number;
+    name: string;
 };
 
 export type UserWritable = {
@@ -600,7 +626,7 @@ export type UserWritable = {
     /**
      * Absent when the user is not on a team.
      */
-    team?: string;
+    team?: TeamWritable;
 };
 
 export type UserWithCapabilitiesWritable = {
@@ -645,7 +671,7 @@ export type UserWithCapabilitiesWritable = {
     /**
      * Absent when the user is not on a team.
      */
-    team?: string;
+    team?: TeamWritable;
 };
 
 export type UsersPageWritable = {
@@ -797,6 +823,80 @@ export type SetPreferredNameResponses = {
 
 export type SetPreferredNameResponse = SetPreferredNameResponses[keyof SetPreferredNameResponses];
 
+export type ListTeamsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/teams';
+};
+
+export type ListTeamsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ListTeamsError = ListTeamsErrors[keyof ListTeamsErrors];
+
+export type ListTeamsResponses = {
+    /**
+     * OK
+     */
+    200: Array<Team>;
+};
+
+export type ListTeamsResponse = ListTeamsResponses[keyof ListTeamsResponses];
+
+export type CreateTeamData = {
+    body: CreateTeamInputBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/api/teams';
+};
+
+export type CreateTeamErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CreateTeamError = CreateTeamErrors[keyof CreateTeamErrors];
+
+export type CreateTeamResponses = {
+    /**
+     * Created
+     */
+    201: Team;
+};
+
+export type CreateTeamResponse = CreateTeamResponses[keyof CreateTeamResponses];
+
 export type ListUsersData = {
     body?: never;
     path?: never;
@@ -937,7 +1037,7 @@ export type SetCapabilityData = {
     body: SetCapabilityInputBodyWritable;
     path: {
         userId: number;
-        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_teams' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
     };
     query?: never;
     url: '/api/users/{userId}/capabilities/{capability}';
@@ -1078,7 +1178,7 @@ export type RevokeCapabilityData = {
         userId: number;
     };
     query: {
-        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_teams' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
         /**
          * Leave out to revoke the capability and all its modifiers.
          */
@@ -1208,7 +1308,7 @@ export type SetRoleResponses = {
 export type SetRoleResponse = SetRoleResponses[keyof SetRoleResponses];
 
 export type SetTeamData = {
-    body: TeamInputBodyWritable;
+    body: SetTeamInputBodyWritable;
     path: {
         userId: number;
     };

@@ -70,11 +70,6 @@ func (s *Store) SetBranch(ctx context.Context, id int64, b *branch.Branch) (bool
 	return tag.RowsAffected() == 1, err
 }
 
-func (s *Store) SetTeam(ctx context.Context, id int64, team string) (bool, error) {
-	tag, err := s.pool.Exec(ctx, `UPDATE users SET team = NULLIF($2, '') WHERE id = $1`, id, team)
-	return tag.RowsAffected() == 1, err
-}
-
 func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.Permission, expired bool, err error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+accountExpired+`, g.capability, g.modifier
@@ -113,7 +108,7 @@ type User struct {
 	PreferredName *string        `json:"preferredName,omitempty" doc:"Set by the user in this app."`
 	Role          role.Role      `json:"role"`
 	Branch        *branch.Branch `json:"branch,omitempty" doc:"Absent until someone sets it."`
-	Team          *string        `json:"team,omitempty" doc:"Absent when the user is not on a team."`
+	Team          *Team          `json:"team,omitempty" doc:"Absent when the user is not on a team."`
 	ExpiresAt     *time.Time     `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
 	Expired       bool           `json:"expired"`
 	AlwaysAdmin   bool           `json:"alwaysAdmin" doc:"Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires."`
@@ -123,13 +118,22 @@ type User struct {
 
 const accountExpired = `(users.expires_at IS NOT NULL AND users.expires_at <= now())`
 
-const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, branch, team, expires_at,
+const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, branch,
+	team_id, (SELECT name FROM teams WHERE teams.id = users.team_id), expires_at,
 	` + accountExpired + `, created_at`
 
 func scanUser(r pgx.CollectableRow) (User, error) {
 	u := User{Grants: []Grant{}}
-	return u, r.Scan(&u.ID, &u.SupabaseID, &u.Email, &u.NUID, &u.FullName, &u.PreferredName, &u.Role,
-		&u.Branch, &u.Team, &u.ExpiresAt, &u.Expired, &u.CreatedAt)
+	var (
+		teamID   *int64
+		teamName *string
+	)
+	err := r.Scan(&u.ID, &u.SupabaseID, &u.Email, &u.NUID, &u.FullName, &u.PreferredName, &u.Role,
+		&u.Branch, &teamID, &teamName, &u.ExpiresAt, &u.Expired, &u.CreatedAt)
+	if teamID != nil && teamName != nil {
+		u.Team = &Team{ID: *teamID, Name: *teamName}
+	}
+	return u, err
 }
 
 func (s *Store) GetUser(ctx context.Context, id int64) (User, error) {

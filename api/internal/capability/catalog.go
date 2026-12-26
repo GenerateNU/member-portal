@@ -16,7 +16,6 @@ const (
 	GrantAnyCapability Capability = "grant_any_capability"
 	EditAccountExpiry  Capability = "edit_account_expiry"
 	EditRoles          Capability = "edit_roles"
-	EditTeams          Capability = "edit_teams"
 
 	// Example only; nothing checks it yet.
 	FinanceDashboard Capability = "finance_dashboard"
@@ -54,12 +53,7 @@ var List = []Definition{
 	},
 	{
 		Name:        EditRoles,
-		Description: "See members and set their role, branch, and team from their profile.",
-		Modifiers:   []ModifierDefinition{},
-	},
-	{
-		Name:        EditTeams,
-		Description: "See members and set their team from their profile.",
+		Description: "See members and set their role from their profile.",
 		Modifiers:   []ModifierDefinition{},
 	},
 	{

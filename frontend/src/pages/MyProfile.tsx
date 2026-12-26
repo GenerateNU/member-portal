@@ -1,13 +1,15 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { errorMessage, setPreferredNameMutation } from '../api/client'
-import { BRANCH_LABELS } from '../branches'
+import { BranchLabel } from '../BranchLabel'
 import { CapabilityList } from '../CapabilityList'
 import { useAuth } from '../useAuth'
 import { formatDate } from '../dates'
+import { BranchSelect } from '../Membership'
 import { currentUserDisplayName } from '../names'
 import { ProfileHeader } from '../ProfileHeader'
-import { ROLE_LABELS } from '../roles'
+import { isChiefOrAbove, ROLE_LABELS } from '../roles'
+import { TeamEditor } from '../TeamEditor'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
@@ -34,6 +36,7 @@ export function MyProfile() {
   const { user, config, avatarUrl } = state
   const profile = user.profile
   const name = currentUserDisplayName(user)
+  const canEditBranchAndTeam = isChiefOrAbove(user)
   const preferred = draft ?? user.preferredName ?? ''
 
   function submit(e: FormEvent) {
@@ -50,9 +53,6 @@ export function MyProfile() {
           <DetailList>
             <Detail term="Name">{profile.full_name}</Detail>
             <Detail term="NUID">{profile.nuid}</Detail>
-            <Detail term="Role">{ROLE_LABELS[user.role]}</Detail>
-            {user.branch && <Detail term="Branch">{BRANCH_LABELS[user.branch]}</Detail>}
-            {user.team && <Detail term="Team">{user.team}</Detail>}
             {profile.major && <Detail term="Major">{profile.major}</Detail>}
             {profile.graduation_year ? <Detail term="Graduation">{profile.graduation_year}</Detail> : null}
             {profile.github_username && (
@@ -71,10 +71,32 @@ export function MyProfile() {
 
         {profile && (
           <MutedText small>
-            Your role, branch, and team are assigned to you. To change anything else here, edit your profile on{' '}
+            To change these details, edit your profile on{' '}
             <TextLink href={config.portalUrl}>the Generate portal</TextLink>.
           </MutedText>
         )}
+      </Card>
+
+      <Card>
+        <SectionHeading>Membership</SectionHeading>
+        <DetailList className="items-baseline gap-y-3">
+          <Detail term="Role">{ROLE_LABELS[user.role]}</Detail>
+          <Detail term="Branch">
+            {canEditBranchAndTeam ? (
+              <BranchSelect user={user} onSaved={({ branch }) => patchCurrentUserLocally({ branch })} />
+            ) : (
+              <BranchLabel branch={user.branch} />
+            )}
+          </Detail>
+          <Detail term="Team">
+            {canEditBranchAndTeam ? (
+              <TeamEditor user={user} onSaved={({ team }) => patchCurrentUserLocally({ team })} />
+            ) : (
+              (user.team?.name ?? 'None')
+            )}
+          </Detail>
+        </DetailList>
+        {!canEditBranchAndTeam && <MutedText small>Only chiefs and above can change branches and teams.</MutedText>}
       </Card>
 
       <Card>

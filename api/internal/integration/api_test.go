@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -128,13 +129,13 @@ func request(t *testing.T, email, method, path, body string, wantStatus int, out
 }
 
 type member struct {
-	ID            int64      `json:"id"`
-	PreferredName string     `json:"preferredName"`
-	Role          string     `json:"role"`
-	Branch        string     `json:"branch"`
-	Team          string     `json:"team"`
-	ExpiresAt     *time.Time `json:"expiresAt"`
-	Expired       bool       `json:"expired"`
+	ID            int64       `json:"id"`
+	PreferredName string      `json:"preferredName"`
+	Role          string      `json:"role"`
+	Branch        string      `json:"branch"`
+	Team          *store.Team `json:"team"`
+	ExpiresAt     *time.Time  `json:"expiresAt"`
+	Expired       bool        `json:"expired"`
 	Capabilities  []struct {
 		Capability string   `json:"capability"`
 		Modifiers  []string `json:"modifiers"`
@@ -319,39 +320,138 @@ func TestEveryBranchIsAllowedByTheDatabase(t *testing.T) {
 	}
 }
 
+func createTeam(t *testing.T, name string) store.Team {
+	t.Helper()
+	var team store.Team
+	request(t, adminEmail, http.MethodPost, "/api/teams", fmt.Sprintf(`{"name":%q}`, name), http.StatusCreated, &team)
+	return team
+}
+
+func setTeamBody(team store.Team) string { return fmt.Sprintf(`{"teamId":%d}`, team.ID) }
+
+func TestCreateTeam(t *testing.T) {
+	team := createTeam(t, " Create Team ")
+	if team.Name != "Create Team" {
+		t.Errorf("name = %q, want it trimmed", team.Name)
+	}
+	request(t, adminEmail, http.MethodPost, "/api/teams", `{"name":"create team"}`, http.StatusConflict, nil)
+	request(t, adminEmail, http.MethodPost, "/api/teams", `{"name":"  "}`, http.StatusUnprocessableEntity, nil)
+
+	var teams []store.Team
+	request(t, adminEmail, http.MethodGet, "/api/teams", "", http.StatusOK, &teams)
+	if !slices.Contains(teams, team) {
+		t.Errorf("teams = %+v, want %+v among them", teams, team)
+	}
+}
+
 func TestSetTeam(t *testing.T) {
 	const email = "team@generatenu.test"
 	id := signIn(t, email).ID
 	path := userPath(id, "/team")
-	request(t, adminEmail, http.MethodPut, path, `{"team":" Member Portal "}`, http.StatusOK, nil)
-	if team := signIn(t, email).Team; team != "Member Portal" {
-		t.Errorf("team = %q, want Member Portal", team)
+	team := createTeam(t, "Set Team")
+	request(t, adminEmail, http.MethodPut, path, setTeamBody(team), http.StatusOK, nil)
+	request(t, adminEmail, http.MethodPut, path, `{"teamId":999999}`, http.StatusUnprocessableEntity, nil)
+	if got := signIn(t, email).Team; got == nil || *got != team {
+		t.Errorf("team = %+v, want %+v", got, team)
 	}
-	request(t, adminEmail, http.MethodPut, path, `{"team":""}`, http.StatusOK, nil)
-	if team := signIn(t, email).Team; team != "" {
-		t.Errorf("team after clearing = %q, want none", team)
+	request(t, adminEmail, http.MethodPut, path, `{}`, http.StatusOK, nil)
+	if got := signIn(t, email).Team; got != nil {
+		t.Errorf("team after clearing = %+v, want none", got)
 	}
-	request(t, adminEmail, http.MethodPut, userPath(999999, "/team"), `{"team":"Member Portal"}`, http.StatusNotFound, nil)
+	request(t, adminEmail, http.MethodPut, userPath(999999, "/team"), setTeamBody(team), http.StatusNotFound, nil)
 }
 
-func TestWhoCanSetBranchAndTeam(t *testing.T) {
+func TestOnlyChiefsAndAboveManageBranchesAndTeams(t *testing.T) {
 	id := signIn(t, "assigned@generatenu.test").ID
-	for _, c := range []struct {
-		capability           string
-		wantBranch, wantTeam int
-	}{
-		{"", http.StatusForbidden, http.StatusForbidden},
-		{"edit_teams", http.StatusForbidden, http.StatusOK},
-		{"edit_roles", http.StatusOK, http.StatusOK},
-	} {
-		email := "assigner-" + c.capability + "@generatenu.test"
-		assignerID := signIn(t, email).ID
-		if c.capability != "" {
-			request(t, adminEmail, http.MethodPut, userPath(assignerID, "/grants"), fmt.Sprintf(`{"capability":%q}`, c.capability), http.StatusOK, nil)
+	team := createTeam(t, "Who Can Assign")
+	const ok, created, forbidden = http.StatusOK, http.StatusCreated, http.StatusForbidden
+	for _, role := range []string{"member", "lead", "chief", "director", "executive_director"} {
+		email := "manager-" + role + "@generatenu.test"
+		managerID := signIn(t, email).ID
+		request(t, adminEmail, http.MethodPut, userPath(managerID, "/role"), fmt.Sprintf(`{"role":%q}`, role), ok, nil)
+		wantOK, wantCreated := ok, created
+		if role == "member" || role == "lead" {
+			wantOK, wantCreated = forbidden, forbidden
 		}
-		request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, c.wantBranch, nil)
-		request(t, email, http.MethodPut, userPath(id, "/team"), `{"team":"Member Portal"}`, c.wantTeam, nil)
+		for _, target := range []int64{id, managerID} {
+			request(t, email, http.MethodPut, userPath(target, "/branch"), `{"branch":"data"}`, wantOK, nil)
+			request(t, email, http.MethodPut, userPath(target, "/team"), setTeamBody(team), wantOK, nil)
+		}
+		request(t, email, http.MethodPost, "/api/teams", fmt.Sprintf(`{"name":"Created by %s"}`, role), wantCreated, nil)
+		request(t, email, http.MethodGet, "/api/teams", "", wantOK, nil)
+		request(t, email, http.MethodGet, "/api/users", "", wantOK, nil)
+		request(t, email, http.MethodGet, userPath(id, ""), "", wantOK, nil)
+		request(t, email, http.MethodPut, userPath(id, "/role"), `{"role":"member"}`, forbidden, nil)
 	}
+}
+
+func TestEditRolesDoesNotCoverBranchesAndTeams(t *testing.T) {
+	const email = "only-edit-roles@generatenu.test"
+	id := signIn(t, email).ID
+	request(t, adminEmail, http.MethodPut, userPath(id, "/grants"), `{"capability":"edit_roles"}`, http.StatusOK, nil)
+	request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, http.StatusForbidden, nil)
+	request(t, email, http.MethodPut, userPath(id, "/team"), `{}`, http.StatusForbidden, nil)
+}
+
+func TestExpiredChiefLosesTheirAuthority(t *testing.T) {
+	const email = "expired-chief@generatenu.test"
+	id := signIn(t, email).ID
+	request(t, adminEmail, http.MethodPut, userPath(id, "/role"), `{"role":"chief"}`, http.StatusOK, nil)
+	request(t, email, http.MethodGet, "/api/users", "", http.StatusOK, nil)
+	request(t, adminEmail, http.MethodPut, userPath(id, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusOK, nil)
+	request(t, email, http.MethodGet, "/api/users", "", http.StatusForbidden, nil)
+	request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, http.StatusForbidden, nil)
+}
+
+func TestCannotEditSomeoneRankedAbove(t *testing.T) {
+	const editor = "rank-editor@generatenu.test"
+	editorID := signIn(t, editor).ID
+	for _, c := range []string{"edit_roles", "edit_account_expiry", "grant_any_capability"} {
+		request(t, adminEmail, http.MethodPut, userPath(editorID, "/grants"), fmt.Sprintf(`{"capability":%q}`, c), http.StatusOK, nil)
+	}
+	request(t, adminEmail, http.MethodPut, userPath(editorID, "/role"), `{"role":"chief"}`, http.StatusOK, nil)
+
+	edits := []struct{ method, path, body string }{
+		{http.MethodPut, "/role", `{"role":"lead"}`},
+		{http.MethodPut, "/branch", `{"branch":"data"}`},
+		{http.MethodPut, "/team", `{}`},
+		{http.MethodPut, "/expiry", `{"expiresAt":null}`},
+		{http.MethodPut, "/grants", `{"capability":"finance_dashboard"}`},
+		{http.MethodPut, "/capabilities/finance_dashboard", `{"modifiers":[]}`},
+		{http.MethodDelete, "/grants?capability=finance_dashboard", ""},
+	}
+	for _, c := range []struct {
+		role    string
+		allowed bool
+	}{
+		{"executive_director", false}, {"director", false}, {"chief", true}, {"lead", true}, {"member", true},
+	} {
+		id := signIn(t, "ranked-"+c.role+"@generatenu.test").ID
+		for _, edit := range edits {
+			// Each edit starts from the role under test, since one of them changes it.
+			request(t, adminEmail, http.MethodPut, userPath(id, "/role"), fmt.Sprintf(`{"role":%q}`, c.role), http.StatusOK, nil)
+			want := http.StatusForbidden
+			if c.allowed {
+				want = http.StatusOK
+				if edit.method == http.MethodDelete {
+					want = http.StatusNoContent
+				}
+			}
+			request(t, editor, edit.method, userPath(id, edit.path), edit.body, want, nil)
+		}
+	}
+}
+
+func TestCannotGiveARoleAboveYourOwn(t *testing.T) {
+	const editor = "role-giver@generatenu.test"
+	editorID := signIn(t, editor).ID
+	targetID := signIn(t, "role-receiver@generatenu.test").ID
+	request(t, adminEmail, http.MethodPut, userPath(editorID, "/grants"), `{"capability":"edit_roles"}`, http.StatusOK, nil)
+	request(t, adminEmail, http.MethodPut, userPath(editorID, "/role"), `{"role":"lead"}`, http.StatusOK, nil)
+
+	request(t, editor, http.MethodPut, userPath(targetID, "/role"), `{"role":"chief"}`, http.StatusForbidden, nil)
+	request(t, editor, http.MethodPut, userPath(editorID, "/role"), `{"role":"chief"}`, http.StatusForbidden, nil)
+	request(t, editor, http.MethodPut, userPath(targetID, "/role"), `{"role":"lead"}`, http.StatusOK, nil)
 }
 
 func TestMemberSearchToleratesTypos(t *testing.T) {

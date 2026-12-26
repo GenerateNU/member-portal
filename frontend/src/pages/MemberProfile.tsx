@@ -1,23 +1,25 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useParams } from 'react-router'
 import { errorMessage, getUserOptions } from '../api/client'
-import { BRANCH_LABELS } from '../branches'
+import { BranchLabel } from '../BranchLabel'
 import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList, capabilityListClassName, capabilityRowClassName } from '../CapabilityList'
 import { useAuth } from '../useAuth'
 import { describeExpiry } from '../accountExpiry'
 import { canGrantCapabilities, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
 import { formatDate } from '../dates'
-import { AccountExpiryEditor, BranchSelect, RoleSelect, TeamEditor } from '../Membership'
+import { AccountExpiryEditor, BranchSelect, RoleSelect } from '../Membership'
 import { ProfileHeader } from '../ProfileHeader'
-import { ROLE_LABELS } from '../roles'
+import { isChiefOrAbove, ROLE_LABELS, rolesEditableBy } from '../roles'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
+import { TeamEditor } from '../TeamEditor'
 import { memberDisplayName } from '../names'
 import { BackButton } from '../ui/BackButton'
 import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
 import { ErrorText } from '../ui/ErrorText'
 import { PageHeading, SectionHeading } from '../ui/Heading'
+import { MutedText } from '../ui/MutedText'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
 import { fadeInClassName, textLinkClassName } from '../ui/sharedClassNames'
@@ -52,10 +54,13 @@ export function MemberProfile() {
 
   const user = query.data
   const name = memberDisplayName(user)
+  const editableRoles = rolesEditableBy(me)
+  const outranksMe = !editableRoles.includes(user.role)
   const canGrant = canGrantCapabilities(me)
-  const canEditRoleAndBranch = holdsAnyCapability(me, 'access_admin', 'edit_roles')
-  const canEditTeam = canEditRoleAndBranch || holdsAnyCapability(me, 'edit_teams')
-  const canEditExpiry = holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !user.alwaysAdmin
+  const canEditRole = !outranksMe && holdsAnyCapability(me, 'access_admin', 'edit_roles')
+  const canEditBranchAndTeam = !outranksMe && isChiefOrAbove(me)
+  const canEditExpiry =
+    !outranksMe && holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !user.alwaysAdmin
   // Once an account expires it holds nothing, but its grants are kept: show those, so they can still be edited.
   const shownCapabilities = user.expired ? heldCapabilitiesFromGrants(user.grants) : user.capabilities
 
@@ -73,12 +78,15 @@ export function MemberProfile() {
 
       <Card className={fadeInClassName}>
         <SectionHeading>Membership</SectionHeading>
+        {outranksMe && <MutedText small>You can't edit this member because their role ranks above yours.</MutedText>}
         <DetailList className="items-baseline gap-y-3">
-          <Detail term="Role">{canEditRoleAndBranch ? <RoleSelect user={user} /> : ROLE_LABELS[user.role]}</Detail>
-          <Detail term="Branch">
-            {canEditRoleAndBranch ? <BranchSelect user={user} /> : user.branch ? BRANCH_LABELS[user.branch] : 'None'}
+          <Detail term="Role">
+            {canEditRole ? <RoleSelect user={user} roles={editableRoles} /> : ROLE_LABELS[user.role]}
           </Detail>
-          <Detail term="Team">{canEditTeam ? <TeamEditor user={user} /> : (user.team ?? 'None')}</Detail>
+          <Detail term="Branch">
+            {canEditBranchAndTeam ? <BranchSelect user={user} /> : <BranchLabel branch={user.branch} />}
+          </Detail>
+          <Detail term="Team">{canEditBranchAndTeam ? <TeamEditor user={user} /> : (user.team?.name ?? 'None')}</Detail>
           <Detail term="Expiry">{canEditExpiry ? <AccountExpiryEditor user={user} /> : describeExpiry(user)}</Detail>
         </DetailList>
       </Card>
@@ -90,7 +98,7 @@ export function MemberProfile() {
             This account expired on {formatDate(user.expiresAt!)}, so none of this counts until it is renewed.
           </Notice>
         )}
-        {canGrant ? (
+        {canGrant && !outranksMe ? (
           <CapabilityEditor userId={user.id} held={shownCapabilities} grants={user.grants} />
         ) : (
           <CapabilityList held={shownCapabilities} />

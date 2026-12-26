@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetAuthConfigData, GetAuthConfigErrors, GetAuthConfigResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetUserData, GetUserErrors, GetUserResponses, GrantCapabilityData, GrantCapabilityErrors, GrantCapabilityResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListCapabilityHistoryData, ListCapabilityHistoryErrors, ListCapabilityHistoryResponses, ListUsersData, ListUsersErrors, ListUsersResponses, RevokeCapabilityData, RevokeCapabilityErrors, RevokeCapabilityResponses, SetAccountExpiryData, SetAccountExpiryErrors, SetAccountExpiryResponses, SetBranchData, SetBranchErrors, SetBranchResponses, SetCapabilityData, SetCapabilityErrors, SetCapabilityResponses, SetPreferredNameData, SetPreferredNameErrors, SetPreferredNameResponses, SetRoleData, SetRoleErrors, SetRoleResponses, SetTeamData, SetTeamErrors, SetTeamResponses } from './types.gen';
+import type { CreateTeamData, CreateTeamErrors, CreateTeamResponses, GetAuthConfigData, GetAuthConfigErrors, GetAuthConfigResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetUserData, GetUserErrors, GetUserResponses, GrantCapabilityData, GrantCapabilityErrors, GrantCapabilityResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListCapabilityHistoryData, ListCapabilityHistoryErrors, ListCapabilityHistoryResponses, ListTeamsData, ListTeamsErrors, ListTeamsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, RevokeCapabilityData, RevokeCapabilityErrors, RevokeCapabilityResponses, SetAccountExpiryData, SetAccountExpiryErrors, SetAccountExpiryResponses, SetBranchData, SetBranchErrors, SetBranchResponses, SetCapabilityData, SetCapabilityErrors, SetCapabilityResponses, SetPreferredNameData, SetPreferredNameErrors, SetPreferredNameResponses, SetRoleData, SetRoleErrors, SetRoleResponses, SetTeamData, SetTeamErrors, SetTeamResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -60,11 +60,35 @@ export const setPreferredName = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
+ * Every team, by name
+ *
+ * Needs a capability that edits members, or a role of chief or above.
+ */
+export const listTeams = <ThrowOnError extends boolean = false>(options?: Options<ListTeamsData, ThrowOnError>): RequestResult<ListTeamsResponses, ListTeamsErrors, ThrowOnError> => (options?.client ?? client).get<ListTeamsResponses, ListTeamsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/teams',
+    ...options
+});
+
+/**
+ * Create a team
+ *
+ * Names are unique, ignoring case. Only chiefs and above, or holders of access_admin, can do this.
+ */
+export const createTeam = <ThrowOnError extends boolean = false>(options: Options<CreateTeamData, ThrowOnError>): RequestResult<CreateTeamResponses, CreateTeamErrors, ThrowOnError> => (options.client ?? client).post<CreateTeamResponses, CreateTeamErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/teams',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Users who have signed in, with their grants, a page at a time
  *
- * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.
- *
- * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the edit_teams capability.
+ * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs a capability that edits members, or a role of chief or above.
  */
 export const listUsers = <ThrowOnError extends boolean = false>(options?: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -75,7 +99,7 @@ export const listUsers = <ThrowOnError extends boolean = false>(options?: Option
 /**
  * One user, with their grants and what they hold
  *
- * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the edit_teams capability.
+ * Needs a capability that edits members, or a role of chief or above.
  */
 export const getUser = <ThrowOnError extends boolean = false>(options: Options<GetUserData, ThrowOnError>): RequestResult<GetUserResponses, GetUserErrors, ThrowOnError> => (options.client ?? client).get<GetUserResponses, GetUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -86,7 +110,7 @@ export const getUser = <ThrowOnError extends boolean = false>(options: Options<G
 /**
  * Set or clear a user's branch
  *
- * Requires the access_admin capability or the edit_roles capability.
+ * Without access_admin, you can't edit someone whose role ranks above yours. Only chiefs and above, or holders of access_admin, can do this.
  */
 export const setBranch = <ThrowOnError extends boolean = false>(options: Options<SetBranchData, ThrowOnError>): RequestResult<SetBranchResponses, SetBranchErrors, ThrowOnError> => (options.client ?? client).put<SetBranchResponses, SetBranchErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -101,7 +125,7 @@ export const setBranch = <ThrowOnError extends boolean = false>(options: Options
 /**
  * Grant a capability with exactly these modifiers
  *
- * Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
+ * Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -131,7 +155,7 @@ export const listCapabilityHistory = <ThrowOnError extends boolean = false>(opti
 /**
  * Set or clear when a user's account expires
  *
- * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one.
+ * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one. Without access_admin, you can't edit someone whose role ranks above yours.
  *
  * Requires the access_admin capability or the edit_account_expiry capability.
  */
@@ -148,7 +172,7 @@ export const setAccountExpiry = <ThrowOnError extends boolean = false>(options: 
 /**
  * Revoke a capability or one of its modifiers
  *
- * Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
+ * Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -161,7 +185,7 @@ export const revokeCapability = <ThrowOnError extends boolean = false>(options: 
 /**
  * Grant a capability or one of its modifiers
  *
- * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
+ * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -178,7 +202,7 @@ export const grantCapability = <ThrowOnError extends boolean = false>(options: O
 /**
  * Set a user's role
  *
- * A role is a title only: it grants no capabilities.
+ * A role grants no capabilities, but it ranks people. Without access_admin, you can't edit someone whose role ranks above yours. Nor can you give anyone a role above yours.
  *
  * Requires the access_admin capability or the edit_roles capability.
  */
@@ -195,7 +219,7 @@ export const setRole = <ThrowOnError extends boolean = false>(options: Options<S
 /**
  * Assign a user to a team, or remove them from it
  *
- * Requires the access_admin capability or the edit_roles capability or the edit_teams capability.
+ * Without access_admin, you can't edit someone whose role ranks above yours. Only chiefs and above, or holders of access_admin, can do this.
  */
 export const setTeam = <ThrowOnError extends boolean = false>(options: Options<SetTeamData, ThrowOnError>): RequestResult<SetTeamResponses, SetTeamErrors, ThrowOnError> => (options.client ?? client).put<SetTeamResponses, SetTeamErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

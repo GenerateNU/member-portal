@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { getAuthConfig, getHealth, getMe, getUser, grantCapability, listCapabilities, listCapabilityHistory, listUsers, type Options, revokeCapability, setAccountExpiry, setBranch, setCapability, setPreferredName, setRole, setTeam } from '../sdk.gen';
-import type { GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListUsersData, ListUsersError, ListUsersResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetBranchData, SetBranchError, SetBranchResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse, SetTeamData, SetTeamError, SetTeamResponse } from '../types.gen';
+import { createTeam, getAuthConfig, getHealth, getMe, getUser, grantCapability, listCapabilities, listCapabilityHistory, listTeams, listUsers, type Options, revokeCapability, setAccountExpiry, setBranch, setCapability, setPreferredName, setRole, setTeam } from '../sdk.gen';
+import type { CreateTeamData, CreateTeamError, CreateTeamResponse, GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListTeamsData, ListTeamsError, ListTeamsResponse, ListUsersData, ListUsersError, ListUsersResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetBranchData, SetBranchError, SetBranchResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse, SetTeamData, SetTeamError, SetTeamResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -128,14 +128,51 @@ export const setPreferredNameMutation = (options?: Partial<Options<SetPreferredN
     return mutationOptions;
 };
 
+export const listTeamsQueryKey = (options?: Options<ListTeamsData>) => createQueryKey('listTeams', options);
+
+/**
+ * Every team, by name
+ *
+ * Needs a capability that edits members, or a role of chief or above.
+ */
+export const listTeamsOptions = (options?: Options<ListTeamsData>) => queryOptions<ListTeamsResponse, ListTeamsError, ListTeamsResponse, ReturnType<typeof listTeamsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listTeams({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listTeamsQueryKey(options)
+});
+
+/**
+ * Create a team
+ *
+ * Names are unique, ignoring case. Only chiefs and above, or holders of access_admin, can do this.
+ */
+export const createTeamMutation = (options?: Partial<Options<CreateTeamData>>): UseMutationOptions<CreateTeamResponse, CreateTeamError, Options<CreateTeamData>> => {
+    const mutationOptions: UseMutationOptions<CreateTeamResponse, CreateTeamError, Options<CreateTeamData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createTeam({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const listUsersQueryKey = (options?: Options<ListUsersData>) => createQueryKey('listUsers', options);
 
 /**
  * Users who have signed in, with their grants, a page at a time
  *
- * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.
- *
- * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the edit_teams capability.
+ * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs a capability that edits members, or a role of chief or above.
  */
 export const listUsersOptions = (options?: Options<ListUsersData>) => queryOptions<ListUsersResponse, ListUsersError, ListUsersResponse, ReturnType<typeof listUsersQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -184,9 +221,7 @@ export const listUsersInfiniteQueryKey = (options?: Options<ListUsersData>): Que
 /**
  * Users who have signed in, with their grants, a page at a time
  *
- * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.
- *
- * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the edit_teams capability.
+ * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs a capability that edits members, or a role of chief or above.
  */
 export const listUsersInfiniteOptions = (options?: Options<ListUsersData>) => {
     const opts = infiniteQueryOptions<ListUsersResponse, ListUsersError, InfiniteData<ListUsersResponse>, QueryKey<Options<ListUsersData>>, number | Pick<QueryKey<Options<ListUsersData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
@@ -218,7 +253,7 @@ export const getUserQueryKey = (options: Options<GetUserData>) => createQueryKey
 /**
  * One user, with their grants and what they hold
  *
- * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the edit_teams capability.
+ * Needs a capability that edits members, or a role of chief or above.
  */
 export const getUserOptions = (options: Options<GetUserData>) => queryOptions<GetUserResponse, GetUserError, GetUserResponse, ReturnType<typeof getUserQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -236,7 +271,7 @@ export const getUserOptions = (options: Options<GetUserData>) => queryOptions<Ge
 /**
  * Set or clear a user's branch
  *
- * Requires the access_admin capability or the edit_roles capability.
+ * Without access_admin, you can't edit someone whose role ranks above yours. Only chiefs and above, or holders of access_admin, can do this.
  */
 export const setBranchMutation = (options?: Partial<Options<SetBranchData>>): UseMutationOptions<SetBranchResponse, SetBranchError, Options<SetBranchData>> => {
     const mutationOptions: UseMutationOptions<SetBranchResponse, SetBranchError, Options<SetBranchData>> = {
@@ -255,7 +290,7 @@ export const setBranchMutation = (options?: Partial<Options<SetBranchData>>): Us
 /**
  * Grant a capability with exactly these modifiers
  *
- * Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
+ * Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -332,7 +367,7 @@ export const listCapabilityHistoryInfiniteOptions = (options: Options<ListCapabi
 /**
  * Set or clear when a user's account expires
  *
- * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one.
+ * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one. Without access_admin, you can't edit someone whose role ranks above yours.
  *
  * Requires the access_admin capability or the edit_account_expiry capability.
  */
@@ -353,7 +388,7 @@ export const setAccountExpiryMutation = (options?: Partial<Options<SetAccountExp
 /**
  * Revoke a capability or one of its modifiers
  *
- * Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
+ * Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -374,7 +409,7 @@ export const revokeCapabilityMutation = (options?: Partial<Options<RevokeCapabil
 /**
  * Grant a capability or one of its modifiers
  *
- * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
+ * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -395,7 +430,7 @@ export const grantCapabilityMutation = (options?: Partial<Options<GrantCapabilit
 /**
  * Set a user's role
  *
- * A role is a title only: it grants no capabilities.
+ * A role grants no capabilities, but it ranks people. Without access_admin, you can't edit someone whose role ranks above yours. Nor can you give anyone a role above yours.
  *
  * Requires the access_admin capability or the edit_roles capability.
  */
@@ -416,7 +451,7 @@ export const setRoleMutation = (options?: Partial<Options<SetRoleData>>): UseMut
 /**
  * Assign a user to a team, or remove them from it
  *
- * Requires the access_admin capability or the edit_roles capability or the edit_teams capability.
+ * Without access_admin, you can't edit someone whose role ranks above yours. Only chiefs and above, or holders of access_admin, can do this.
  */
 export const setTeamMutation = (options?: Partial<Options<SetTeamData>>): UseMutationOptions<SetTeamResponse, SetTeamError, Options<SetTeamData>> => {
     const mutationOptions: UseMutationOptions<SetTeamResponse, SetTeamError, Options<SetTeamData>> = {
