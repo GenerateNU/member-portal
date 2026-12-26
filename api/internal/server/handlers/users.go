@@ -57,7 +57,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/role",
 		Summary:     "Set a user's role",
-		Description: "A role grants no capabilities, but it ranks people. " + whoCanBeEditedNote + " Nor can you give anyone a role above yours.",
+		Description: "Executive directors hold access_admin through their role; other roles grant no capabilities, but they rank people. " + whoCanBeEditedNote + " Nor can you give anyone a role above yours.",
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound},
 	}, capability.AccessAdmin, capability.EditRoles), h.setRole)
@@ -160,7 +160,7 @@ func (h *handlers) userWithCapabilities(ctx context.Context, id int64) (*UserWit
 		email = *u.Email
 	}
 	isTestUser := h.deps.Config.TestMode && u.SupabaseID == auth.TestModeUser.SupabaseID
-	held := h.deps.CapabilityLookup.CapabilitiesFromGrants(grants, u.Expired, email, isTestUser).Held()
+	held := h.deps.CapabilityLookup.CapabilitiesFromGrants(grants, u.Role, u.Expired, email, isTestUser).Held()
 	return &UserWithCapabilitiesOutput{Body: UserWithCapabilities{User: u, Capabilities: held}}, nil
 }
 
@@ -227,7 +227,7 @@ func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, err
 	return h.updatedUser(ctx, in.UserID, ok, err)
 }
 
-const branchScopeNote = "Executive directors and holders of access_admin can put anyone in any branch. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them."
+const branchScopeNote = "Holders of access_admin, which includes executive directors, can put anyone in any branch. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them."
 
 type BranchInput struct {
 	UserIDInput

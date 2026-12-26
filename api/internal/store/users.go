@@ -70,25 +70,25 @@ func (s *Store) SetBranch(ctx context.Context, id int64, b *branch.Branch) (bool
 	return tag.RowsAffected() == 1, err
 }
 
-func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.Permission, expired bool, err error) {
+func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.Permission, r role.Role, expired bool, err error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT `+accountExpired+`, g.capability, g.modifier
+		`SELECT `+accountExpired+`, users.role, g.capability, g.modifier
 		 FROM users LEFT JOIN capability_grants g ON g.user_id = users.id
 		 WHERE users.id = $1`, userID)
 	if err != nil {
-		return nil, false, err
+		return nil, "", false, err
 	}
 	var c, m *string
-	_, err = pgx.ForEachRow(rows, []any{&expired, &c, &m}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&expired, &r, &c, &m}, func() error {
 		if c != nil {
 			grants = append(grants, capability.Permission{Capability: capability.Capability(*c), Modifier: capability.Modifier(*m)})
 		}
 		return nil
 	})
 	if err != nil {
-		return nil, false, err
+		return nil, "", false, err
 	}
-	return grants, expired, nil
+	return grants, r, expired, nil
 }
 
 type Grant struct {

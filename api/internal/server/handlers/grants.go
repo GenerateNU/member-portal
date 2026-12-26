@@ -114,7 +114,7 @@ func (h *handlers) grantCapability(ctx context.Context, in *GrantInput) (*GrantO
 		return nil, err
 	}
 	if req.Modifier != "" {
-		grants, _, err := h.deps.Store.Grants(ctx, in.UserID)
+		grants, _, _, err := h.deps.Store.Grants(ctx, in.UserID)
 		if err != nil {
 			return nil, err
 		}

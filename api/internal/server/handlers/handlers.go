@@ -50,7 +50,7 @@ func (h *handlers) requireAnyCapability(ctx context.Context, reqs ...capability.
 	return nil
 }
 
-const whoCanBeEditedNote = "Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself."
+const whoCanBeEditedNote = "Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch."
 
 // requireCanEdit checks that the user exists, doesn't outrank the caller, and is in a branch the caller can edit.
 func (h *handlers) requireCanEdit(ctx context.Context, userID int64) error {
@@ -98,7 +98,7 @@ func (h *handlers) callerEditScope(ctx context.Context) (editScope, error) {
 	}
 	return editScope{
 		callerID:    caller.ID,
-		everyBranch: set.Has(capability.AccessAdmin) || caller.Role == role.ExecutiveDirector,
+		everyBranch: set.Has(capability.AccessAdmin),
 		branch:      caller.Branch,
 	}, nil
 }

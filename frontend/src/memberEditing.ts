@@ -3,9 +3,9 @@ import { BRANCHES, type Branch } from './branches'
 import { holdsAnyCapability } from './capabilities'
 import { isChiefOrAbove, rolesEditableBy } from './roles'
 
-/** Everyone else can only edit members of their own branch. */
+/** Admins, which includes executive directors. Everyone else can only edit members of their own branch. */
 export function canEditEveryBranch(me: CurrentUser) {
-  return holdsAnyCapability(me, 'access_admin') || (!me.expired && me.role === 'executive_director')
+  return holdsAnyCapability(me, 'access_admin')
 }
 
 const isInMyBranch = (me: CurrentUser, user: User) => me.branch !== undefined && me.branch === user.branch
