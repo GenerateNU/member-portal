@@ -17,15 +17,7 @@ export function CapabilityHistory({ userId }: { userId: number }) {
   const [open, setOpen] = useState(false)
   const history = useInfiniteQuery({
     queryKey: listCapabilityHistoryInfiniteQueryKey({ path: { userId }, query: { limit: PAGE_SIZE } }),
-    queryFn: async ({ pageParam, signal }) =>
-      (
-        await listCapabilityHistory({
-          path: { userId },
-          query: { limit: PAGE_SIZE, before: pageParam },
-          signal,
-          throwOnError: true,
-        })
-      ).data,
+    queryFn: ({ pageParam, signal }) => fetchCapabilityHistoryPage(userId, pageParam, signal),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => last.nextBefore,
     enabled: open,
@@ -40,39 +32,13 @@ export function CapabilityHistory({ userId }: { userId: number }) {
     <details className="history" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>History</summary>
       <div className="history-body">
-        {history.isPending ? (
-          <Skeleton height="2.5rem" />
-        ) : history.isError ? (
+        {history.isPending && <Skeleton height="2.5rem" />}
+        {history.isError && (
           <p className="error" role="alert">
             {errorMessage(history.error)}
           </p>
-        ) : changes.length === 0 ? (
-          <p className="muted small">No capabilities have been granted or revoked yet.</p>
-        ) : (
-          <ol className="history-list">
-            {changes.map((change) => (
-              <li key={change.events.at(-1)!.id} className="history-change">
-                <ul className="history-events">
-                  {change.events.map((e) => (
-                    <li key={e.id}>
-                      <span className="history-action" data-action={e.action}>
-                        {e.action === 'granted' ? 'Granted' : 'Revoked'}
-                      </span>{' '}
-                      {humanizeName(e.capability)}
-                      {e.modifier && <> › {humanizeName(e.modifier)}</>}
-                    </li>
-                  ))}
-                </ul>
-                <p className="muted small">
-                  by <ActorName actor={change.actor} /> ·{' '}
-                  <time dateTime={change.occurredAt}>
-                    {new Date(change.occurredAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
-                  </time>
-                </p>
-              </li>
-            ))}
-          </ol>
         )}
+        {history.isSuccess && <ChangeList changes={changes} />}
         {history.hasNextPage && (
           <button
             type="button"
@@ -87,6 +53,61 @@ export function CapabilityHistory({ userId }: { userId: number }) {
       </div>
     </details>
   )
+}
+
+function ChangeList({ changes }: { changes: Change[] }) {
+  if (changes.length === 0) {
+    return <p className="muted small">No capabilities have been granted or revoked yet.</p>
+  }
+  return (
+    <ol className="history-list">
+      {changes.map((change) => (
+        <ChangeItem key={change.events.at(-1)!.id} change={change} />
+      ))}
+    </ol>
+  )
+}
+
+function ChangeItem({ change }: { change: Change }) {
+  return (
+    <li className="history-change">
+      <ul className="history-events">
+        {change.events.map((event) => (
+          <GrantEventItem key={event.id} event={event} />
+        ))}
+      </ul>
+      <p className="muted small">
+        by <ActorName actor={change.actor} /> ·{' '}
+        <time dateTime={change.occurredAt}>{formatDateTime(change.occurredAt)}</time>
+      </p>
+    </li>
+  )
+}
+
+function GrantEventItem({ event }: { event: CapabilityGrantEvent }) {
+  return (
+    <li>
+      <span className="history-action" data-action={event.action}>
+        {event.action === 'granted' ? 'Granted' : 'Revoked'}
+      </span>{' '}
+      {humanizeName(event.capability)}
+      {event.modifier && <> › {humanizeName(event.modifier)}</>}
+    </li>
+  )
+}
+
+function formatDateTime(timestamp: string) {
+  return new Date(timestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+async function fetchCapabilityHistoryPage(userId: number, before: number | undefined, signal: AbortSignal) {
+  const { data } = await listCapabilityHistory({
+    path: { userId },
+    query: { limit: PAGE_SIZE, before },
+    signal,
+    throwOnError: true,
+  })
+  return data
 }
 
 type Actor = CapabilityGrantEvent['actor']

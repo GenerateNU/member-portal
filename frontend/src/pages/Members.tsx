@@ -8,6 +8,7 @@ import { SearchIcon, XIcon } from '../icons'
 import { memberDisplayName } from '../names'
 import { ROLE_LABELS } from '../roles'
 import { SkeletonGroup, Skeleton, Spinner } from '../Skeleton'
+import { useLoadMoreOnScroll } from '../useLoadMoreOnScroll'
 
 const PAGE_SIZE = 20
 
@@ -40,19 +41,8 @@ export function Members() {
   const searching = search.trim() !== debouncedSearch || (usersQuery.isFetching && usersQuery.isPlaceholderData)
 
   const input = useRef<HTMLInputElement>(null)
-  const sentinel = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = sentinel.current
-    if (!el || !hasNextPage || isFetchNextPageError) return
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !isFetchingNextPage) void fetchNextPage()
-      },
-      { rootMargin: '400px 0px' },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
+  const canLoadMore = hasNextPage && !isFetchingNextPage && !isFetchNextPageError
+  const listEndRef = useLoadMoreOnScroll<HTMLDivElement>(canLoadMore, fetchNextPage)
 
   if (state.status !== 'signed-in') return null
 
@@ -150,7 +140,7 @@ export function Members() {
                 </button>
               </p>
             )}
-            <div ref={sentinel} aria-hidden="true" />
+            <div ref={listEndRef} aria-hidden="true" />
           </>
         )}
       </section>
@@ -158,13 +148,16 @@ export function Members() {
   )
 }
 
-function useDebounced(value: string, delay: number): string {
-  const [settled, setSettled] = useState(value)
+function useDebounced(value: string, delayMs: number): string {
+  const [debouncedValue, setDebouncedValue] = useState(value)
+  const isCleared = value === ''
+
   useEffect(() => {
-    const id = setTimeout(() => setSettled(value), value ? delay : 0)
-    return () => clearTimeout(id)
-  }, [value, delay])
-  return value ? settled : ''
+    const timeoutId = setTimeout(() => setDebouncedValue(value), isCleared ? 0 : delayMs)
+    return () => clearTimeout(timeoutId)
+  }, [value, isCleared, delayMs])
+
+  return isCleared ? '' : debouncedValue
 }
 
 const SKELETON_WIDTHS = ['9rem', '7rem', '10rem', '8rem']
