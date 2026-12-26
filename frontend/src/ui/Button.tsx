@@ -9,22 +9,17 @@ type ButtonProps = ComponentProps<'button'> & {
   busy?: boolean
 }
 
-export function Button({
-  variant,
-  size,
-  busy,
-  disabled,
-  type = 'button',
-  className,
-  children,
-  ...props
-}: ButtonProps) {
+export function Button({ variant, size, busy, disabled, type = 'button', className, children, ...props }: ButtonProps) {
   return (
     <button
       type={type}
       aria-busy={busy || undefined}
       disabled={disabled || busy}
-      className={twMerge(buttonClassName({ variant, size }), busy && 'relative cursor-progress opacity-100!', className)}
+      className={twMerge(
+        buttonClassName({ variant, size }),
+        busy && 'relative cursor-progress opacity-100!',
+        className,
+      )}
       {...props}
     >
       <span className={busy ? 'invisible contents' : 'contents'}>{children}</span>

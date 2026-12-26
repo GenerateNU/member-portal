@@ -108,7 +108,9 @@ export function Members() {
         ) : usersQuery.isError && !usersQuery.data ? (
           <p className="text-sm text-red-700">{errorMessage(usersQuery.error)}</p>
         ) : members.length === 0 ? (
-          <p className="text-gray-500">{debouncedSearch ? `No members match “${debouncedSearch}”.` : 'No members yet.'}</p>
+          <p className="text-gray-500">
+            {debouncedSearch ? `No members match “${debouncedSearch}”.` : 'No members yet.'}
+          </p>
         ) : (
           <>
             <ul

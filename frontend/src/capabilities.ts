@@ -1,5 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { listCapabilitiesOptions, type CurrentUser, type CapabilityDefinition, type Grant, type HeldCapability } from './api/client'
+import {
+  listCapabilitiesOptions,
+  type CurrentUser,
+  type CapabilityDefinition,
+  type Grant,
+  type HeldCapability,
+} from './api/client'
 
 export type Capability = HeldCapability['capability']
 export type Modifier = HeldCapability['modifiers'][number]

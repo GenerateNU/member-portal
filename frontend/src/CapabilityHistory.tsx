@@ -27,10 +27,7 @@ export function CapabilityHistory({ userId }: { userId: number }) {
     enabled: open,
   })
 
-  const changes = useMemo(
-    () => changesFromEvents((history.data?.pages ?? []).flatMap((p) => p.events)),
-    [history.data],
-  )
+  const changes = useMemo(() => changesFromEvents((history.data?.pages ?? []).flatMap((p) => p.events)), [history.data])
 
   return (
     <details className="group/history" onToggle={(e) => setOpen(e.currentTarget.open)}>

@@ -25,7 +25,9 @@ export function Home() {
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-4 p-6">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 min-[1100px]:grid-cols-[45%_1fr_1fr]">
-        <Card className={`min-h-48 justify-end gap-2 uppercase md:col-span-2 min-[1100px]:col-span-1 ${darkDotGridClassName}`}>
+        <Card
+          className={`min-h-48 justify-end gap-2 uppercase md:col-span-2 min-[1100px]:col-span-1 ${darkDotGridClassName}`}
+        >
           <p className="ml-1 inline-flex items-center gap-2 font-mono text-sm leading-none text-yellow">
             <Icon width={16} height={16} />
             Hey {firstName},

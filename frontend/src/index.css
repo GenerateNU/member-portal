@@ -10,10 +10,18 @@
 }
 
 @layer base {
-  :focus-visible { @apply outline-2 outline-offset-2 outline-blue; }
-  button:not(:disabled) { @apply cursor-pointer; }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-blue;
+  }
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
 
   @media (prefers-reduced-motion: reduce) {
-    *, ::before, ::after { transition: none !important; }
+    *,
+    ::before,
+    ::after {
+      transition: none !important;
+    }
   }
 }

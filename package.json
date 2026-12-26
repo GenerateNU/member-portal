@@ -12,6 +12,14 @@
     "dev:web": "cd frontend && bun run dev",
     "gen": "bun scripts/gen-types.mjs",
     "typecheck": "cd frontend && bun run typecheck && cd ../api/worker && bun run typecheck",
+    "format": "bun run format:api && bun run format:web",
+    "format:api": "cd api && gofmt -w .",
+    "format:web": "oxfmt",
+    "format:check": "bun run format:check:api && bun run format:check:web",
+    "format:check:api": "cd api && gofmt -d .",
+    "format:check:web": "oxfmt --check",
+    "test:api": "cd api && go test ./...",
+    "test:integration": "cd api && go test -tags=integration -count=1 ./internal/integration/...",
     "build": "bun run gen && bun run build:api && bun run build:web",
     "build:api": "cd api && go build -o bin/api ./cmd/api",
     "build:web": "cd frontend && bun run build",
@@ -23,6 +31,7 @@
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
     "concurrently": "^10.1.0",
+    "oxfmt": "0.84.0",
     "typescript": "^5.9.3"
   },
   "trustedDependencies": [

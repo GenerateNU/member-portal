@@ -69,10 +69,14 @@ function SignedOutLayout() {
 
   return (
     <div className="grid min-h-dvh grid-cols-1 md:grid-cols-[minmax(20rem,5fr)_7fr]">
-      <aside className={`relative hidden flex-col justify-between gap-12 overflow-hidden p-10 md:flex ${darkDotGridClassName}`}>
+      <aside
+        className={`relative hidden flex-col justify-between gap-12 overflow-hidden p-10 md:flex ${darkDotGridClassName}`}
+      >
         <Brand size={40} logoClassName="rounded-full bg-white p-1" />
         <div className="relative z-1 flex max-w-sm flex-col gap-4">
-          <p className="font-mono text-xs leading-none font-bold tracking-[0.12em] text-yellow uppercase">Members only</p>
+          <p className="font-mono text-xs leading-none font-bold tracking-[0.12em] text-yellow uppercase">
+            Members only
+          </p>
           <h1 className="font-mono text-[clamp(2.25rem,4.5vw,3.5rem)] leading-[1.05] font-bold tracking-tight">
             Build with
             <br />
