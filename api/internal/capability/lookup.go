@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/josh-torre/member-portal/api/internal/auth"
+	"github.com/GenerateNU/member-portal/api/internal/auth"
 )
 
 type GrantReader interface {

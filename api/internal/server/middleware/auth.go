@@ -6,9 +6,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/josh-torre/member-portal/api/internal/auth"
-	"github.com/josh-torre/member-portal/api/internal/capability"
-	"github.com/josh-torre/member-portal/api/internal/store"
+	"github.com/GenerateNU/member-portal/api/internal/auth"
+	"github.com/GenerateNU/member-portal/api/internal/capability"
+	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
 func Auth(api huma.API, authn auth.Authenticator, st *store.Store, capabilityLookup *capability.CapabilityLookup) func(huma.Context, func(huma.Context)) {

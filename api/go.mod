@@ -1,4 +1,4 @@
-module github.com/josh-torre/member-portal/api
+module github.com/GenerateNU/member-portal/api
 
 go 1.27.1
 

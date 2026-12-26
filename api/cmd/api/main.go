@@ -17,12 +17,12 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/josh-torre/member-portal/api/internal/auth"
-	"github.com/josh-torre/member-portal/api/internal/config"
-	"github.com/josh-torre/member-portal/api/internal/db"
-	"github.com/josh-torre/member-portal/api/internal/portal"
-	"github.com/josh-torre/member-portal/api/internal/server"
-	"github.com/josh-torre/member-portal/api/internal/store"
+	"github.com/GenerateNU/member-portal/api/internal/auth"
+	"github.com/GenerateNU/member-portal/api/internal/config"
+	"github.com/GenerateNU/member-portal/api/internal/db"
+	"github.com/GenerateNU/member-portal/api/internal/portal"
+	"github.com/GenerateNU/member-portal/api/internal/server"
+	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
 func main() {

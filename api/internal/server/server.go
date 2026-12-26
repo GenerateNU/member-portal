@@ -7,13 +7,13 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/logger"
 	"github.com/gofiber/fiber/v3/middleware/recover"
 
-	"github.com/josh-torre/member-portal/api/internal/auth"
-	"github.com/josh-torre/member-portal/api/internal/capability"
-	"github.com/josh-torre/member-portal/api/internal/config"
-	"github.com/josh-torre/member-portal/api/internal/portal"
-	"github.com/josh-torre/member-portal/api/internal/server/handlers"
-	"github.com/josh-torre/member-portal/api/internal/server/middleware"
-	"github.com/josh-torre/member-portal/api/internal/store"
+	"github.com/GenerateNU/member-portal/api/internal/auth"
+	"github.com/GenerateNU/member-portal/api/internal/capability"
+	"github.com/GenerateNU/member-portal/api/internal/config"
+	"github.com/GenerateNU/member-portal/api/internal/portal"
+	"github.com/GenerateNU/member-portal/api/internal/server/handlers"
+	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
+	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
 type Deps struct {

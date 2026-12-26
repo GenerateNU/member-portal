@@ -5,11 +5,11 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/josh-torre/member-portal/api/internal/capability"
-	"github.com/josh-torre/member-portal/api/internal/config"
-	"github.com/josh-torre/member-portal/api/internal/portal"
-	"github.com/josh-torre/member-portal/api/internal/server/middleware"
-	"github.com/josh-torre/member-portal/api/internal/store"
+	"github.com/GenerateNU/member-portal/api/internal/capability"
+	"github.com/GenerateNU/member-portal/api/internal/config"
+	"github.com/GenerateNU/member-portal/api/internal/portal"
+	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
+	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
 type Deps struct {
