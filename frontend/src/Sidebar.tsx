@@ -4,8 +4,9 @@ import { useAuth } from './auth'
 import { Avatar } from './Avatar'
 import { Brand } from './Brand'
 import { currentUserDisplayName } from './names'
+import { canManageUsers } from './capabilities'
 import { Spinner } from './Skeleton'
-import { ChevronIcon, HomeIcon, LogOutIcon, UserIcon } from './icons'
+import { ChevronIcon, HomeIcon, LogOutIcon, UserIcon, UsersIcon } from './icons'
 
 export function Sidebar() {
   const { state, signOut } = useAuth()
@@ -54,6 +55,12 @@ export function Sidebar() {
           <HomeIcon />
           <span className="sidebar-label">Home</span>
         </NavLink>
+        {canManageUsers(user) && (
+          <NavLink to="/members" title="Members">
+            <UsersIcon />
+            <span className="sidebar-label">Members</span>
+          </NavLink>
+        )}
       </nav>
 
       <div className="sidebar-user" ref={userRef}>

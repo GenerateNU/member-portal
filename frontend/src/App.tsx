@@ -3,7 +3,9 @@ import { useAuth } from './auth'
 import { Brand } from './Brand'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
+import { Members } from './pages/Members'
 import { MyProfile } from './pages/MyProfile'
+import { MemberProfile } from './pages/MemberProfile'
 import { Sidebar } from './Sidebar'
 
 export default function App() {
@@ -17,6 +19,8 @@ export default function App() {
         <Route element={<SignedInLayout />}>
           <Route index element={<Home />} />
           <Route path="/profile" element={<MyProfile />} />
+          <Route path="/profile/:userId" element={<MemberProfile />} />
+          <Route path="/members" element={<Members />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
