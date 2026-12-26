@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/role"
 )
@@ -64,6 +65,16 @@ func (s *Store) SetRole(ctx context.Context, id int64, r role.Role) (bool, error
 	return tag.RowsAffected() == 1, err
 }
 
+func (s *Store) SetBranch(ctx context.Context, id int64, b *branch.Branch) (bool, error) {
+	tag, err := s.pool.Exec(ctx, `UPDATE users SET branch = $2 WHERE id = $1`, id, b)
+	return tag.RowsAffected() == 1, err
+}
+
+func (s *Store) SetTeam(ctx context.Context, id int64, team string) (bool, error) {
+	tag, err := s.pool.Exec(ctx, `UPDATE users SET team = NULLIF($2, '') WHERE id = $1`, id, team)
+	return tag.RowsAffected() == 1, err
+}
+
 func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.Permission, expired bool, err error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+accountExpired+`, g.capability, g.modifier
@@ -94,29 +105,31 @@ type Grant struct {
 }
 
 type User struct {
-	ID            int64      `json:"id"`
-	SupabaseID    string     `json:"supabaseId"`
-	Email         *string    `json:"email,omitempty"`
-	NUID          *string    `json:"nuid,omitempty" doc:"From the portal profile. Absent until the user has one and has loaded the app."`
-	FullName      *string    `json:"fullName,omitempty" doc:"From the portal profile."`
-	PreferredName *string    `json:"preferredName,omitempty" doc:"Set by the user in this app."`
-	Role          role.Role  `json:"role"`
-	ExpiresAt     *time.Time `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
-	Expired       bool       `json:"expired"`
-	AlwaysAdmin   bool       `json:"alwaysAdmin" doc:"Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires."`
-	CreatedAt     time.Time  `json:"createdAt"`
-	Grants        []Grant    `json:"grants" nullable:"false" doc:"Capabilities no longer in the catalog are left out."`
+	ID            int64          `json:"id"`
+	SupabaseID    string         `json:"supabaseId"`
+	Email         *string        `json:"email,omitempty"`
+	NUID          *string        `json:"nuid,omitempty" doc:"From the portal profile. Absent until the user has one and has loaded the app."`
+	FullName      *string        `json:"fullName,omitempty" doc:"From the portal profile."`
+	PreferredName *string        `json:"preferredName,omitempty" doc:"Set by the user in this app."`
+	Role          role.Role      `json:"role"`
+	Branch        *branch.Branch `json:"branch,omitempty" doc:"Absent until someone sets it."`
+	Team          *string        `json:"team,omitempty" doc:"Absent when the user is not on a team."`
+	ExpiresAt     *time.Time     `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
+	Expired       bool           `json:"expired"`
+	AlwaysAdmin   bool           `json:"alwaysAdmin" doc:"Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires."`
+	CreatedAt     time.Time      `json:"createdAt"`
+	Grants        []Grant        `json:"grants" nullable:"false" doc:"Capabilities no longer in the catalog are left out."`
 }
 
 const accountExpired = `(users.expires_at IS NOT NULL AND users.expires_at <= now())`
 
-const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, expires_at,
+const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, branch, team, expires_at,
 	` + accountExpired + `, created_at`
 
 func scanUser(r pgx.CollectableRow) (User, error) {
 	u := User{Grants: []Grant{}}
 	return u, r.Scan(&u.ID, &u.SupabaseID, &u.Email, &u.NUID, &u.FullName, &u.PreferredName, &u.Role,
-		&u.ExpiresAt, &u.Expired, &u.CreatedAt)
+		&u.Branch, &u.Team, &u.ExpiresAt, &u.Expired, &u.CreatedAt)
 }
 
 func (s *Store) GetUser(ctx context.Context, id int64) (User, error) {

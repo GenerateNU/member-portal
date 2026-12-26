@@ -11,6 +11,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/GenerateNU/member-portal/api/internal/auth"
+	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/portal"
 	"github.com/GenerateNU/member-portal/api/internal/role"
@@ -43,6 +44,8 @@ type CurrentUser struct {
 	Email         string            `json:"email"`
 	PreferredName string            `json:"preferredName,omitempty" doc:"Set by the user in this app."`
 	Role          role.Role         `json:"role"`
+	Branch        *branch.Branch    `json:"branch,omitempty" doc:"Absent until someone sets it."`
+	Team          *string           `json:"team,omitempty" doc:"Absent when the user is not on a team."`
 	ExpiresAt     *time.Time        `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
 	Expired       bool              `json:"expired"`
 	TestUser      bool              `json:"testUser" doc:"True when TEST_MODE is on and this is the built-in dev user."`
@@ -96,7 +99,7 @@ func (h *handlers) me(ctx context.Context, _ *struct{}) (*MeOutput, error) {
 	if row.PreferredName != nil {
 		out.PreferredName = *row.PreferredName
 	}
-	out.Role = row.Role
+	out.Role, out.Branch, out.Team = row.Role, row.Branch, row.Team
 	out.ExpiresAt, out.Expired = row.ExpiresAt, row.Expired && !u.IsTestUser
 
 	set, err := h.deps.CapabilityLookup.CapabilitiesOf(ctx, u)

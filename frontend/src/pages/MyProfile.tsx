@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { errorMessage, setPreferredNameMutation } from '../api/client'
+import { BRANCH_LABELS } from '../branches'
 import { CapabilityList } from '../CapabilityList'
 import { useAuth } from '../useAuth'
 import { formatDate } from '../dates'
@@ -50,6 +51,8 @@ export function MyProfile() {
             <Detail term="Name">{profile.full_name}</Detail>
             <Detail term="NUID">{profile.nuid}</Detail>
             <Detail term="Role">{ROLE_LABELS[user.role]}</Detail>
+            {user.branch && <Detail term="Branch">{BRANCH_LABELS[user.branch]}</Detail>}
+            {user.team && <Detail term="Team">{user.team}</Detail>}
             {profile.major && <Detail term="Major">{profile.major}</Detail>}
             {profile.graduation_year ? <Detail term="Graduation">{profile.graduation_year}</Detail> : null}
             {profile.github_username && (
@@ -68,7 +71,7 @@ export function MyProfile() {
 
         {profile && (
           <MutedText small>
-            To change these details, edit your profile on{' '}
+            Your role, branch, and team are assigned to you. To change anything else here, edit your profile on{' '}
             <TextLink href={config.portalUrl}>the Generate portal</TextLink>.
           </MutedText>
         )}

@@ -44,6 +44,7 @@ Access is granted per user as capabilities (e.g. `finance_dashboard`) with optio
 - Only `access_admin` and `grant_any_capability` can grant or revoke capabilities, and either can grant or revoke any of them. Holding a capability does not let you hand it on.
 - Expired accounts (`users.expires_at`) hold no capabilities. `edit_account_expiry` sets the date, but nobody can change their own.
 - Roles (`users.role`: member, lead, chief, director, executive director) are titles only and grant nothing. `edit_roles` sets them.
+- Each member can have a branch (`users.branch`, one of the list in `api/internal/branch/branch.go`) and a team (`users.team`, any name). `edit_roles` sets both; `edit_teams` sets only the team, so grant it to leads, chiefs and directors who assign teams.
 - `ALWAYS_ADMIN_EMAILS` (comma-separated emails, set in the environment, not the database) always hold `access_admin` and are the only accounts that never expire: they can't be given an expiry, and any stray `expires_at` on them is ignored. Members granted `access_admin` or `grant_any_capability` can expire like anyone else.
 
 ## Database

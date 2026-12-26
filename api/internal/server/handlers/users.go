@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/GenerateNU/member-portal/api/internal/auth"
+	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/role"
 	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
@@ -17,7 +19,7 @@ import (
 )
 
 var memberViewers = []capability.Requirement{
-	capability.AccessAdmin, capability.GrantAnyCapability, capability.EditAccountExpiry, capability.EditRoles,
+	capability.AccessAdmin, capability.GrantAnyCapability, capability.EditAccountExpiry, capability.EditRoles, capability.EditTeams,
 }
 
 func (h *handlers) registerUsers(api huma.API) {
@@ -58,6 +60,24 @@ func (h *handlers) registerUsers(api huma.API) {
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound},
 	}, capability.AccessAdmin, capability.EditRoles), h.setRole)
+
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+		OperationID: "set-branch",
+		Method:      http.MethodPut,
+		Path:        "/api/users/{userId}/branch",
+		Summary:     "Set or clear a user's branch",
+		Tags:        []string{"Access"},
+		Errors:      []int{http.StatusNotFound},
+	}, capability.AccessAdmin, capability.EditRoles), h.setBranch)
+
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+		OperationID: "set-team",
+		Method:      http.MethodPut,
+		Path:        "/api/users/{userId}/team",
+		Summary:     "Assign a user to a team, or remove them from it",
+		Tags:        []string{"Access"},
+		Errors:      []int{http.StatusNotFound},
+	}, capability.AccessAdmin, capability.EditRoles, capability.EditTeams), h.setTeam)
 }
 
 type ListUsersInput struct {
@@ -196,6 +216,30 @@ type RoleInput struct {
 
 func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, error) {
 	ok, err := h.deps.Store.SetRole(ctx, in.UserID, in.Body.Role)
+	return h.updatedUser(ctx, in.UserID, ok, err)
+}
+
+type BranchInput struct {
+	UserIDInput
+	Body struct {
+		Branch *branch.Branch `json:"branch,omitempty" doc:"Leave out to clear it."`
+	}
+}
+
+func (h *handlers) setBranch(ctx context.Context, in *BranchInput) (*UserOutput, error) {
+	ok, err := h.deps.Store.SetBranch(ctx, in.UserID, in.Body.Branch)
+	return h.updatedUser(ctx, in.UserID, ok, err)
+}
+
+type TeamInput struct {
+	UserIDInput
+	Body struct {
+		Team string `json:"team" maxLength:"100" doc:"Empty to remove them from their team."`
+	}
+}
+
+func (h *handlers) setTeam(ctx context.Context, in *TeamInput) (*UserOutput, error) {
+	ok, err := h.deps.Store.SetTeam(ctx, in.UserID, strings.TrimSpace(in.Body.Team))
 	return h.updatedUser(ctx, in.UserID, ok, err)
 }
 

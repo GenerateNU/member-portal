@@ -20,6 +20,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/GenerateNU/member-portal/api/internal/auth"
+	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/config"
 	"github.com/GenerateNU/member-portal/api/internal/db"
 	"github.com/GenerateNU/member-portal/api/internal/server"
@@ -130,6 +131,8 @@ type member struct {
 	ID            int64      `json:"id"`
 	PreferredName string     `json:"preferredName"`
 	Role          string     `json:"role"`
+	Branch        string     `json:"branch"`
+	Team          string     `json:"team"`
 	ExpiresAt     *time.Time `json:"expiresAt"`
 	Expired       bool       `json:"expired"`
 	Capabilities  []struct {
@@ -291,6 +294,64 @@ func TestSetRole(t *testing.T) {
 		t.Errorf("role = %q, want director", role)
 	}
 	request(t, adminEmail, http.MethodPut, userPath(999999, "/role"), `{"role":"director"}`, http.StatusNotFound, nil)
+}
+
+func TestSetBranch(t *testing.T) {
+	const email = "branch@generatenu.test"
+	id := signIn(t, email).ID
+	path := userPath(id, "/branch")
+	request(t, adminEmail, http.MethodPut, path, `{"branch":"software"}`, http.StatusOK, nil)
+	request(t, adminEmail, http.MethodPut, path, `{"branch":"catering"}`, http.StatusUnprocessableEntity, nil)
+	if branch := signIn(t, email).Branch; branch != "software" {
+		t.Errorf("branch = %q, want software", branch)
+	}
+	request(t, adminEmail, http.MethodPut, path, `{}`, http.StatusOK, nil)
+	if branch := signIn(t, email).Branch; branch != "" {
+		t.Errorf("branch after clearing = %q, want none", branch)
+	}
+	request(t, adminEmail, http.MethodPut, userPath(999999, "/branch"), `{"branch":"software"}`, http.StatusNotFound, nil)
+}
+
+func TestEveryBranchIsAllowedByTheDatabase(t *testing.T) {
+	id := signIn(t, "every-branch@generatenu.test").ID
+	for _, b := range branch.List {
+		request(t, adminEmail, http.MethodPut, userPath(id, "/branch"), fmt.Sprintf(`{"branch":%q}`, b), http.StatusOK, nil)
+	}
+}
+
+func TestSetTeam(t *testing.T) {
+	const email = "team@generatenu.test"
+	id := signIn(t, email).ID
+	path := userPath(id, "/team")
+	request(t, adminEmail, http.MethodPut, path, `{"team":" Member Portal "}`, http.StatusOK, nil)
+	if team := signIn(t, email).Team; team != "Member Portal" {
+		t.Errorf("team = %q, want Member Portal", team)
+	}
+	request(t, adminEmail, http.MethodPut, path, `{"team":""}`, http.StatusOK, nil)
+	if team := signIn(t, email).Team; team != "" {
+		t.Errorf("team after clearing = %q, want none", team)
+	}
+	request(t, adminEmail, http.MethodPut, userPath(999999, "/team"), `{"team":"Member Portal"}`, http.StatusNotFound, nil)
+}
+
+func TestWhoCanSetBranchAndTeam(t *testing.T) {
+	id := signIn(t, "assigned@generatenu.test").ID
+	for _, c := range []struct {
+		capability           string
+		wantBranch, wantTeam int
+	}{
+		{"", http.StatusForbidden, http.StatusForbidden},
+		{"edit_teams", http.StatusForbidden, http.StatusOK},
+		{"edit_roles", http.StatusOK, http.StatusOK},
+	} {
+		email := "assigner-" + c.capability + "@generatenu.test"
+		assignerID := signIn(t, email).ID
+		if c.capability != "" {
+			request(t, adminEmail, http.MethodPut, userPath(assignerID, "/grants"), fmt.Sprintf(`{"capability":%q}`, c.capability), http.StatusOK, nil)
+		}
+		request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, c.wantBranch, nil)
+		request(t, email, http.MethodPut, userPath(id, "/team"), `{"team":"Member Portal"}`, c.wantTeam, nil)
+	}
 }
 
 func TestMemberSearchToleratesTypos(t *testing.T) {

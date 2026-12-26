@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { getAuthConfig, getHealth, getMe, getUser, grantCapability, listCapabilities, listCapabilityHistory, listUsers, type Options, revokeCapability, setAccountExpiry, setCapability, setPreferredName, setRole } from '../sdk.gen';
-import type { GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListUsersData, ListUsersError, ListUsersResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse } from '../types.gen';
+import { getAuthConfig, getHealth, getMe, getUser, grantCapability, listCapabilities, listCapabilityHistory, listUsers, type Options, revokeCapability, setAccountExpiry, setBranch, setCapability, setPreferredName, setRole, setTeam } from '../sdk.gen';
+import type { GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListUsersData, ListUsersError, ListUsersResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetBranchData, SetBranchError, SetBranchResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse, SetTeamData, SetTeamError, SetTeamResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -135,7 +135,7 @@ export const listUsersQueryKey = (options?: Options<ListUsersData>) => createQue
  *
  * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.
  *
- * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the edit_teams capability.
  */
 export const listUsersOptions = (options?: Options<ListUsersData>) => queryOptions<ListUsersResponse, ListUsersError, ListUsersResponse, ReturnType<typeof listUsersQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -186,7 +186,7 @@ export const listUsersInfiniteQueryKey = (options?: Options<ListUsersData>): Que
  *
  * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.
  *
- * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the edit_teams capability.
  */
 export const listUsersInfiniteOptions = (options?: Options<ListUsersData>) => {
     const opts = infiniteQueryOptions<ListUsersResponse, ListUsersError, InfiniteData<ListUsersResponse>, QueryKey<Options<ListUsersData>>, number | Pick<QueryKey<Options<ListUsersData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
@@ -218,7 +218,7 @@ export const getUserQueryKey = (options: Options<GetUserData>) => createQueryKey
 /**
  * One user, with their grants and what they hold
  *
- * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the edit_teams capability.
  */
 export const getUserOptions = (options: Options<GetUserData>) => queryOptions<GetUserResponse, GetUserError, GetUserResponse, ReturnType<typeof getUserQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -232,6 +232,25 @@ export const getUserOptions = (options: Options<GetUserData>) => queryOptions<Ge
     },
     queryKey: getUserQueryKey(options)
 });
+
+/**
+ * Set or clear a user's branch
+ *
+ * Requires the access_admin capability or the edit_roles capability.
+ */
+export const setBranchMutation = (options?: Partial<Options<SetBranchData>>): UseMutationOptions<SetBranchResponse, SetBranchError, Options<SetBranchData>> => {
+    const mutationOptions: UseMutationOptions<SetBranchResponse, SetBranchError, Options<SetBranchData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await setBranch({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 /**
  * Grant a capability with exactly these modifiers
@@ -384,6 +403,25 @@ export const setRoleMutation = (options?: Partial<Options<SetRoleData>>): UseMut
     const mutationOptions: UseMutationOptions<SetRoleResponse, SetRoleError, Options<SetRoleData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await setRole({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Assign a user to a team, or remove them from it
+ *
+ * Requires the access_admin capability or the edit_roles capability or the edit_teams capability.
+ */
+export const setTeamMutation = (options?: Partial<Options<SetTeamData>>): UseMutationOptions<SetTeamResponse, SetTeamError, Options<SetTeamData>> => {
+    const mutationOptions: UseMutationOptions<SetTeamResponse, SetTeamError, Options<SetTeamData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await setTeam({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
