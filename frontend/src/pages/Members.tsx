@@ -6,6 +6,7 @@ import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
 import { SearchIcon, XIcon } from '../icons'
 import { memberDisplayName } from '../names'
+import { ROLE_LABELS } from '../roles'
 import { SkeletonGroup, Skeleton, Spinner } from '../Skeleton'
 import { useLoadMoreOnScroll } from '../useLoadMoreOnScroll'
 
@@ -109,7 +110,10 @@ export function Members() {
                           {name}
                           {u.id === state.user.id && <span className="muted small"> (you)</span>}
                         </span>
-                        {u.email && name !== u.email && <span className="muted small">{u.email}</span>}
+                        <span className="muted small">
+                          {ROLE_LABELS[u.role]}
+                          {u.email && name !== u.email && ` · ${u.email}`}
+                        </span>
                       </span>
                       {u.expiresAt && (
                         <span className="chips">

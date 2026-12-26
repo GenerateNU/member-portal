@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetAuthConfigData, GetAuthConfigErrors, GetAuthConfigResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetUserData, GetUserErrors, GetUserResponses, GrantCapabilityData, GrantCapabilityErrors, GrantCapabilityResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListUsersData, ListUsersErrors, ListUsersResponses, RevokeCapabilityData, RevokeCapabilityErrors, RevokeCapabilityResponses, SetAccountExpiryData, SetAccountExpiryErrors, SetAccountExpiryResponses, SetCapabilityData, SetCapabilityErrors, SetCapabilityResponses, SetPreferredNameData, SetPreferredNameErrors, SetPreferredNameResponses } from './types.gen';
+import type { GetAuthConfigData, GetAuthConfigErrors, GetAuthConfigResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetUserData, GetUserErrors, GetUserResponses, GrantCapabilityData, GrantCapabilityErrors, GrantCapabilityResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListUsersData, ListUsersErrors, ListUsersResponses, RevokeCapabilityData, RevokeCapabilityErrors, RevokeCapabilityResponses, SetAccountExpiryData, SetAccountExpiryErrors, SetAccountExpiryResponses, SetCapabilityData, SetCapabilityErrors, SetCapabilityResponses, SetPreferredNameData, SetPreferredNameErrors, SetPreferredNameResponses, SetRoleData, SetRoleErrors, SetRoleResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -64,7 +64,7 @@ export const setPreferredName = <ThrowOnError extends boolean = false>(options: 
  *
  * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.
  *
- * Requires the access_admin capability or the grant_any_capability capability.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_roles capability.
  */
 export const listUsers = <ThrowOnError extends boolean = false>(options?: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -75,7 +75,7 @@ export const listUsers = <ThrowOnError extends boolean = false>(options?: Option
 /**
  * One user, with their grants and what they hold
  *
- * Requires the access_admin capability or the grant_any_capability capability.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_roles capability.
  */
 export const getUser = <ThrowOnError extends boolean = false>(options: Options<GetUserData, ThrowOnError>): RequestResult<GetUserResponses, GetUserErrors, ThrowOnError> => (options.client ?? client).get<GetUserResponses, GetUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -140,6 +140,23 @@ export const revokeCapability = <ThrowOnError extends boolean = false>(options: 
 export const grantCapability = <ThrowOnError extends boolean = false>(options: Options<GrantCapabilityData, ThrowOnError>): RequestResult<GrantCapabilityResponses, GrantCapabilityErrors, ThrowOnError> => (options.client ?? client).put<GrantCapabilityResponses, GrantCapabilityErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/users/{userId}/grants',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Set a user's role
+ *
+ * A role is a title only: it grants no capabilities.
+ *
+ * Requires the access_admin capability or the edit_roles capability.
+ */
+export const setRole = <ThrowOnError extends boolean = false>(options: Options<SetRoleData, ThrowOnError>): RequestResult<SetRoleResponses, SetRoleErrors, ThrowOnError> => (options.client ?? client).put<SetRoleResponses, SetRoleErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/users/{userId}/role',
     ...options,
     headers: {
         'Content-Type': 'application/json',

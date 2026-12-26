@@ -31,6 +31,14 @@ export function heldCapabilitiesFromGrants(grants: Grant[]): HeldCapability[] {
     }))
 }
 
+export function holdsAnyCapability(user: CurrentUser, ...capabilities: Capability[]) {
+  return user.capabilities.some((c) => capabilities.includes(c.capability))
+}
+
 export function canManageUsers(user: CurrentUser) {
-  return user.capabilities.some((c) => c.capability === 'access_admin' || c.capability === 'grant_any_capability')
+  return holdsAnyCapability(user, 'access_admin', 'grant_any_capability', 'edit_roles')
+}
+
+export function canGrantCapabilities(user: CurrentUser) {
+  return holdsAnyCapability(user, 'access_admin', 'grant_any_capability')
 }
