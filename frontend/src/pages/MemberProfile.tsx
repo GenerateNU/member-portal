@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, Navigate, useParams } from 'react-router'
+import type { ReactNode } from 'react'
+import { Navigate, useParams } from 'react-router'
 import { errorMessage, getUserOptions } from '../api/client'
 import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList, capabilityListClassName, capabilityRowClassName } from '../CapabilityList'
@@ -19,7 +20,7 @@ import { ErrorText } from '../ui/ErrorText'
 import { PageHeading, SectionHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
-import { fadeInClassName, textLinkClassName } from '../ui/sharedClassNames'
+import { fadeInClassName } from '../ui/sharedClassNames'
 
 export function MemberProfile() {
   const { state } = useAuth()
@@ -35,17 +36,12 @@ export function MemberProfile() {
   if (query.isPending) return <MemberProfileSkeleton />
   if (query.isError) {
     return (
-      <Page>
+      <MemberProfileLayout>
         <Card>
           <PageHeading>Can't load this profile</PageHeading>
           <ErrorText>{errorMessage(query.error)}</ErrorText>
-          <p>
-            <Link to="/members" className={textLinkClassName}>
-              Back to members
-            </Link>
-          </p>
         </Card>
-      </Page>
+      </MemberProfileLayout>
     )
   }
 
@@ -58,8 +54,7 @@ export function MemberProfile() {
   const shownCapabilities = user.expired ? heldCapabilitiesFromGrants(user.grants) : user.capabilities
 
   return (
-    <Page key={user.id}>
-      <BackButton to="/members" label="Back to members" />
+    <MemberProfileLayout key={user.id}>
       <Card className={fadeInClassName}>
         <ProfileHeader name={name} email={user.email} />
         <DetailList>
@@ -91,14 +86,22 @@ export function MemberProfile() {
         )}
         {canGrant && <CapabilityHistory userId={user.id} />}
       </Card>
+    </MemberProfileLayout>
+  )
+}
+
+function MemberProfileLayout({ children }: { children: ReactNode }) {
+  return (
+    <Page>
+      <BackButton to="/members" label="Back to members" />
+      {children}
     </Page>
   )
 }
 
 function MemberProfileSkeleton() {
   return (
-    <Page>
-      <BackButton to="/members" label="Back to members" />
+    <MemberProfileLayout>
       <SkeletonGroup label="Loading profile">
         <div className="flex flex-col gap-4">
           <Card>
@@ -128,7 +131,7 @@ function MemberProfileSkeleton() {
           </Card>
         </div>
       </SkeletonGroup>
-    </Page>
+    </MemberProfileLayout>
   )
 }
 
