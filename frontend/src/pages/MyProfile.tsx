@@ -1,10 +1,12 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { errorMessage, setPreferredNameMutation } from '../api/client'
+import { BRANCHES } from '../branches'
 import { BranchLabel } from '../BranchLabel'
 import { CapabilityList } from '../CapabilityList'
 import { useAuth } from '../useAuth'
 import { formatDate } from '../dates'
+import { canEditEveryBranch } from '../memberEditing'
 import { BranchSelect } from '../Membership'
 import { currentUserDisplayName } from '../names'
 import { ProfileHeader } from '../ProfileHeader'
@@ -36,7 +38,8 @@ export function MyProfile() {
   const { user, config, avatarUrl } = state
   const profile = user.profile
   const name = currentUserDisplayName(user)
-  const canEditBranchAndTeam = isChiefOrAbove(user)
+  const canEditBranch = canEditEveryBranch(user)
+  const canEditTeam = isChiefOrAbove(user)
   const preferred = draft ?? user.preferredName ?? ''
 
   function submit(e: FormEvent) {
@@ -82,21 +85,31 @@ export function MyProfile() {
         <DetailList className="items-baseline gap-y-3">
           <Detail term="Role">{ROLE_LABELS[user.role]}</Detail>
           <Detail term="Branch">
-            {canEditBranchAndTeam ? (
-              <BranchSelect user={user} onSaved={({ branch }) => patchCurrentUserLocally({ branch })} />
+            {canEditBranch ? (
+              <BranchSelect
+                user={user}
+                branches={BRANCHES}
+                onSaved={({ branch }) => patchCurrentUserLocally({ branch })}
+              />
             ) : (
               <BranchLabel branch={user.branch} />
             )}
           </Detail>
           <Detail term="Team">
-            {canEditBranchAndTeam ? (
+            {canEditTeam ? (
               <TeamEditor user={user} onSaved={({ team }) => patchCurrentUserLocally({ team })} />
             ) : (
               (user.team?.name ?? 'None')
             )}
           </Detail>
         </DetailList>
-        {!canEditBranchAndTeam && <MutedText small>Only chiefs and above can change branches and teams.</MutedText>}
+        {!canEditBranch && (
+          <MutedText small>
+            {canEditTeam
+              ? 'Only an executive director or admin can change your branch.'
+              : 'Only chiefs and above can change branches and teams.'}
+          </MutedText>
+        )}
       </Card>
 
       <Card>

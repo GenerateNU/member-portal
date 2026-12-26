@@ -47,7 +47,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/expiry",
 		Summary:     "Set or clear when a user's account expires",
-		Description: "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. " + whoseExpiryIsFixedNote + " " + outrankedNote,
+		Description: "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. " + whoseExpiryIsFixedNote + " " + whoCanBeEditedNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
 	}, capability.AccessAdmin, capability.EditAccountExpiry), h.setAccountExpiry)
@@ -57,7 +57,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/role",
 		Summary:     "Set a user's role",
-		Description: "A role grants no capabilities, but it ranks people. " + outrankedNote + " Nor can you give anyone a role above yours.",
+		Description: "A role grants no capabilities, but it ranks people. " + whoCanBeEditedNote + " Nor can you give anyone a role above yours.",
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound},
 	}, capability.AccessAdmin, capability.EditRoles), h.setRole)
@@ -67,7 +67,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/branch",
 		Summary:     "Set or clear a user's branch",
-		Description: outrankedNote + " " + chiefsOnlyNote,
+		Description: branchScopeNote + " " + chiefsOnlyNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusForbidden, http.StatusNotFound},
 	}), h.setBranch)
@@ -227,6 +227,8 @@ func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, err
 	return h.updatedUser(ctx, in.UserID, ok, err)
 }
 
+const branchScopeNote = "Executive directors and holders of access_admin can put anyone in any branch. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them."
+
 type BranchInput struct {
 	UserIDInput
 	Body struct {
@@ -238,8 +240,23 @@ func (h *handlers) setBranch(ctx context.Context, in *BranchInput) (*UserOutput,
 	if err := h.requireChiefOrAbove(ctx); err != nil {
 		return nil, err
 	}
-	if err := h.requireCanEdit(ctx, in.UserID); err != nil {
+	target, err := h.userNotOutrankingCaller(ctx, in.UserID)
+	if err != nil {
 		return nil, err
+	}
+	scope, err := h.callerEditScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !scope.everyBranch {
+		switch {
+		case target.ID == scope.callerID:
+			return nil, huma.Error403Forbidden("only an executive director or admin can change your branch")
+		case target.Branch != nil && !scope.isOwnBranch(target.Branch):
+			return nil, huma.Error403Forbidden("you can only edit people in your own branch")
+		case in.Body.Branch != nil && !scope.isOwnBranch(in.Body.Branch):
+			return nil, huma.Error403Forbidden("you can only assign people to your own branch")
+		}
 	}
 	ok, err := h.deps.Store.SetBranch(ctx, in.UserID, in.Body.Branch)
 	return h.updatedUser(ctx, in.UserID, ok, err)

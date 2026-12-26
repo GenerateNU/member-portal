@@ -6,6 +6,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/GenerateNU/member-portal/api/internal/auth"
+	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/config"
 	"github.com/GenerateNU/member-portal/api/internal/portal"
@@ -49,15 +50,57 @@ func (h *handlers) requireAnyCapability(ctx context.Context, reqs ...capability.
 	return nil
 }
 
-const outrankedNote = "Without access_admin, you can't edit someone whose role ranks above yours."
+const whoCanBeEditedNote = "Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself."
 
-// requireCanEdit checks that the user exists and doesn't outrank the caller.
+// requireCanEdit checks that the user exists, doesn't outrank the caller, and is in a branch the caller can edit.
 func (h *handlers) requireCanEdit(ctx context.Context, userID int64) error {
-	target, err := h.userByID(ctx, userID)
+	target, err := h.userNotOutrankingCaller(ctx, userID)
 	if err != nil {
 		return err
 	}
-	return h.requireRole(ctx, target.Role, "you can't edit someone whose role ranks above yours")
+	scope, err := h.callerEditScope(ctx)
+	if err != nil {
+		return err
+	}
+	if !scope.everyBranch && target.ID != scope.callerID && !scope.isOwnBranch(target.Branch) {
+		return huma.Error403Forbidden("you can only edit people in your own branch")
+	}
+	return nil
+}
+
+func (h *handlers) userNotOutrankingCaller(ctx context.Context, userID int64) (store.User, error) {
+	target, err := h.userByID(ctx, userID)
+	if err != nil {
+		return store.User{}, err
+	}
+	return target, h.requireRole(ctx, target.Role, "you can't edit someone whose role ranks above yours")
+}
+
+type editScope struct {
+	callerID    int64
+	everyBranch bool
+	branch      *branch.Branch
+}
+
+func (s editScope) isOwnBranch(b *branch.Branch) bool {
+	return b != nil && s.branch != nil && *b == *s.branch
+}
+
+func (h *handlers) callerEditScope(ctx context.Context) (editScope, error) {
+	set, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
+	if err != nil {
+		return editScope{}, err
+	}
+	me, _ := auth.UserFromContext(ctx)
+	caller, err := h.userByID(ctx, me.ID)
+	if err != nil {
+		return editScope{}, err
+	}
+	return editScope{
+		callerID:    caller.ID,
+		everyBranch: set.Has(capability.AccessAdmin) || caller.Role == role.ExecutiveDirector,
+		branch:      caller.Branch,
+	}, nil
 }
 
 const chiefsOnlyNote = "Only chiefs and above, or holders of access_admin, can do this."

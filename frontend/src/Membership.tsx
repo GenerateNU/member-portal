@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { errorMessage, setAccountExpiryMutation, setBranchMutation, setRoleMutation, type User } from './api/client'
 import { BranchSquare } from './BranchLabel'
-import { BRANCH_LABELS, BRANCHES, type Branch } from './branches'
+import { BRANCH_LABELS, type Branch } from './branches'
 import { dateInputValue, startOfLocalDay } from './dates'
 import { useRefetchMember } from './hooks/useRefetchMember'
 import { ROLE_LABELS, type Role } from './roles'
@@ -32,7 +32,15 @@ export function RoleSelect({ user, roles }: { user: User; roles: Role[] }) {
   )
 }
 
-export function BranchSelect({ user, onSaved }: { user: Pick<User, 'id' | 'branch'>; onSaved?: (user: User) => void }) {
+export function BranchSelect({
+  user,
+  branches,
+  onSaved,
+}: {
+  user: Pick<User, 'id' | 'branch'>
+  branches: Branch[]
+  onSaved?: (user: User) => void
+}) {
   const refetchMember = useRefetchMember(user.id)
   const setBranch = useMutation({
     ...setBranchMutation(),
@@ -51,7 +59,7 @@ export function BranchSelect({ user, onSaved }: { user: Pick<User, 'id' | 'branc
         pending={setBranch.isPending}
         options={[
           { value: '', label: 'None' },
-          ...BRANCHES.map((b) => ({ value: b, label: BRANCH_LABELS[b], icon: <BranchSquare branch={b} /> })),
+          ...branches.map((b) => ({ value: b, label: BRANCH_LABELS[b], icon: <BranchSquare branch={b} /> })),
         ]}
         onChange={(branch) => setBranch.mutate({ path: { userId: user.id }, body: { branch: branch || undefined } })}
       />

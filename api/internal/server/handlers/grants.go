@@ -13,7 +13,7 @@ import (
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
-const whoCanGrantNote = "Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. " + outrankedNote
+const whoCanGrantNote = "Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. " + whoCanBeEditedNote
 
 func (h *handlers) registerGrants(api huma.API) {
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{

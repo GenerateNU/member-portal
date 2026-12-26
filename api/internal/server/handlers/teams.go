@@ -39,7 +39,7 @@ func (h *handlers) registerTeams(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/team",
 		Summary:     "Assign a user to a team, or remove them from it",
-		Description: outrankedNote + " " + chiefsOnlyNote,
+		Description: whoCanBeEditedNote + " " + chiefsOnlyNote,
 		Tags:        []string{"Teams"},
 		Errors:      []int{http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity},
 	}), h.setTeam)

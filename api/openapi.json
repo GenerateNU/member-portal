@@ -1581,7 +1581,7 @@
     },
     "/api/users/{userId}/branch": {
       "put": {
-        "description": "Without access_admin, you can't edit someone whose role ranks above yours. Only chiefs and above, or holders of access_admin, can do this.",
+        "description": "Executive directors and holders of access_admin can put anyone in any branch. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them. Only chiefs and above, or holders of access_admin, can do this.",
         "operationId": "set-branch",
         "parameters": [
           {
@@ -1680,7 +1680,7 @@
     },
     "/api/users/{userId}/capabilities/{capability}": {
       "put": {
-        "description": "Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.\n\nRequires the access_admin capability or the grant_any_capability capability.",
+        "description": "Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself.\n\nRequires the access_admin capability or the grant_any_capability capability.",
         "operationId": "set-capability",
         "parameters": [
           {
@@ -1909,7 +1909,7 @@
     },
     "/api/users/{userId}/expiry": {
       "put": {
-        "description": "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one. Without access_admin, you can't edit someone whose role ranks above yours.\n\nRequires the access_admin capability or the edit_account_expiry capability.",
+        "description": "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one. Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself.\n\nRequires the access_admin capability or the edit_account_expiry capability.",
         "operationId": "set-account-expiry",
         "parameters": [
           {
@@ -2008,7 +2008,7 @@
     },
     "/api/users/{userId}/grants": {
       "delete": {
-        "description": "Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.\n\nRequires the access_admin capability or the grant_any_capability capability.",
+        "description": "Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself.\n\nRequires the access_admin capability or the grant_any_capability capability.",
         "operationId": "revoke-capability",
         "parameters": [
           {
@@ -2118,7 +2118,7 @@
         ]
       },
       "put": {
-        "description": "Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.\n\nRequires the access_admin capability or the grant_any_capability capability.",
+        "description": "Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself.\n\nRequires the access_admin capability or the grant_any_capability capability.",
         "operationId": "grant-capability",
         "parameters": [
           {
@@ -2217,7 +2217,7 @@
     },
     "/api/users/{userId}/role": {
       "put": {
-        "description": "A role grants no capabilities, but it ranks people. Without access_admin, you can't edit someone whose role ranks above yours. Nor can you give anyone a role above yours.\n\nRequires the access_admin capability or the edit_roles capability.",
+        "description": "A role grants no capabilities, but it ranks people. Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself. Nor can you give anyone a role above yours.\n\nRequires the access_admin capability or the edit_roles capability.",
         "operationId": "set-role",
         "parameters": [
           {
@@ -2316,7 +2316,7 @@
     },
     "/api/users/{userId}/team": {
       "put": {
-        "description": "Without access_admin, you can't edit someone whose role ranks above yours. Only chiefs and above, or holders of access_admin, can do this.",
+        "description": "Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself. Only chiefs and above, or holders of access_admin, can do this.",
         "operationId": "set-team",
         "parameters": [
           {

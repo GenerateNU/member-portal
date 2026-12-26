@@ -110,7 +110,7 @@ export const getUser = <ThrowOnError extends boolean = false>(options: Options<G
 /**
  * Set or clear a user's branch
  *
- * Without access_admin, you can't edit someone whose role ranks above yours. Only chiefs and above, or holders of access_admin, can do this.
+ * Executive directors and holders of access_admin can put anyone in any branch. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them. Only chiefs and above, or holders of access_admin, can do this.
  */
 export const setBranch = <ThrowOnError extends boolean = false>(options: Options<SetBranchData, ThrowOnError>): RequestResult<SetBranchResponses, SetBranchErrors, ThrowOnError> => (options.client ?? client).put<SetBranchResponses, SetBranchErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -125,7 +125,7 @@ export const setBranch = <ThrowOnError extends boolean = false>(options: Options
 /**
  * Grant a capability with exactly these modifiers
  *
- * Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.
+ * Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -155,7 +155,7 @@ export const listCapabilityHistory = <ThrowOnError extends boolean = false>(opti
 /**
  * Set or clear when a user's account expires
  *
- * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one. Without access_admin, you can't edit someone whose role ranks above yours.
+ * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one. Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself.
  *
  * Requires the access_admin capability or the edit_account_expiry capability.
  */
@@ -172,7 +172,7 @@ export const setAccountExpiry = <ThrowOnError extends boolean = false>(options: 
 /**
  * Revoke a capability or one of its modifiers
  *
- * Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.
+ * Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -185,7 +185,7 @@ export const revokeCapability = <ThrowOnError extends boolean = false>(options: 
 /**
  * Grant a capability or one of its modifiers
  *
- * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.
+ * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -202,7 +202,7 @@ export const grantCapability = <ThrowOnError extends boolean = false>(options: O
 /**
  * Set a user's role
  *
- * A role grants no capabilities, but it ranks people. Without access_admin, you can't edit someone whose role ranks above yours. Nor can you give anyone a role above yours.
+ * A role grants no capabilities, but it ranks people. Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself. Nor can you give anyone a role above yours.
  *
  * Requires the access_admin capability or the edit_roles capability.
  */
@@ -219,7 +219,7 @@ export const setRole = <ThrowOnError extends boolean = false>(options: Options<S
 /**
  * Assign a user to a team, or remove them from it
  *
- * Without access_admin, you can't edit someone whose role ranks above yours. Only chiefs and above, or holders of access_admin, can do this.
+ * Without access_admin, you can't edit someone whose role ranks above yours. Unless you are an executive director, you also can't edit anyone outside your branch, apart from yourself. Only chiefs and above, or holders of access_admin, can do this.
  */
 export const setTeam = <ThrowOnError extends boolean = false>(options: Options<SetTeamData, ThrowOnError>): RequestResult<SetTeamResponses, SetTeamErrors, ThrowOnError> => (options.client ?? client).put<SetTeamResponses, SetTeamErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
