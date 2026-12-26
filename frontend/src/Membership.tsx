@@ -1,26 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import {
-  errorMessage,
-  getUserQueryKey,
-  listUsersQueryKey,
-  setAccountExpiryMutation,
-  setRoleMutation,
-  type User,
-} from './api/client'
+import { errorMessage, setAccountExpiryMutation, setRoleMutation, type User } from './api/client'
+import { dateInputValue, startOfLocalDay } from './dates'
+import { useRefetchMember } from './hooks/useRefetchMember'
 import { ROLE_LABELS, ROLES_IN_RANK_ORDER, type Role } from './roles'
 import { Button } from './ui/Button'
+import { ErrorText } from './ui/ErrorText'
 import { Input, Select } from './ui/FormControls'
 
 const membershipFieldClassName = 'flex max-w-md flex-col gap-2'
-
-function useRefetchMember(userId: number) {
-  const queryClient = useQueryClient()
-  return async () => {
-    void queryClient.invalidateQueries({ queryKey: listUsersQueryKey() })
-    await queryClient.invalidateQueries({ queryKey: getUserQueryKey({ path: { userId } }) })
-  }
-}
 
 export function RoleSelect({ user }: { user: User }) {
   const refetchMember = useRefetchMember(user.id)
@@ -43,11 +31,7 @@ export function RoleSelect({ user }: { user: User }) {
           </option>
         ))}
       </Select>
-      {setRole.error && (
-        <p className="text-sm text-red-700" role="alert">
-          {errorMessage(setRole.error)}
-        </p>
-      )}
+      {setRole.error && <ErrorText role="alert">{errorMessage(setRole.error)}</ErrorText>}
     </div>
   )
 }
@@ -113,22 +97,7 @@ export function AccountExpiryEditor({ user }: { user: User }) {
           </Button>
         )}
       </form>
-      {setExpiry.error && (
-        <p className="text-sm text-red-700" role="alert">
-          {errorMessage(setExpiry.error)}
-        </p>
-      )}
+      {setExpiry.error && <ErrorText role="alert">{errorMessage(setExpiry.error)}</ErrorText>}
     </div>
   )
-}
-
-function dateInputValue(iso: string) {
-  const d = new Date(iso)
-  const twoDigits = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())}`
-}
-
-function startOfLocalDay(dateInput: string) {
-  const [year, month, day] = dateInput.split('-').map(Number)
-  return new Date(year!, month! - 1, day).toISOString()
 }

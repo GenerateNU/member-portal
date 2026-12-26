@@ -1,6 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
 import { twMerge } from 'tailwind-merge'
 import {
   errorMessage,
@@ -10,9 +9,13 @@ import {
 } from './api/client'
 import { useAuth } from './useAuth'
 import { humanizeName } from './capabilities'
+import { formatDateTime } from './dates'
+import { MemberLink } from './MemberLink'
 import { Skeleton } from './Skeleton'
 import { Button } from './ui/Button'
 import { Chip } from './ui/Chip'
+import { ErrorText } from './ui/ErrorText'
+import { MutedText } from './ui/MutedText'
 import { textLinkClassName } from './ui/sharedClassNames'
 
 const PAGE_SIZE = 50
@@ -36,11 +39,7 @@ export function CapabilityHistory({ userId }: { userId: number }) {
       </summary>
       <div className="flex flex-col gap-3 pt-3">
         {history.isPending && <Skeleton height="2.5rem" />}
-        {history.isError && (
-          <p className="text-sm text-red-700" role="alert">
-            {errorMessage(history.error)}
-          </p>
-        )}
+        {history.isError && <ErrorText role="alert">{errorMessage(history.error)}</ErrorText>}
         {history.isSuccess && <ChangeList changes={changes} />}
         {history.hasNextPage && (
           <Button
@@ -60,7 +59,7 @@ export function CapabilityHistory({ userId }: { userId: number }) {
 
 function ChangeList({ changes }: { changes: Change[] }) {
   if (changes.length === 0) {
-    return <p className="text-sm text-gray-500">No capabilities have been granted or revoked yet.</p>
+    return <MutedText small>No capabilities have been granted or revoked yet.</MutedText>
   }
   return (
     <ol className="border-t border-gray-200">
@@ -79,10 +78,10 @@ function ChangeItem({ change }: { change: Change }) {
           <GrantEventItem key={event.id} event={event} />
         ))}
       </ul>
-      <p className="text-sm text-gray-500">
+      <MutedText small>
         by <ActorName actor={change.actor} /> ·{' '}
         <time dateTime={change.occurredAt}>{formatDateTime(change.occurredAt)}</time>
-      </p>
+      </MutedText>
     </li>
   )
 }
@@ -102,10 +101,6 @@ function GrantEventItem({ event }: { event: CapabilityGrantEvent }) {
       {event.modifier && <> › {humanizeName(event.modifier)}</>}
     </li>
   )
-}
-
-function formatDateTime(timestamp: string) {
-  return new Date(timestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 async function fetchCapabilityHistoryPage(userId: number, before: number | undefined, signal: AbortSignal) {
@@ -149,8 +144,8 @@ function ActorName({ actor }: { actor: Actor }) {
   if (actor.id === undefined) return <>a deleted member</>
   const isMe = state.status === 'signed-in' && state.user.id === actor.id
   return (
-    <Link to={isMe ? '/profile' : `/profile/${actor.id}`} className={textLinkClassName}>
+    <MemberLink userId={actor.id} isMe={isMe} className={textLinkClassName}>
       {isMe ? 'you' : actor.name}
-    </Link>
+    </MemberLink>
   )
 }

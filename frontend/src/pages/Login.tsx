@@ -3,10 +3,12 @@ import { useAuth } from '../useAuth'
 import { Brand } from '../Brand'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
+import { ErrorText } from '../ui/ErrorText'
 import { Input } from '../ui/FormControls'
 import { PageHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
-import { textLinkClassName } from '../ui/sharedClassNames'
+import { MutedText } from '../ui/MutedText'
+import { TextLink } from '../ui/TextLink'
 
 const fieldLabelClassName = 'flex flex-col gap-1 text-sm font-medium'
 
@@ -33,7 +35,7 @@ export function Login() {
         </span>
         <div>
           <PageHeading>Sign in</PageHeading>
-          <p className="text-gray-500">Use your Generate portal account.</p>
+          <MutedText>Use your Generate portal account.</MutedText>
         </div>
         {reason === 'expired' && !error && (
           <Notice role="status">Your session expired or is no longer valid. Sign in again to continue.</Notice>
@@ -47,24 +49,14 @@ export function Login() {
           Password
           <Input name="password" type="password" autoComplete="current-password" required />
         </label>
-        {error && (
-          <p className="text-sm text-red-700" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <ErrorText role="alert">{error}</ErrorText>}
         <Button type="submit" busy={pending}>
           Sign in
         </Button>
-        <p className="text-sm text-gray-500">
-          No account?{' '}
-          <a className={textLinkClassName} href={`${config.portalUrl}/signup`}>
-            Sign up on the portal
-          </a>{' '}
-          ·{' '}
-          <a className={textLinkClassName} href={`${config.portalUrl}/forgot-password`}>
-            Forgot password
-          </a>
-        </p>
+        <MutedText small>
+          No account? <TextLink href={`${config.portalUrl}/signup`}>Sign up on the portal</TextLink> ·{' '}
+          <TextLink href={`${config.portalUrl}/forgot-password`}>Forgot password</TextLink>
+        </MutedText>
       </form>
     </Card>
   )

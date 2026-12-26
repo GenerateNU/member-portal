@@ -2,9 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   errorMessage,
-  getUserQueryKey,
   listCapabilityHistoryInfiniteQueryKey,
-  listUsersQueryKey,
   revokeCapabilityMutation,
   setCapabilityMutation,
   type CapabilityDefinition,
@@ -12,18 +10,22 @@ import {
   type HeldCapability,
 } from './api/client'
 import { humanizeName, useCapabilityCatalog, type Capability, type Modifier } from './capabilities'
+import { useRefetchMember } from './hooks/useRefetchMember'
 import { PlusIcon } from './icons'
-import { MultiSelect } from './MultiSelect'
+import { MultiSelect, type Option } from './MultiSelect'
 import { Skeleton, SkeletonLine } from './Skeleton'
 import { Button } from './ui/Button'
 import { Chip } from './ui/Chip'
+import { ErrorText } from './ui/ErrorText'
 import { Select } from './ui/FormControls'
+import { MutedText } from './ui/MutedText'
 import { fadeInClassName } from './ui/sharedClassNames'
 
 export const capabilityListClassName = 'border-t border-gray-200'
 export const capabilityRowClassName = 'flex flex-col gap-2 border-b border-gray-200 py-3.5'
 
 export function CapabilityList({ held }: { held: HeldCapability[] }) {
+  if (held.length === 0) return <NoAccess />
   return (
     <ul className={capabilityListClassName}>
       {held.map((h) => (
@@ -47,6 +49,7 @@ type EditorProps = {
 export function CapabilityEditor({ userId, held, grants }: EditorProps) {
   const catalog = useCapabilityCatalog()
   const queryClient = useQueryClient()
+  const refetchMember = useRefetchMember(userId)
   const setCapability = useMutation(setCapabilityMutation())
   const revokeCapability = useMutation(revokeCapabilityMutation())
   const [pending, setPending] = useState<Partial<Record<Capability, PendingChange>>>({})
@@ -57,10 +60,9 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
     setError(null)
     try {
       await change()
-      void queryClient.invalidateQueries({ queryKey: listUsersQueryKey() })
       void queryClient.invalidateQueries({ queryKey: listCapabilityHistoryInfiniteQueryKey({ path: { userId } }) })
       // Refetch (rather than use the response) so concurrent edits to other rows can't overwrite each other.
-      await queryClient.invalidateQueries({ queryKey: getUserQueryKey({ path: { userId } }) })
+      await refetchMember()
     } catch (e) {
       setError(e)
     } finally {
@@ -87,7 +89,7 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
   return (
     <div className="flex flex-col gap-4">
       {held.length === 0 ? (
-        <p className="text-gray-500">No access yet.</p>
+        <NoAccess />
       ) : (
         <ul className={capabilityListClassName}>
           {held.map((h) => {
@@ -124,11 +126,7 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
                     pending={p?.kind === 'save'}
                     disabled={p?.kind === 'remove'}
                     value={displayedModifiers}
-                    options={allMods.map((m) => ({
-                      value: m.name,
-                      label: humanizeName(m.name),
-                      description: m.description,
-                    }))}
+                    options={modifierOptions(allMods)}
                     onChange={(mods) => void save(h.capability, mods)}
                   />
                 ) : (
@@ -148,13 +146,9 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
           onAdd={(c, mods) => void save(c, mods, 'add')}
         />
       ) : (
-        !catalog.isPending && <p className="text-sm text-gray-500">They already hold every capability.</p>
+        !catalog.isPending && <MutedText small>They already hold every capability.</MutedText>
       )}
-      {error ? (
-        <p className="text-sm text-red-700" role="alert">
-          {errorMessage(error)}
-        </p>
-      ) : null}
+      {error ? <ErrorText role="alert">{errorMessage(error)}</ErrorText> : null}
     </div>
   )
 }
@@ -230,11 +224,7 @@ function AddCapability({
                 value={modifiers}
                 onChange={setModifiers}
                 disabled={busy}
-                options={choice.modifiers.map((m) => ({
-                  value: m.name,
-                  label: humanizeName(m.name),
-                  description: m.description,
-                }))}
+                options={modifierOptions(choice.modifiers)}
               />
             )}
             <Button type="submit" busy={busy}>
@@ -246,6 +236,14 @@ function AddCapability({
       )}
     </div>
   )
+}
+
+function NoAccess() {
+  return <MutedText>No access yet.</MutedText>
+}
+
+function modifierOptions(modifiers: CapabilityDefinition['modifiers']): Option<Modifier>[] {
+  return modifiers.map((m) => ({ value: m.name, label: humanizeName(m.name), description: m.description }))
 }
 
 function CapabilityHead({ capability, children }: { capability: Capability; children?: ReactNode }) {
@@ -263,7 +261,7 @@ function CapabilityHead({ capability, children }: { capability: Capability; chil
 function Description({ capability }: { capability: Capability }) {
   const catalog = useCapabilityCatalog()
   const description = catalog.definitionOf(capability)?.description
-  if (description) return <p className="text-sm text-gray-500">{description}</p>
+  if (description) return <MutedText small>{description}</MutedText>
   if (!catalog.isPending) return null
   return <SkeletonLine width="60%" height="0.75em" className="text-sm" />
 }

@@ -3,17 +3,20 @@ import { useState, type FormEvent } from 'react'
 import { errorMessage, setPreferredNameMutation } from '../api/client'
 import { CapabilityList } from '../CapabilityList'
 import { useAuth } from '../useAuth'
-import { Avatar } from '../Avatar'
+import { formatDate } from '../dates'
 import { currentUserDisplayName } from '../names'
+import { ProfileHeader } from '../ProfileHeader'
 import { ROLE_LABELS } from '../roles'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
+import { ErrorText } from '../ui/ErrorText'
 import { Input } from '../ui/FormControls'
-import { PageHeading, SectionHeading } from '../ui/Heading'
+import { SectionHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
-import { textLinkClassName } from '../ui/sharedClassNames'
+import { MutedText } from '../ui/MutedText'
+import { TextLink } from '../ui/TextLink'
 
 export function MyProfile() {
   const { state, patchCurrentUserLocally } = useAuth()
@@ -40,13 +43,7 @@ export function MyProfile() {
   return (
     <Page>
       <Card>
-        <div className="flex items-center gap-4">
-          <Avatar name={name} src={avatarUrl} size={72} />
-          <div>
-            <PageHeading>{name}</PageHeading>
-            <p className="text-gray-500">{user.email}</p>
-          </div>
-        </div>
+        <ProfileHeader name={name} email={user.email} avatarUrl={avatarUrl} />
 
         {profile ? (
           <DetailList>
@@ -57,33 +54,23 @@ export function MyProfile() {
             {profile.graduation_year ? <Detail term="Graduation">{profile.graduation_year}</Detail> : null}
             {profile.github_username && (
               <Detail term="GitHub">
-                <a
-                  className={textLinkClassName}
-                  href={`https://github.com/${encodeURIComponent(profile.github_username)}`}
-                >
+                <TextLink href={`https://github.com/${encodeURIComponent(profile.github_username)}`}>
                   {profile.github_username}
-                </a>
+                </TextLink>
               </Detail>
             )}
           </DetailList>
         ) : (
           <Notice>
-            Your portal profile isn't set up yet.{' '}
-            <a className={textLinkClassName} href={config.portalUrl}>
-              Finish it on the portal
-            </a>
-            .
+            Your portal profile isn't set up yet. <TextLink href={config.portalUrl}>Finish it on the portal</TextLink>.
           </Notice>
         )}
 
         {profile && (
-          <p className="text-sm text-gray-500">
+          <MutedText small>
             To change these details, edit your profile on{' '}
-            <a className={textLinkClassName} href={config.portalUrl}>
-              the Generate portal
-            </a>
-            .
-          </p>
+            <TextLink href={config.portalUrl}>the Generate portal</TextLink>.
+          </MutedText>
         )}
       </Card>
 
@@ -102,28 +89,19 @@ export function MyProfile() {
             Save
           </Button>
         </form>
-        {save.error && <p className="text-sm text-red-700">{errorMessage(save.error)}</p>}
+        {save.error && <ErrorText>{errorMessage(save.error)}</ErrorText>}
       </Card>
 
       <Card>
         <SectionHeading>Access</SectionHeading>
         {user.expired ? (
           <Notice>
-            Your account expired on {new Date(user.expiresAt!).toLocaleDateString()}, so it has no access. Ask an admin
-            to renew it.
+            Your account expired on {formatDate(user.expiresAt!)}, so it has no access. Ask an admin to renew it.
           </Notice>
         ) : (
-          user.expiresAt && (
-            <p className="text-sm text-gray-500">
-              Your account expires on {new Date(user.expiresAt).toLocaleDateString()}.
-            </p>
-          )
+          user.expiresAt && <MutedText small>Your account expires on {formatDate(user.expiresAt)}.</MutedText>
         )}
-        {user.capabilities.length > 0 ? (
-          <CapabilityList held={user.capabilities} />
-        ) : (
-          !user.expired && <p className="text-gray-500">No access yet.</p>
-        )}
+        {(!user.expired || user.capabilities.length > 0) && <CapabilityList held={user.capabilities} />}
       </Card>
     </Page>
   )

@@ -96,8 +96,6 @@ func (s *Store) CapabilityHistory(ctx context.Context, userID int64, before *int
 	if err != nil {
 		return nil, false, err
 	}
-	if len(events) > limit {
-		events, more = events[:limit], true
-	}
+	events, more = splitPage(events, limit)
 	return events, more, nil
 }
