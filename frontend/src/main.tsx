@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { queryClient } from './api/client'
 import App from './App'
 import { AuthProvider } from './auth'
+import { DevTools } from './devtools/DevTools'
 import '@fontsource-variable/outfit'
 import '@fontsource/space-mono/400.css'
 import '@fontsource/space-mono/700.css'
@@ -14,7 +15,13 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <App />
+        {import.meta.env.DEV ? (
+          <DevTools>
+            <App />
+          </DevTools>
+        ) : (
+          <App />
+        )}
       </AuthProvider>
       <ReactQueryDevtools />
     </QueryClientProvider>
