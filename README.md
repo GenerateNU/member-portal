@@ -21,6 +21,8 @@ bun run dev        # API on :8080 + Vite on :5173 (or dev:api / dev:web)
 
 The first run creates `.env` from `.env.example` with `TEST_MODE=true`, which skips auth (every request is `dev@generatenu.test`), seeds sample users, and runs an embedded Postgres in `api/.devdata` when `DATABASE_URL` is empty. Delete `api/.devdata` to reset it. Set `TEST_MODE=false` and a `DATABASE_URL` to test real sign-in.
 
+In test mode, the floating **Dev** button switches between accounts with different roles and capabilities, and shows the signed-out, expired, loading and error screens. It is left out of production builds. The code lives in `frontend/src/devtools` and `api/internal/devtools`; the latter's package comment says how to remove it.
+
 API docs: http://localhost:8080/api/docs
 
 ```sh
