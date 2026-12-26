@@ -14,6 +14,7 @@ type (
 const (
 	AccessAdmin        Capability = "access_admin"
 	GrantAnyCapability Capability = "grant_any_capability"
+	EditAccountExpiry  Capability = "edit_account_expiry"
 	EditRoles          Capability = "edit_roles"
 
 	// Example only; nothing checks it yet.
@@ -46,6 +47,11 @@ var List = []Definition{
 		Modifiers:   []ModifierDefinition{},
 	},
 	{
+		Name:        EditAccountExpiry,
+		Description: "See members and when their accounts expire, and set or clear that date from their profile.",
+		Modifiers:   []ModifierDefinition{},
+	},
+	{
 		Name:        EditRoles,
 		Description: "See members and set their role from their profile.",
 		Modifiers:   []ModifierDefinition{},
@@ -58,14 +64,6 @@ var List = []Definition{
 			{Name: ManageClaims, Description: "Review and act on everyone's claims."},
 		},
 	},
-}
-
-var AdminCapabilities = []Capability{AccessAdmin, GrantAnyCapability}
-
-func GrantsIncludeAdmin(grants []Permission) bool {
-	return slices.ContainsFunc(grants, func(g Permission) bool {
-		return g.Modifier == "" && slices.Contains(AdminCapabilities, g.Capability)
-	})
 }
 
 func FindDefinition(c Capability) (Definition, bool) {

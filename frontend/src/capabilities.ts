@@ -36,7 +36,7 @@ export function holdsAnyCapability(user: CurrentUser, ...capabilities: Capabilit
 }
 
 export function canManageUsers(user: CurrentUser) {
-  return holdsAnyCapability(user, 'access_admin', 'grant_any_capability', 'edit_roles')
+  return holdsAnyCapability(user, 'access_admin', 'grant_any_capability', 'edit_account_expiry', 'edit_roles')
 }
 
 export function canGrantCapabilities(user: CurrentUser) {
