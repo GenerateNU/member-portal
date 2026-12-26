@@ -12,16 +12,19 @@ import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Chip } from '../ui/Chip'
 import { Input } from '../ui/FormControls'
+import { PageHeading } from '../ui/Heading'
 import { Page } from '../ui/Page'
+import { fadeInClassName } from '../ui/sharedClassNames'
+import { useLoadMoreOnScroll } from '../useLoadMoreOnScroll'
 
 const PAGE_SIZE = 20
 
 const SEARCH_DELAY_MS = 250
 
-const memberListClassName = 'border-t border-line'
-const memberRowClassName = 'flex items-center gap-3 border-b border-line px-2 py-3 text-inherit no-underline'
+const memberListClassName = 'border-t border-gray-200'
+const memberRowClassName = 'flex items-center gap-3 border-b border-gray-200 px-2 py-3'
 const memberTextClassName = 'flex min-w-0 flex-1 flex-col leading-[1.3]'
-const searchEndClassName = 'absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center text-muted'
+const searchEndClassName = 'absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center text-gray-500'
 
 export function Members() {
   const { state } = useAuth()
@@ -50,28 +53,17 @@ export function Members() {
   const searching = search.trim() !== debouncedSearch || (usersQuery.isFetching && usersQuery.isPlaceholderData)
 
   const input = useRef<HTMLInputElement>(null)
-  const sentinel = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = sentinel.current
-    if (!el || !hasNextPage || isFetchNextPageError) return
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !isFetchingNextPage) void fetchNextPage()
-      },
-      { rootMargin: '400px 0px' },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
+  const canLoadMore = hasNextPage && !isFetchingNextPage && !isFetchNextPageError
+  const listEndRef = useLoadMoreOnScroll<HTMLDivElement>(canLoadMore, fetchNextPage)
 
   if (state.status !== 'signed-in') return null
 
   return (
     <Page>
       <Card>
-        <h1>Members</h1>
+        <PageHeading>Members</PageHeading>
         <div className="relative">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-500" />
           <Input
             className="w-full px-10 [&::-webkit-search-cancel-button]:appearance-none"
             ref={input}
@@ -98,7 +90,7 @@ export function Members() {
             search && (
               <button
                 type="button"
-                className={`${searchEndClassName} hover:bg-surface-hover hover:text-ink focus-visible:outline-offset-0`}
+                className={`${searchEndClassName} hover:bg-gray-100 hover:text-ink focus-visible:outline-offset-0`}
                 aria-label="Clear search"
                 title="Clear search"
                 onClick={() => {
@@ -114,13 +106,13 @@ export function Members() {
         {usersQuery.isPending ? (
           <MembersSkeleton />
         ) : usersQuery.isError && !usersQuery.data ? (
-          <p className="text-sm text-danger">{errorMessage(usersQuery.error)}</p>
+          <p className="text-sm text-red-700">{errorMessage(usersQuery.error)}</p>
         ) : members.length === 0 ? (
-          <p className="text-muted">{debouncedSearch ? `No members match “${debouncedSearch}”.` : 'No members yet.'}</p>
+          <p className="text-gray-500">{debouncedSearch ? `No members match “${debouncedSearch}”.` : 'No members yet.'}</p>
         ) : (
           <>
             <ul
-              className={`${memberListClassName} animate-fade-in transition-opacity duration-120 data-stale:opacity-60 motion-reduce:animate-none`}
+              className={`${memberListClassName} ${fadeInClassName} data-stale:opacity-60`}
               aria-busy={usersQuery.isPlaceholderData}
               data-stale={usersQuery.isPlaceholderData || undefined}
             >
@@ -130,15 +122,15 @@ export function Members() {
                   <li key={u.id}>
                     <Link
                       to={u.id === state.user.id ? '/profile' : `/profile/${u.id}`}
-                      className={`${memberRowClassName} hover:bg-surface-hover`}
+                      className={`${memberRowClassName} hover:bg-gray-100`}
                     >
                       <Avatar name={name} size={36} />
                       <span className={memberTextClassName}>
                         <span className="font-semibold">
                           {name}
-                          {u.id === state.user.id && <span className="text-sm/[1.3] text-muted"> (you)</span>}
+                          {u.id === state.user.id && <span className="text-sm/[1.3] text-gray-500"> (you)</span>}
                         </span>
-                        <span className="text-sm/[1.3] text-muted">
+                        <span className="text-sm/[1.3] text-gray-500">
                           {ROLE_LABELS[u.role]}
                           {u.email && name !== u.email && ` · ${u.email}`}
                         </span>
@@ -161,14 +153,14 @@ export function Members() {
             </ul>
             {isFetchingNextPage && <MembersSkeleton rows={3} />}
             {isFetchNextPageError && (
-              <p className="text-sm text-danger">
+              <p className="text-sm text-red-700">
                 {errorMessage(usersQuery.error)}{' '}
                 <Button variant="link" onClick={() => void fetchNextPage()}>
                   Try again
                 </Button>
               </p>
             )}
-            <div ref={sentinel} aria-hidden="true" />
+            <div ref={listEndRef} aria-hidden="true" />
           </>
         )}
       </Card>
@@ -176,13 +168,16 @@ export function Members() {
   )
 }
 
-function useDebounced(value: string, delay: number): string {
-  const [settled, setSettled] = useState(value)
+function useDebounced(value: string, delayMs: number): string {
+  const [debouncedValue, setDebouncedValue] = useState(value)
+  const isCleared = value === ''
+
   useEffect(() => {
-    const id = setTimeout(() => setSettled(value), value ? delay : 0)
-    return () => clearTimeout(id)
-  }, [value, delay])
-  return value ? settled : ''
+    const timeoutId = setTimeout(() => setDebouncedValue(value), isCleared ? 0 : delayMs)
+    return () => clearTimeout(timeoutId)
+  }, [value, isCleared, delayMs])
+
+  return isCleared ? '' : debouncedValue
 }
 
 const SKELETON_WIDTHS = ['9rem', '7rem', '10rem', '8rem']
@@ -196,12 +191,8 @@ function MembersSkeleton({ rows = 4 }: { rows?: number }) {
             <span className={memberRowClassName}>
               <Skeleton circle width={36} height={36} />
               <span className={memberTextClassName}>
-                <SkeletonLine
-                  width={SKELETON_WIDTHS[i % SKELETON_WIDTHS.length]}
-                  height="0.875rem"
-                  className="h-[1.3em]"
-                />
-                <SkeletonLine width="11rem" height="0.75rem" className="h-[1.3em] text-sm" />
+                <SkeletonLine width={SKELETON_WIDTHS[i % SKELETON_WIDTHS.length]} height="0.875rem" />
+                <SkeletonLine width="11rem" height="0.75rem" className="text-sm/[1.3]" />
               </span>
             </span>
           </li>

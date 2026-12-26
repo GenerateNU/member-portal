@@ -13,6 +13,7 @@ import { humanizeName } from './capabilities'
 import { Skeleton } from './Skeleton'
 import { Button } from './ui/Button'
 import { Chip } from './ui/Chip'
+import { textLinkClassName } from './ui/sharedClassNames'
 
 const PAGE_SIZE = 50
 
@@ -20,15 +21,7 @@ export function CapabilityHistory({ userId }: { userId: number }) {
   const [open, setOpen] = useState(false)
   const history = useInfiniteQuery({
     queryKey: listCapabilityHistoryInfiniteQueryKey({ path: { userId }, query: { limit: PAGE_SIZE } }),
-    queryFn: async ({ pageParam, signal }) =>
-      (
-        await listCapabilityHistory({
-          path: { userId },
-          query: { limit: PAGE_SIZE, before: pageParam },
-          signal,
-          throwOnError: true,
-        })
-      ).data,
+    queryFn: ({ pageParam, signal }) => fetchCapabilityHistoryPage(userId, pageParam, signal),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => last.nextBefore,
     enabled: open,
@@ -41,56 +34,91 @@ export function CapabilityHistory({ userId }: { userId: number }) {
 
   return (
     <details className="group/history" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="w-fit cursor-pointer font-mono text-sm font-bold text-muted group-open/history:text-ink hover:text-ink">
+      <summary className="w-fit cursor-pointer font-mono text-sm font-bold text-gray-500 group-open/history:text-ink hover:text-ink">
         History
       </summary>
-      <div className="flex flex-col items-start gap-3 pt-3 [&>:not(button)]:self-stretch">
-        {history.isPending ? (
-          <Skeleton height="2.5rem" />
-        ) : history.isError ? (
-          <p className="text-sm text-danger" role="alert">
+      <div className="flex flex-col gap-3 pt-3">
+        {history.isPending && <Skeleton height="2.5rem" />}
+        {history.isError && (
+          <p className="text-sm text-red-700" role="alert">
             {errorMessage(history.error)}
           </p>
-        ) : changes.length === 0 ? (
-          <p className="text-sm text-muted">No capabilities have been granted or revoked yet.</p>
-        ) : (
-          <ol className="border-t border-line">
-            {changes.map((change) => (
-              <li key={change.events.at(-1)!.id} className="flex flex-col gap-1 border-b border-line py-2.5">
-                <ul>
-                  {change.events.map((e) => (
-                    <li key={e.id}>
-                      <span
-                        className={twMerge(
-                          'font-mono text-xs leading-none font-bold tracking-[0.06em] uppercase',
-                          e.action === 'granted' ? 'text-blue' : 'text-danger',
-                        )}
-                      >
-                        {e.action === 'granted' ? 'Granted' : 'Revoked'}
-                      </span>{' '}
-                      {humanizeName(e.capability)}
-                      {e.modifier && <> › {humanizeName(e.modifier)}</>}
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-sm text-muted">
-                  by <ActorName actor={change.actor} /> ·{' '}
-                  <time dateTime={change.occurredAt}>
-                    {new Date(change.occurredAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
-                  </time>
-                </p>
-              </li>
-            ))}
-          </ol>
         )}
+        {history.isSuccess && <ChangeList changes={changes} />}
         {history.hasNextPage && (
-          <Button variant="secondary" size="small" busy={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>
+          <Button
+            className="self-start"
+            variant="secondary"
+            size="small"
+            busy={history.isFetchingNextPage}
+            onClick={() => void history.fetchNextPage()}
+          >
             Show older
           </Button>
         )}
       </div>
     </details>
   )
+}
+
+function ChangeList({ changes }: { changes: Change[] }) {
+  if (changes.length === 0) {
+    return <p className="text-sm text-gray-500">No capabilities have been granted or revoked yet.</p>
+  }
+  return (
+    <ol className="border-t border-gray-200">
+      {changes.map((change) => (
+        <ChangeItem key={change.events.at(-1)!.id} change={change} />
+      ))}
+    </ol>
+  )
+}
+
+function ChangeItem({ change }: { change: Change }) {
+  return (
+    <li className="flex flex-col gap-1 border-b border-gray-200 py-2.5">
+      <ul>
+        {change.events.map((event) => (
+          <GrantEventItem key={event.id} event={event} />
+        ))}
+      </ul>
+      <p className="text-sm text-gray-500">
+        by <ActorName actor={change.actor} /> ·{' '}
+        <time dateTime={change.occurredAt}>{formatDateTime(change.occurredAt)}</time>
+      </p>
+    </li>
+  )
+}
+
+function GrantEventItem({ event }: { event: CapabilityGrantEvent }) {
+  return (
+    <li>
+      <span
+        className={twMerge(
+          'font-mono text-xs leading-none font-bold tracking-wider uppercase',
+          event.action === 'granted' ? 'text-blue' : 'text-red-700',
+        )}
+      >
+        {event.action === 'granted' ? 'Granted' : 'Revoked'}
+      </span>{' '}
+      {humanizeName(event.capability)}
+      {event.modifier && <> › {humanizeName(event.modifier)}</>}
+    </li>
+  )
+}
+
+function formatDateTime(timestamp: string) {
+  return new Date(timestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+async function fetchCapabilityHistoryPage(userId: number, before: number | undefined, signal: AbortSignal) {
+  const { data } = await listCapabilityHistory({
+    path: { userId },
+    query: { limit: PAGE_SIZE, before },
+    signal,
+    throwOnError: true,
+  })
+  return data
 }
 
 type Actor = CapabilityGrantEvent['actor']
@@ -123,5 +151,9 @@ function ActorName({ actor }: { actor: Actor }) {
   }
   if (actor.id === undefined) return <>a deleted member</>
   const isMe = state.status === 'signed-in' && state.user.id === actor.id
-  return <Link to={isMe ? '/profile' : `/profile/${actor.id}`}>{isMe ? 'you' : actor.name}</Link>
+  return (
+    <Link to={isMe ? '/profile' : `/profile/${actor.id}`} className={textLinkClassName}>
+      {isMe ? 'you' : actor.name}
+    </Link>
+  )
 }

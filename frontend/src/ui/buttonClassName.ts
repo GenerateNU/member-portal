@@ -4,12 +4,12 @@ export type ButtonVariant = 'primary' | 'secondary' | 'link'
 export type ButtonSize = 'small' | 'medium' | 'large'
 
 const filledButtonBase =
-  'inline-flex items-center justify-center gap-2 border border-ink font-mono font-bold leading-normal no-underline transition-colors duration-120 disabled:cursor-default disabled:opacity-50 not-disabled:hover:border-blue not-disabled:hover:bg-blue not-disabled:hover:text-white'
+  'inline-flex items-center justify-center gap-2 border border-ink font-mono font-bold leading-normal transition-colors duration-120 disabled:cursor-default disabled:opacity-50 not-disabled:hover:border-blue not-disabled:hover:bg-blue not-disabled:hover:text-white'
 
 const variantClassNames: Record<ButtonVariant, string> = {
   primary: `${filledButtonBase} bg-ink text-white`,
   secondary: `${filledButtonBase} bg-white text-ink`,
-  link: 'font-sans font-medium text-muted underline not-disabled:hover:text-blue',
+  link: 'font-sans font-medium text-gray-500 underline not-disabled:hover:text-blue',
 }
 
 const sizeClassNames: Record<ButtonSize, string> = {

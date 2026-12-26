@@ -89,7 +89,7 @@ func (h *handlers) me(ctx context.Context, _ *struct{}) (*MeOutput, error) {
 		}
 	}
 
-	row, err := h.deps.Store.GetUser(ctx, u.ID)
+	row, err := h.userByID(ctx, u.ID)
 	if err != nil {
 		return nil, err
 	}

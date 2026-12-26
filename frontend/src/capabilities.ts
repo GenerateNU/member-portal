@@ -42,9 +42,3 @@ export function canManageUsers(user: CurrentUser) {
 export function canGrantCapabilities(user: CurrentUser) {
   return holdsAnyCapability(user, 'access_admin', 'grant_any_capability')
 }
-
-export const ADMIN_CAPABILITIES: Capability[] = ['access_admin', 'grant_any_capability']
-
-export function grantsIncludeAdmin(grants: Grant[]) {
-  return grants.some((g) => !g.modifier && ADMIN_CAPABILITIES.includes(g.capability))
-}

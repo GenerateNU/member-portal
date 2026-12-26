@@ -8,7 +8,7 @@ export function DetailList({ className, ...props }: ComponentProps<'dl'>) {
 export function Detail({ term, children }: { term: ReactNode; children: ReactNode }) {
   return (
     <>
-      <dt className="text-muted">{term}</dt>
+      <dt className="text-gray-500">{term}</dt>
       <dd>{children}</dd>
     </>
   )

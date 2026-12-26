@@ -44,7 +44,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/expiry",
 		Summary:     "Set or clear when a user's account expires",
-		Description: "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. " + adminsNeverExpireNote,
+		Description: "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. " + whoseExpiryIsFixedNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
 	}, capability.AccessAdmin, capability.EditAccountExpiry), h.setAccountExpiry)
@@ -80,6 +80,9 @@ func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOut
 	if err != nil {
 		return nil, err
 	}
+	for i, u := range users {
+		users[i] = h.exemptAlwaysAdminFromExpiry(u)
+	}
 	page := UsersPage{Users: users}
 	if page.Users == nil {
 		page.Users = []store.User{}
@@ -110,11 +113,26 @@ func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapab
 	return &UserWithCapabilitiesOutput{Body: d}, nil
 }
 
-func (h *handlers) userWithCapabilities(ctx context.Context, id int64) (UserWithCapabilities, error) {
+func (h *handlers) userByID(ctx context.Context, id int64) (store.User, error) {
 	u, err := h.deps.Store.GetUser(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return UserWithCapabilities{}, huma.Error404NotFound("user not found")
+		return store.User{}, huma.Error404NotFound("user not found")
 	}
+	if err != nil {
+		return store.User{}, err
+	}
+	return h.exemptAlwaysAdminFromExpiry(u), nil
+}
+
+func (h *handlers) exemptAlwaysAdminFromExpiry(u store.User) store.User {
+	if u.Email != nil && h.deps.CapabilityLookup.IsAlwaysAdmin(*u.Email) {
+		u.AlwaysAdmin, u.ExpiresAt, u.Expired = true, nil, false
+	}
+	return u
+}
+
+func (h *handlers) userWithCapabilities(ctx context.Context, id int64) (UserWithCapabilities, error) {
+	u, err := h.userByID(ctx, id)
 	if err != nil {
 		return UserWithCapabilities{}, err
 	}
@@ -139,17 +157,19 @@ type ExpiryInput struct {
 
 type UserOutput struct{ Body store.User }
 
-const adminsNeverExpireNote = "Accounts holding access_admin or grant_any_capability never expire: they can't be given an expiry, and granting either capability clears one."
+const whoseExpiryIsFixedNote = "Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one."
 
 func (h *handlers) setAccountExpiry(ctx context.Context, in *ExpiryInput) (*UserOutput, error) {
-	if in.Body.ExpiresAt != nil {
-		grants, _, err := h.deps.Store.Grants(ctx, in.UserID)
-		if err != nil {
-			return nil, err
-		}
-		if capability.GrantsIncludeAdmin(grants) {
-			return nil, huma.Error422UnprocessableEntity("admin accounts never expire: revoke access_admin and grant_any_capability first")
-		}
+	me, _ := auth.UserFromContext(ctx)
+	if in.UserID == me.ID {
+		return nil, huma.Error403Forbidden("you can't change your own account expiry")
+	}
+	target, err := h.userByID(ctx, in.UserID)
+	if err != nil {
+		return nil, err
+	}
+	if target.AlwaysAdmin && in.Body.ExpiresAt != nil {
+		return nil, huma.Error422UnprocessableEntity("accounts listed in ALWAYS_ADMIN_EMAILS never expire")
 	}
 	ok, err := h.deps.Store.SetExpiry(ctx, in.UserID, in.Body.ExpiresAt)
 	if err != nil {
@@ -158,7 +178,7 @@ func (h *handlers) setAccountExpiry(ctx context.Context, in *ExpiryInput) (*User
 	if !ok {
 		return nil, huma.Error404NotFound("user not found")
 	}
-	u, err := h.deps.Store.GetUser(ctx, in.UserID)
+	u, err := h.userByID(ctx, in.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +200,7 @@ func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, err
 	if !ok {
 		return nil, huma.Error404NotFound("user not found")
 	}
-	u, err := h.deps.Store.GetUser(ctx, in.UserID)
+	u, err := h.userByID(ctx, in.UserID)
 	if err != nil {
 		return nil, err
 	}

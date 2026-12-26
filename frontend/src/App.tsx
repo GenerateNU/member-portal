@@ -8,6 +8,8 @@ import { MyProfile } from './pages/MyProfile'
 import { MemberProfile } from './pages/MemberProfile'
 import { Sidebar } from './Sidebar'
 import { Card } from './ui/Card'
+import { PageHeading } from './ui/Heading'
+import { darkDotGridClassName } from './ui/sharedClassNames'
 
 export default function App() {
   return (
@@ -48,7 +50,7 @@ function SignedInLayout() {
     return <Navigate to={to} replace />
   }
   return (
-    <div className="min-h-dvh md:pl-rail">
+    <div className="min-h-dvh md:pl-18.25">
       <Sidebar />
       <div className="min-w-0">
         <Outlet />
@@ -67,16 +69,16 @@ function SignedOutLayout() {
 
   return (
     <div className="grid min-h-dvh grid-cols-1 md:grid-cols-[minmax(20rem,5fr)_7fr]">
-      <aside className="relative hidden flex-col justify-between gap-12 overflow-hidden bg-ink p-10 text-white dot-grid-inverse md:flex">
+      <aside className={`relative hidden flex-col justify-between gap-12 overflow-hidden p-10 md:flex ${darkDotGridClassName}`}>
         <Brand size={40} logoClassName="rounded-full bg-white p-1" />
         <div className="relative z-1 flex max-w-sm flex-col gap-4">
           <p className="font-mono text-xs leading-none font-bold tracking-[0.12em] text-yellow uppercase">Members only</p>
-          <h1 className="m-0 text-[clamp(2.25rem,4.5vw,3.5rem)] leading-[1.05]">
+          <h1 className="font-mono text-[clamp(2.25rem,4.5vw,3.5rem)] leading-[1.05] font-bold tracking-tight">
             Build with
             <br />
             Generate.
           </h1>
-          <p className="text-lg font-light text-silver">Your projects, your team and your account, in one place.</p>
+          <p className="text-lg font-light text-zinc-300">Your projects, your team and your account, in one place.</p>
         </div>
         <span className="absolute -top-12 -right-12 size-56" aria-hidden="true">
           <span className="absolute inset-0 rounded-full border-36 border-blue" />
@@ -96,7 +98,7 @@ function FullPageLoader() {
     <main className="grid min-h-dvh place-items-center p-6">
       <span role="status" aria-label="Loading">
         <img
-          className="animate-spin-slow motion-reduce:animate-none"
+          className="animate-spin motion-reduce:animate-none"
           src="/generate-logo.svg"
           alt=""
           width={40}
@@ -110,12 +112,12 @@ function FullPageLoader() {
 function LoadError({ message }: { message: string }) {
   return (
     <main className="grid min-h-dvh place-items-center p-6">
-      <Card className="max-w-page">
+      <Card className="max-w-176">
         <Brand />
-        <h1>Can't load the portal</h1>
-        <p className="text-sm text-danger">{message}</p>
-        <p className="text-muted">
-          Is the API running? Start everything with <code>bun run dev</code>.
+        <PageHeading>Can't load the portal</PageHeading>
+        <p className="text-sm text-red-700">{message}</p>
+        <p className="text-gray-500">
+          Is the API running? Start everything with <code className="font-mono text-sm">bun run dev</code>.
         </p>
       </Card>
     </main>

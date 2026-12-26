@@ -5,6 +5,8 @@ import { useAuth } from '../auth'
 import { ArrowRightIcon, CloudSunIcon, ExternalIcon, MoonIcon, PencilIcon, SunIcon } from '../icons'
 import { buttonClassName } from '../ui/buttonClassName'
 import { Card } from '../ui/Card'
+import { SectionHeading } from '../ui/Heading'
+import { darkDotGridClassName } from '../ui/sharedClassNames'
 
 const quickActionClassName = twMerge(
   buttonClassName({ variant: 'secondary' }),
@@ -22,8 +24,8 @@ export function Home() {
 
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-4 p-6">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 wide:grid-cols-[45%_1fr_1fr]">
-        <Card className="min-h-48 justify-end gap-2 bg-ink text-white uppercase dot-grid-inverse md:col-span-2 wide:col-span-1">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 min-[1100px]:grid-cols-[45%_1fr_1fr]">
+        <Card className={`min-h-48 justify-end gap-2 uppercase md:col-span-2 min-[1100px]:col-span-1 ${darkDotGridClassName}`}>
           <p className="ml-1 inline-flex items-center gap-2 font-mono text-sm leading-none text-yellow">
             <Icon width={16} height={16} />
             Hey {firstName},
@@ -34,7 +36,7 @@ export function Home() {
         </Card>
 
         <Card>
-          <h2>Quick actions</h2>
+          <SectionHeading>Quick actions</SectionHeading>
           <div className="flex flex-col gap-2">
             <Link to="/profile" className={quickActionClassName}>
               <PencilIcon width={16} height={16} />

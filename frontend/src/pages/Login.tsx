@@ -4,7 +4,9 @@ import { Brand } from '../Brand'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Input } from '../ui/FormControls'
+import { PageHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
+import { textLinkClassName } from '../ui/sharedClassNames'
 
 const fieldLabelClassName = 'flex flex-col gap-1 text-sm font-medium'
 
@@ -30,8 +32,8 @@ export function Login() {
           <Brand />
         </span>
         <div>
-          <h1>Sign in</h1>
-          <p className="text-muted">Use your Generate portal account.</p>
+          <PageHeading>Sign in</PageHeading>
+          <p className="text-gray-500">Use your Generate portal account.</p>
         </div>
         {reason === 'expired' && !error && (
           <Notice role="status">Your session expired or is no longer valid. Sign in again to continue.</Notice>
@@ -46,16 +48,16 @@ export function Login() {
           <Input name="password" type="password" autoComplete="current-password" required />
         </label>
         {error && (
-          <p className="text-sm text-danger" role="alert">
+          <p className="text-sm text-red-700" role="alert">
             {error}
           </p>
         )}
         <Button type="submit" busy={pending}>
           Sign in
         </Button>
-        <p className="text-sm text-muted">
-          No account? <a href={`${config.portalUrl}/signup`}>Sign up on the portal</a> ·{' '}
-          <a href={`${config.portalUrl}/forgot-password`}>Forgot password</a>
+        <p className="text-sm text-gray-500">
+          No account? <a className={textLinkClassName} href={`${config.portalUrl}/signup`}>Sign up on the portal</a> ·{' '}
+          <a className={textLinkClassName} href={`${config.portalUrl}/forgot-password`}>Forgot password</a>
         </p>
       </form>
     </Card>

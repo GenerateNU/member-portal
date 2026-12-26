@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import { twMerge } from 'tailwind-merge'
 
-const formControlBoxClassName = 'border border-line-strong bg-white px-3 py-2 text-ink'
+const formControlBoxClassName = 'border border-gray-300 bg-white px-3 py-2 text-ink'
 
 export const formControlClassName = `${formControlBoxClassName} focus:border-blue focus:outline-2 focus:-outline-offset-1 focus:outline-blue`
 

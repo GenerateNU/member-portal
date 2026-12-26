@@ -72,17 +72,17 @@ func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.P
 	if err != nil {
 		return nil, false, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var c, m *string
-		if err := rows.Scan(&expired, &c, &m); err != nil {
-			return nil, false, err
-		}
+	var c, m *string
+	_, err = pgx.ForEachRow(rows, []any{&expired, &c, &m}, func() error {
 		if c != nil {
 			grants = append(grants, capability.Permission{Capability: capability.Capability(*c), Modifier: capability.Modifier(*m)})
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, false, err
 	}
-	return grants, expired, rows.Err()
+	return grants, expired, nil
 }
 
 type Grant struct {
@@ -103,24 +103,14 @@ type User struct {
 	Role          role.Role  `json:"role"`
 	ExpiresAt     *time.Time `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
 	Expired       bool       `json:"expired"`
+	AlwaysAdmin   bool       `json:"alwaysAdmin" doc:"Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires."`
 	CreatedAt     time.Time  `json:"createdAt"`
 	Grants        []Grant    `json:"grants" nullable:"false" doc:"Capabilities no longer in the catalog are left out."`
 }
 
-var accountExpired = `(users.expires_at IS NOT NULL AND users.expires_at <= now() AND NOT EXISTS (
-	SELECT 1 FROM capability_grants admin_grant
-	WHERE admin_grant.user_id = users.id AND admin_grant.modifier = ''
-	  AND admin_grant.capability = ANY('{` + adminCapabilityNames() + `}')))`
+const accountExpired = `(users.expires_at IS NOT NULL AND users.expires_at <= now())`
 
-func adminCapabilityNames() string {
-	names := make([]string, len(capability.AdminCapabilities))
-	for i, c := range capability.AdminCapabilities {
-		names[i] = string(c)
-	}
-	return strings.Join(names, ",")
-}
-
-var userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, expires_at,
+const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, expires_at,
 	` + accountExpired + `, created_at`
 
 func scanUser(r pgx.CollectableRow) (User, error) {

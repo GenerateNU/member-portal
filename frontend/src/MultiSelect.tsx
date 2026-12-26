@@ -77,7 +77,7 @@ export function MultiSelect<T extends string>({
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className={twMerge('truncate', !selected.length && 'text-muted')}>
+        <span className={twMerge('truncate', !selected.length && 'text-gray-500')}>
           {selected.map((o) => o.label).join(', ') || placeholder}
         </span>
         {pending ? (
@@ -88,14 +88,14 @@ export function MultiSelect<T extends string>({
       </button>
       {open && (
         <fieldset
-          className="absolute inset-x-0 top-[calc(100%+0.25rem)] z-10 flex min-w-64 flex-col border border-ink bg-white p-1.5 shadow-hard"
+          className="absolute inset-x-0 top-[calc(100%+0.25rem)] z-10 flex min-w-64 flex-col border border-ink bg-white p-1.5 shadow-[4px_4px_0_var(--color-ink)]"
           id={panelId}
         >
           <legend className="sr-only">{label}</legend>
           {options.map((o) => (
             <label
               key={o.value}
-              className="flex cursor-pointer items-start gap-2.5 p-2 text-[0.9375rem] hover:bg-surface-hover data-disabled:cursor-default data-disabled:opacity-60"
+              className="flex cursor-pointer items-start gap-2.5 p-2 text-[0.9375rem] hover:bg-gray-100 data-disabled:cursor-default data-disabled:opacity-60"
               data-disabled={o.disabled || undefined}
             >
               <input
@@ -107,7 +107,7 @@ export function MultiSelect<T extends string>({
               />
               <span>
                 {o.label}
-                {o.description && <span className="text-sm text-muted"> — {o.description}</span>}
+                {o.description && <span className="text-sm text-gray-500"> — {o.description}</span>}
               </span>
             </label>
           ))}

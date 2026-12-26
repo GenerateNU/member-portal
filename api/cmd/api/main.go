@@ -36,8 +36,10 @@ func main() {
 		err = writeOpenAPI(os.Args[2:])
 	case "migrate":
 		err = applyPendingMigrations()
-	default:
+	case "":
 		err = serve()
+	default:
+		err = fmt.Errorf("unknown subcommand %q", subcommand)
 	}
 	if err != nil {
 		slog.Error(err.Error())
@@ -92,7 +94,11 @@ func serve() error {
 
 	errc := make(chan error, 1)
 	go func() {
-		slog.Info("API listening", "addr", "http://localhost:"+cfg.Port, "docs", "http://localhost:"+cfg.Port+"/api/docs")
+		if cfg.IsProduction() {
+			slog.Info("API listening", "port", cfg.Port)
+		} else {
+			slog.Info("API listening", "addr", "http://localhost:"+cfg.Port, "docs", "http://localhost:"+cfg.Port+"/api/docs")
+		}
 		errc <- app.Listen(":"+cfg.Port, fiber.ListenConfig{DisableStartupMessage: true})
 	}()
 

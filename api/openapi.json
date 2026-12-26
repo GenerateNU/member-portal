@@ -682,6 +682,10 @@
             "readOnly": true,
             "type": "string"
           },
+          "alwaysAdmin": {
+            "description": "Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires.",
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -739,6 +743,7 @@
           "supabaseId",
           "role",
           "expired",
+          "alwaysAdmin",
           "createdAt",
           "grants"
         ],
@@ -755,6 +760,10 @@
             "format": "uri",
             "readOnly": true,
             "type": "string"
+          },
+          "alwaysAdmin": {
+            "description": "Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires.",
+            "type": "boolean"
           },
           "capabilities": {
             "description": "What the user holds right now: their grants plus defaults, or nothing once the account has expired.",
@@ -821,6 +830,7 @@
           "supabaseId",
           "role",
           "expired",
+          "alwaysAdmin",
           "createdAt",
           "grants"
         ],
@@ -1286,7 +1296,7 @@
     },
     "/api/users/{userId}/capabilities/{capability}": {
       "put": {
-        "description": "Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Granting access_admin or grant_any_capability clears the user's account expiry.\n\nRequires the access_admin capability or the grant_any_capability capability.",
+        "description": "Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.\n\nRequires the access_admin capability or the grant_any_capability capability.",
         "operationId": "set-capability",
         "parameters": [
           {
@@ -1515,7 +1525,7 @@
     },
     "/api/users/{userId}/expiry": {
       "put": {
-        "description": "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Accounts holding access_admin or grant_any_capability never expire: they can't be given an expiry, and granting either capability clears one.\n\nRequires the access_admin capability or the edit_account_expiry capability.",
+        "description": "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one.\n\nRequires the access_admin capability or the edit_account_expiry capability.",
         "operationId": "set-account-expiry",
         "parameters": [
           {
@@ -1724,7 +1734,7 @@
         ]
       },
       "put": {
-        "description": "Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Granting access_admin or grant_any_capability clears the user's account expiry.\n\nRequires the access_admin capability or the grant_any_capability capability.",
+        "description": "Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.\n\nRequires the access_admin capability or the grant_any_capability capability.",
         "operationId": "grant-capability",
         "parameters": [
           {

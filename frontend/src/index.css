@@ -1,97 +1,19 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-*: initial;
-  --color-white: #fff;
   --color-ink: #111;
-  --color-muted: #6b7280;
-  --color-line: #e5e7eb;
-  --color-line-strong: #d1d5db;
-  --color-silver: #d4d4d8;
-  --color-canvas: #f9fafb;
-  --color-surface-hover: #f1f2f4;
-  --color-skeleton: #ececee;
-  --color-skeleton-shine: #f6f6f7;
   --color-blue: #187dff;
   --color-yellow: #ffbf3c;
-  --color-yellow-soft: #fff7e6;
-  --color-danger: #b91c1c;
 
-  --font-sans: 'Outfit Variable', 'Outfit', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'Space Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-  --text-xs--line-height: 1.5;
-  --text-sm--line-height: 1.5;
-  --text-lg--line-height: 1.5;
-
-  --breakpoint-wide: 68.75rem;
-
-  --container-page: 44rem;
-  --spacing-rail: calc(4.5rem + 1px);
-  --spacing-rail-open: 16rem;
-
-  --shadow-hard: 4px 4px 0 var(--color-ink);
-  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
-
-  --animate-spin: spin 0.7s linear infinite;
-  --animate-spin-slow: spin 1.2s linear infinite;
-  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
-  --animate-fade-in: fade-in 180ms ease-out both;
-  --animate-fade-in-delayed: fade-in 200ms 150ms both;
-  --animate-unclip: unclip 0s 240ms forwards;
-
-  @keyframes shimmer {
-    from { background-position: 100% 0; }
-    to { background-position: -100% 0; }
-  }
-  @keyframes fade-in {
-    from { opacity: 0; }
-  }
-  @keyframes unclip {
-    to { overflow: visible; }
-  }
-}
-
-@custom-variant sidebar-expanded {
-  @media (width >= 48rem) {
-    :is([data-sidebar]:hover, [data-sidebar][data-open], [data-sidebar]:has(:focus-visible)) & {
-      @slot;
-    }
-  }
-}
-
-@utility dot-grid {
-  background-image: radial-gradient(var(--color-silver) 1px, transparent 1px);
-  background-size: 20px 20px;
-}
-
-@utility dot-grid-inverse {
-  background-image: radial-gradient(--alpha(var(--color-white) / 15%) 1px, transparent 1px);
-  background-size: 20px 20px;
+  --font-sans: 'Outfit Variable', sans-serif;
+  --font-mono: 'Space Mono', monospace;
 }
 
 @layer base {
-  /* Reserve the scrollbar's space, so pages don't shift sideways when content grows past the window. */
-  html { scrollbar-gutter: stable; }
-  body { @apply min-h-dvh bg-canvas text-ink dot-grid; }
-
-  h1, h2, h3 { font-family: var(--font-mono); font-weight: 700; }
-  h1, h2 { margin-bottom: --spacing(1); line-height: 1.2; letter-spacing: var(--tracking-tight); }
-  h1 { font-size: var(--text-2xl); }
-  h2 { font-size: var(--text-lg); }
-  h3 { font-size: var(--text-sm); line-height: 1.3; }
-
-  a { color: inherit; text-decoration-line: underline; text-underline-offset: 2px; }
-  a:hover { color: var(--color-blue); }
-  code { font-family: var(--font-mono); font-size: 0.9em; }
-
-  :focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
-  button:not(:disabled), [role='button']:not(:disabled) { cursor: pointer; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-blue; }
+  button:not(:disabled) { @apply cursor-pointer; }
 
   @media (prefers-reduced-motion: reduce) {
-    *, ::before, ::after {
-      transition-duration: 0s !important;
-      transition-delay: 0s !important;
-      animation-delay: 0s !important;
-    }
+    *, ::before, ::after { transition: none !important; }
   }
 }

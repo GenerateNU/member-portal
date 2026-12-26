@@ -10,8 +10,10 @@ import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
 import { Input } from '../ui/FormControls'
+import { PageHeading, SectionHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
+import { textLinkClassName } from '../ui/sharedClassNames'
 
 export function MyProfile() {
   const { state, patchCurrentUserLocally } = useAuth()
@@ -41,8 +43,8 @@ export function MyProfile() {
         <div className="flex items-center gap-4">
           <Avatar name={name} src={avatarUrl} size={72} />
           <div>
-            <h1>{name}</h1>
-            <p className="text-muted">{user.email}</p>
+            <PageHeading>{name}</PageHeading>
+            <p className="text-gray-500">{user.email}</p>
           </div>
         </div>
 
@@ -55,7 +57,7 @@ export function MyProfile() {
             {profile.graduation_year ? <Detail term="Graduation">{profile.graduation_year}</Detail> : null}
             {profile.github_username && (
               <Detail term="GitHub">
-                <a href={`https://github.com/${encodeURIComponent(profile.github_username)}`}>
+                <a className={textLinkClassName} href={`https://github.com/${encodeURIComponent(profile.github_username)}`}>
                   {profile.github_username}
                 </a>
               </Detail>
@@ -63,19 +65,19 @@ export function MyProfile() {
           </DetailList>
         ) : (
           <Notice>
-            Your portal profile isn't set up yet. <a href={config.portalUrl}>Finish it on the portal</a>.
+            Your portal profile isn't set up yet. <a className={textLinkClassName} href={config.portalUrl}>Finish it on the portal</a>.
           </Notice>
         )}
 
         {profile && (
-          <p className="text-sm text-muted">
-            To change these details, edit your profile on <a href={config.portalUrl}>the Generate portal</a>.
+          <p className="text-sm text-gray-500">
+            To change these details, edit your profile on <a className={textLinkClassName} href={config.portalUrl}>the Generate portal</a>.
           </p>
         )}
       </Card>
 
       <Card>
-        <h2>Preferred name</h2>
+        <SectionHeading>Preferred name</SectionHeading>
         <form className="flex gap-2" onSubmit={submit}>
           <Input
             className="flex-1"
@@ -93,11 +95,11 @@ export function MyProfile() {
             Save
           </Button>
         </form>
-        {save.error && <p className="text-sm text-danger">{errorMessage(save.error)}</p>}
+        {save.error && <p className="text-sm text-red-700">{errorMessage(save.error)}</p>}
       </Card>
 
       <Card>
-        <h2>Access</h2>
+        <SectionHeading>Access</SectionHeading>
         {user.expired ? (
           <Notice>
             Your account expired on {new Date(user.expiresAt!).toLocaleDateString()}, so it has no access. Ask an
@@ -105,7 +107,7 @@ export function MyProfile() {
           </Notice>
         ) : (
           user.expiresAt && (
-            <p className="text-sm text-muted">
+            <p className="text-sm text-gray-500">
               Your account expires on {new Date(user.expiresAt).toLocaleDateString()}.
             </p>
           )
@@ -113,7 +115,7 @@ export function MyProfile() {
         {user.capabilities.length > 0 ? (
           <CapabilityList held={user.capabilities} />
         ) : (
-          !user.expired && <p className="text-muted">No access yet.</p>
+          !user.expired && <p className="text-gray-500">No access yet.</p>
         )}
       </Card>
     </Page>

@@ -44,13 +44,16 @@ export function RoleSelect({ user }: { user: User }) {
         ))}
       </Select>
       {setRole.error && (
-        <p className="text-sm text-danger" role="alert">
+        <p className="text-sm text-red-700" role="alert">
           {errorMessage(setRole.error)}
         </p>
       )}
     </div>
   )
 }
+
+const EARLIEST_EXPIRY_DATE = '2000-01-01'
+const LATEST_EXPIRY_DATE = '9999-12-31'
 
 export function AccountExpiryEditor({ user }: { user: User }) {
   const refetchMember = useRefetchMember(user.id)
@@ -69,7 +72,11 @@ export function AccountExpiryEditor({ user }: { user: User }) {
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (date) save(startOfLocalDay(date))
+    if (!date) return
+    const expiresAt = startOfLocalDay(date)
+    const expiresNow = new Date(expiresAt) <= new Date()
+    if (expiresNow && !window.confirm('This date is not in the future, so the account will lose all its access now. Expire it?')) return
+    save(expiresAt)
   }
 
   return (
@@ -78,6 +85,8 @@ export function AccountExpiryEditor({ user }: { user: User }) {
         <Input
           className="flex-1"
           type="date"
+          min={EARLIEST_EXPIRY_DATE}
+          max={LATEST_EXPIRY_DATE}
           aria-label="Account expires on"
           value={date}
           disabled={setExpiry.isPending}
@@ -102,7 +111,7 @@ export function AccountExpiryEditor({ user }: { user: User }) {
         )}
       </form>
       {setExpiry.error && (
-        <p className="text-sm text-danger" role="alert">
+        <p className="text-sm text-red-700" role="alert">
           {errorMessage(setExpiry.error)}
         </p>
       )}

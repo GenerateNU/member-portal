@@ -5,19 +5,19 @@ import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList, capabilityListClassName, capabilityRowClassName } from '../CapabilityList'
 import { useAuth } from '../auth'
 import { Avatar } from '../Avatar'
-import { canGrantCapabilities, grantsIncludeAdmin, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
 import { describeExpiry } from '../accountExpiry'
+import { canGrantCapabilities, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
 import { AccountExpiryEditor, RoleSelect } from '../Membership'
 import { ROLE_LABELS } from '../roles'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
 import { memberDisplayName } from '../names'
-import { ChevronLeftIcon } from '../icons'
+import { BackButton } from '../ui/BackButton'
 import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
+import { PageHeading, SectionHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
-
-const fadeInClassName = 'animate-fade-in motion-reduce:animate-none'
+import { fadeInClassName, textLinkClassName } from '../ui/sharedClassNames'
 
 export function MemberProfile() {
   const { state } = useAuth()
@@ -35,10 +35,10 @@ export function MemberProfile() {
     return (
       <Page>
         <Card>
-          <h1>Can't load this profile</h1>
-          <p className="text-sm text-danger">{errorMessage(query.error)}</p>
+          <PageHeading>Can't load this profile</PageHeading>
+          <p className="text-sm text-red-700">{errorMessage(query.error)}</p>
           <p>
-            <Link to="/members">Back to members</Link>
+            <Link to="/members" className={textLinkClassName}>Back to members</Link>
           </p>
         </Card>
       </Page>
@@ -49,19 +49,19 @@ export function MemberProfile() {
   const name = memberDisplayName(user)
   const canGrant = canGrantCapabilities(me)
   const canEditRole = holdsAnyCapability(me, 'access_admin', 'edit_roles')
-  const canEditExpiry = holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !grantsIncludeAdmin(user.grants)
+  const canEditExpiry = holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !user.alwaysAdmin
   // Once an account expires it holds nothing, but its grants are kept: show those, so they can still be edited.
   const shownCapabilities = user.expired ? heldCapabilitiesFromGrants(user.grants) : user.capabilities
 
   return (
     <Page key={user.id}>
-      <BackLink />
+      <BackButton to="/members" label="Back to members" />
       <Card className={fadeInClassName}>
         <div className="flex items-center gap-4">
           <Avatar name={name} size={72} />
           <div>
-            <h1>{name}</h1>
-            {user.email && <p className="text-muted">{user.email}</p>}
+            <PageHeading>{name}</PageHeading>
+            {user.email && <p className="text-gray-500">{user.email}</p>}
           </div>
         </div>
         <DetailList>
@@ -72,7 +72,7 @@ export function MemberProfile() {
       </Card>
 
       <Card className={fadeInClassName}>
-        <h2>Membership</h2>
+        <SectionHeading>Membership</SectionHeading>
         <DetailList className="items-baseline gap-y-3">
           <Detail term="Role">{canEditRole ? <RoleSelect user={user} /> : ROLE_LABELS[user.role]}</Detail>
           <Detail term="Expiry">{canEditExpiry ? <AccountExpiryEditor user={user} /> : describeExpiry(user)}</Detail>
@@ -80,7 +80,7 @@ export function MemberProfile() {
       </Card>
 
       <Card className={fadeInClassName}>
-        <h2>Access</h2>
+        <SectionHeading>Access</SectionHeading>
         {user.expired && (
           <Notice>
             This account expired on {new Date(user.expiresAt!).toLocaleDateString()}, so none of this counts until
@@ -92,7 +92,7 @@ export function MemberProfile() {
         ) : shownCapabilities.length > 0 ? (
           <CapabilityList held={shownCapabilities} />
         ) : (
-          <p className="text-muted">No access yet.</p>
+          <p className="text-gray-500">No access yet.</p>
         )}
         {canGrant && <CapabilityHistory userId={user.id} />}
       </Card>
@@ -100,30 +100,17 @@ export function MemberProfile() {
   )
 }
 
-function BackLink() {
-  return (
-    <Link
-      to="/members"
-      className="inline-grid size-8 place-items-center self-start text-muted hover:bg-surface-hover hover:text-ink"
-      aria-label="Back to members"
-      title="Back to members"
-    >
-      <ChevronLeftIcon />
-    </Link>
-  )
-}
-
 function MemberProfileSkeleton() {
   return (
     <Page>
-      <BackLink />
+      <BackButton to="/members" label="Back to members" />
       <SkeletonGroup label="Loading profile">
         <div className="flex flex-col gap-4">
           <Card>
             <div className="flex items-center gap-4">
               <Skeleton circle width={72} height={72} />
               <div className="flex min-w-0 flex-1 flex-col">
-                <SkeletonLine width="11rem" height="1.25rem" className="h-[1.8rem]" />
+                <SkeletonLine width="11rem" height="1.25rem" className="text-2xl leading-tight" />
                 <SkeletonLine width="13rem" height="0.875rem" />
               </div>
             </div>
@@ -141,7 +128,7 @@ function MemberProfileSkeleton() {
             </DetailList>
           </Card>
           <Card>
-            <h2>Membership</h2>
+            <SectionHeading>Membership</SectionHeading>
             <DetailList>
               {['6rem', '8rem'].map((w, i) => (
                 <div key={i} className="contents">
@@ -156,7 +143,7 @@ function MemberProfileSkeleton() {
             </DetailList>
           </Card>
           <Card>
-            <h2>Access</h2>
+            <SectionHeading>Access</SectionHeading>
             <ul className={capabilityListClassName}>
               {['9rem', '11rem'].map((w) => (
                 <li key={w} className={capabilityRowClassName}>

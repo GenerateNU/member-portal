@@ -86,7 +86,7 @@ export const getUser = <ThrowOnError extends boolean = false>(options: Options<G
 /**
  * Grant a capability with exactly these modifiers
  *
- * Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Granting access_admin or grant_any_capability clears the user's account expiry.
+ * Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -116,7 +116,7 @@ export const listCapabilityHistory = <ThrowOnError extends boolean = false>(opti
 /**
  * Set or clear when a user's account expires
  *
- * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Accounts holding access_admin or grant_any_capability never expire: they can't be given an expiry, and granting either capability clears one.
+ * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one.
  *
  * Requires the access_admin capability or the edit_account_expiry capability.
  */
@@ -146,7 +146,7 @@ export const revokeCapability = <ThrowOnError extends boolean = false>(options: 
 /**
  * Grant a capability or one of its modifiers
  *
- * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Granting access_admin or grant_any_capability clears the user's account expiry.
+ * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */

@@ -18,15 +18,16 @@ import { Skeleton, SkeletonLine } from './Skeleton'
 import { Button } from './ui/Button'
 import { Chip } from './ui/Chip'
 import { Select } from './ui/FormControls'
+import { fadeInClassName } from './ui/sharedClassNames'
 
-export const capabilityListClassName = 'border-t border-line'
-export const capabilityRowClassName = 'flex flex-col gap-2 border-b border-line py-3.5'
+export const capabilityListClassName = 'border-t border-gray-200'
+export const capabilityRowClassName = 'flex flex-col gap-2 border-b border-gray-200 py-3.5'
 
 export function CapabilityList({ held }: { held: HeldCapability[] }) {
   return (
     <ul className={capabilityListClassName}>
       {held.map((h) => (
-        <li key={h.capability} className={`${capabilityRowClassName} animate-fade-in motion-reduce:animate-none`}>
+        <li key={h.capability} className={`${capabilityRowClassName} ${fadeInClassName}`}>
           <CapabilityHead capability={h.capability} />
           {h.modifiers.length > 0 && <ModifierChips capability={h.capability} modifiers={h.modifiers} />}
         </li>
@@ -84,7 +85,7 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
   return (
     <div className="flex flex-col gap-4">
       {held.length === 0 ? (
-        <p className="text-muted">No access yet.</p>
+        <p className="text-gray-500">No access yet.</p>
       ) : (
         <ul className={capabilityListClassName}>
           {held.map((h) => {
@@ -95,7 +96,7 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
             return (
               <li
                 key={h.capability}
-                className={`${capabilityRowClassName} animate-fade-in transition-opacity duration-150 data-removing:opacity-50 motion-reduce:animate-none`}
+                className={`${capabilityRowClassName} ${fadeInClassName} data-removing:opacity-50`}
                 data-removing={p?.kind === 'remove' || undefined}
               >
                 <CapabilityHead capability={h.capability}>
@@ -145,10 +146,10 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
           onAdd={(c, mods) => void save(c, mods, 'add')}
         />
       ) : (
-        !catalog.isPending && <p className="text-sm text-muted">They already hold every capability.</p>
+        !catalog.isPending && <p className="text-sm text-gray-500">They already hold every capability.</p>
       )}
       {error ? (
-        <p className="text-sm text-danger" role="alert">
+        <p className="text-sm text-red-700" role="alert">
           {errorMessage(error)}
         </p>
       ) : null}
@@ -186,7 +187,7 @@ function AddCapability({
     <div className="group/add" data-open={open || undefined}>
       <button
         type="button"
-        className="inline-flex items-center gap-1.5 py-1 font-mono text-sm leading-[1.3] font-bold text-muted transition-colors duration-120 group-data-open/add:text-ink not-disabled:hover:text-ink"
+        className="inline-flex items-center gap-1.5 py-1 font-mono text-sm leading-[1.3] font-bold text-gray-500 transition-colors duration-120 group-data-open/add:text-ink not-disabled:hover:text-ink"
         aria-expanded={open}
         aria-controls={bodyId}
         disabled={busy}
@@ -195,20 +196,12 @@ function AddCapability({
         <PlusIcon
           width={16}
           height={16}
-          className="flex-none transition-[rotate] duration-240 ease-snappy group-data-open/add:rotate-45"
+          className="flex-none transition-[rotate] duration-200 group-data-open/add:rotate-45"
         />
         Add a capability
       </button>
-      <div
-        className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-240 ease-snappy group-data-open/add:grid-rows-[1fr]"
-        id={bodyId}
-        inert={!open}
-      >
-        {/* Clip while it moves; once open, let the modifiers dropdown hang past the edge. */}
-        <form
-          className="flex min-h-0 flex-col gap-2 overflow-hidden opacity-0 transition-[opacity,padding] duration-240 ease-snappy group-data-open/add:animate-unclip group-data-open/add:pt-2 group-data-open/add:opacity-100"
-          onSubmit={submit}
-        >
+      {open && (
+        <form id={bodyId} className={`flex flex-col gap-2 pt-2 ${fadeInClassName}`} onSubmit={submit}>
           <div className="flex flex-wrap gap-2">
             <Select
               className="grow basis-48"
@@ -248,7 +241,7 @@ function AddCapability({
           </div>
           <Description capability={capability} />
         </form>
-      </div>
+      )}
     </div>
   )
 }
@@ -268,7 +261,7 @@ function CapabilityHead({ capability, children }: { capability: Capability; chil
 function Description({ capability }: { capability: Capability }) {
   const catalog = useCapabilityCatalog()
   const description = catalog.definitionOf(capability)?.description
-  if (description) return <p className="text-sm text-muted">{description}</p>
+  if (description) return <p className="text-sm text-gray-500">{description}</p>
   if (!catalog.isPending) return null
   return <SkeletonLine width="60%" height="0.75em" className="text-sm" />
 }

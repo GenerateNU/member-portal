@@ -15,7 +15,7 @@ export function Skeleton({
   return (
     <span
       className={twMerge(
-        'block max-w-full flex-none animate-shimmer bg-linear-to-r from-skeleton from-25% via-skeleton-shine via-50% to-skeleton to-75% bg-size-[200%_100%] motion-reduce:[animation-duration:2.8s]',
+        'block max-w-full flex-none animate-pulse bg-gray-200 motion-reduce:animate-none',
         circle && 'rounded-full',
       )}
       style={{ width, height, ...style }}
@@ -34,7 +34,7 @@ export function SkeletonLine({
   className?: string
 }) {
   return (
-    <span className={twMerge('flex h-[1.5em] items-center', className)}>
+    <span className={twMerge('flex h-lh items-center', className)}>
       <Skeleton width={width} height={height} />
     </span>
   )
@@ -55,7 +55,7 @@ export function Spinner({ size = 16, className }: { size?: number; className?: s
 
 export function SkeletonGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="animate-fade-in-delayed motion-reduce:animate-none" role="status" aria-label={label} aria-busy="true">
+    <div className="transition-opacity delay-150 duration-200 starting:opacity-0" role="status" aria-label={label} aria-busy="true">
       {children}
     </div>
   )
