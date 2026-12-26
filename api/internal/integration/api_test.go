@@ -235,15 +235,21 @@ func TestExpiredAccountHoldsNoCapabilities(t *testing.T) {
 	request(t, email, http.MethodGet, "/api/users", "", http.StatusForbidden, nil)
 }
 
-func TestAdminGrantClearsExpiry(t *testing.T) {
+func TestOnlyAlwaysAdminsAreExemptFromExpiry(t *testing.T) {
 	const email = "new-admin@generatenu.test"
+	alwaysAdminID := signIn(t, adminEmail).ID
 	id := signIn(t, email).ID
-	request(t, adminEmail, http.MethodPut, userPath(id, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusOK, nil)
 	request(t, adminEmail, http.MethodPut, userPath(id, "/grants"), `{"capability":"access_admin"}`, http.StatusOK, nil)
-	if me := signIn(t, email); me.Expired || me.ExpiresAt != nil {
-		t.Errorf("expired = %t, expiresAt = %v, want no expiry", me.Expired, me.ExpiresAt)
+
+	request(t, email, http.MethodPut, userPath(alwaysAdminID, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusUnprocessableEntity, nil)
+	if me := signIn(t, adminEmail); me.Expired || me.ExpiresAt != nil {
+		t.Errorf("always-admin expired = %t, expiresAt = %v, want no expiry", me.Expired, me.ExpiresAt)
 	}
-	request(t, adminEmail, http.MethodPut, userPath(id, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusUnprocessableEntity, nil)
+
+	request(t, adminEmail, http.MethodPut, userPath(id, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusOK, nil)
+	if me := signIn(t, email); !me.Expired || len(me.Capabilities) != 0 {
+		t.Errorf("granted admin expired = %t with capabilities %+v, want expired with none", me.Expired, me.Capabilities)
+	}
 }
 
 func TestSetRole(t *testing.T) {
