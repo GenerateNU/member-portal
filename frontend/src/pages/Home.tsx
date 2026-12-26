@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { twMerge } from 'tailwind-merge'
-import { useAuth } from '../auth'
+import { useAuth } from '../useAuth'
 import { ArrowRightIcon, CloudSunIcon, ExternalIcon, MoonIcon, PencilIcon, SunIcon } from '../icons'
 import { buttonClassName } from '../ui/buttonClassName'
 import { Card } from '../ui/Card'

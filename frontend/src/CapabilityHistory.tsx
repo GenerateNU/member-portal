@@ -8,7 +8,7 @@ import {
   listCapabilityHistoryInfiniteQueryKey,
   type CapabilityGrantEvent,
 } from './api/client'
-import { useAuth } from './auth'
+import { useAuth } from './useAuth'
 import { humanizeName } from './capabilities'
 import { Skeleton } from './Skeleton'
 import { Button } from './ui/Button'

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import { twMerge } from 'tailwind-merge'
-import { useAuth } from './auth'
+import { useAuth } from './useAuth'
 import { Avatar } from './Avatar'
 import { Brand } from './Brand'
 import { currentUserDisplayName } from './names'

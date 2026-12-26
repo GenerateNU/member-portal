@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router'
-import { useAuth } from './auth'
+import { useAuth } from './useAuth'
 import { Brand } from './Brand'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
