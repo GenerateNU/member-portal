@@ -9,6 +9,10 @@ import {
   type User,
 } from './api/client'
 import { ROLE_LABELS, ROLES_IN_RANK_ORDER, type Role } from './roles'
+import { Button } from './ui/Button'
+import { Input, Select } from './ui/FormControls'
+
+const membershipFieldClassName = 'flex max-w-md flex-col gap-2'
 
 function useRefetchMember(userId: number) {
   const queryClient = useQueryClient()
@@ -24,8 +28,9 @@ export function RoleSelect({ user }: { user: User }) {
   const shownRole = setRole.isPending ? setRole.variables.body.role : user.role
 
   return (
-    <div className="stack membership-field">
-      <select
+    <div className={membershipFieldClassName}>
+      <Select
+        className="w-full"
         aria-label="Role"
         value={shownRole}
         aria-busy={setRole.isPending || undefined}
@@ -37,9 +42,9 @@ export function RoleSelect({ user }: { user: User }) {
             {ROLE_LABELS[r]}
           </option>
         ))}
-      </select>
+      </Select>
       {setRole.error && (
-        <p className="error" role="alert">
+        <p className="text-sm text-red-700" role="alert">
           {errorMessage(setRole.error)}
         </p>
       )}
@@ -75,9 +80,10 @@ export function AccountExpiryEditor({ user }: { user: User }) {
   }
 
   return (
-    <div className="stack membership-field">
-      <form className="row" onSubmit={submit}>
-        <input
+    <div className={membershipFieldClassName}>
+      <form className="flex gap-2" onSubmit={submit}>
+        <Input
+          className="flex-1"
           type="date"
           min={EARLIEST_EXPIRY_DATE}
           max={LATEST_EXPIRY_DATE}
@@ -86,27 +92,26 @@ export function AccountExpiryEditor({ user }: { user: User }) {
           disabled={setExpiry.isPending}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <button
+        <Button
           type="submit"
-          aria-busy={(setExpiry.isPending && setExpiry.variables.body.expiresAt !== null) || undefined}
+          busy={setExpiry.isPending && setExpiry.variables.body.expiresAt !== null}
           disabled={setExpiry.isPending || !date || date === savedDate}
         >
           Save
-        </button>
+        </Button>
         {user.expiresAt && (
-          <button
-            type="button"
-            className="secondary"
-            aria-busy={(setExpiry.isPending && setExpiry.variables.body.expiresAt === null) || undefined}
+          <Button
+            variant="secondary"
+            busy={setExpiry.isPending && setExpiry.variables.body.expiresAt === null}
             disabled={setExpiry.isPending}
             onClick={() => save(null)}
           >
             Never expire
-          </button>
+          </Button>
         )}
       </form>
       {setExpiry.error && (
-        <p className="error" role="alert">
+        <p className="text-sm text-red-700" role="alert">
           {errorMessage(setExpiry.error)}
         </p>
       )}

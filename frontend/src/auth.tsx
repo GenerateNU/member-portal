@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { useQueryClient } from '@tanstack/react-query'
-import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   errorMessage,
   getAuthConfig,
@@ -11,23 +11,7 @@ import {
   type CurrentUser,
 } from './api/client'
 import { capabilityCatalogOptions } from './capabilities'
-
-export type SignedOutReason = 'expired' | 'signed-out'
-
-type AuthState =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'signed-out'; config: AuthConfig; reason?: SignedOutReason }
-  | { status: 'signed-in'; config: AuthConfig; user: CurrentUser; avatarUrl?: string }
-
-type AuthContextValue = {
-  state: AuthState
-  signIn: (email: string, password: string) => Promise<string | null>
-  signOut: () => Promise<void>
-  patchCurrentUserLocally: (patch: Partial<CurrentUser>) => void
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null)
+import { AuthContext, type AuthState, type SignedOutReason } from './useAuth'
 
 // One Supabase client per page; effects can run twice (StrictMode) and must reuse it.
 let supabaseClient: SupabaseClient | null = null
@@ -51,12 +35,6 @@ function hasStoredSession(config: AuthConfig) {
   } catch {
     return false
   }
-}
-
-export function useAuth() {
-  const ctx = use(AuthContext)
-  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>')
-  return ctx
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

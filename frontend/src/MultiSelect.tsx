@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { twMerge } from 'tailwind-merge'
 import { ChevronIcon } from './icons'
 import { Spinner } from './Skeleton'
+import { formControlButtonClassName } from './ui/FormControls'
 
 export type Option<T extends string> = {
   value: T
@@ -17,6 +19,7 @@ type Props<T extends string> = {
   placeholder?: string
   disabled?: boolean
   pending?: boolean
+  className?: string
 }
 
 export function MultiSelect<T extends string>({
@@ -27,6 +30,7 @@ export function MultiSelect<T extends string>({
   placeholder = 'None',
   disabled,
   pending,
+  className,
 }: Props<T>) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -59,28 +63,43 @@ export function MultiSelect<T extends string>({
   }
 
   return (
-    <div className="multi-select" ref={rootRef} aria-busy={pending || undefined}>
+    <div className={twMerge('relative min-w-0', className)} ref={rootRef} aria-busy={pending || undefined}>
       <button
         ref={buttonRef}
         type="button"
-        className="select-button"
+        className={twMerge(
+          formControlButtonClassName,
+          'group/select flex w-full items-center justify-between gap-2 text-left disabled:opacity-50 not-disabled:hover:border-ink',
+        )}
         aria-label={`${label}: ${selected.map((o) => o.label).join(', ') || placeholder}`}
         aria-expanded={open}
         aria-controls={panelId}
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className={selected.length ? undefined : 'muted'}>
+        <span className={twMerge('truncate', !selected.length && 'text-gray-500')}>
           {selected.map((o) => o.label).join(', ') || placeholder}
         </span>
-        {pending ? <Spinner /> : <ChevronIcon />}
+        {pending ? (
+          <Spinner />
+        ) : (
+          <ChevronIcon className="flex-none rotate-180 transition-[rotate] duration-150 group-aria-expanded/select:rotate-0" />
+        )}
       </button>
       {open && (
-        <fieldset className="multi-select-panel" id={panelId}>
+        <fieldset
+          className="absolute inset-x-0 top-[calc(100%+0.25rem)] z-10 flex min-w-64 flex-col border border-ink bg-white p-1.5 shadow-[4px_4px_0_var(--color-ink)]"
+          id={panelId}
+        >
           <legend className="sr-only">{label}</legend>
           {options.map((o) => (
-            <label key={o.value} className="multi-select-option" data-disabled={o.disabled || undefined}>
+            <label
+              key={o.value}
+              className="flex cursor-pointer items-start gap-2.5 p-2 text-[0.9375rem] hover:bg-gray-100 data-disabled:cursor-default data-disabled:opacity-60"
+              data-disabled={o.disabled || undefined}
+            >
               <input
+                className="mt-1 accent-blue"
                 type="checkbox"
                 checked={value.includes(o.value)}
                 disabled={o.disabled || pending}
@@ -88,7 +107,7 @@ export function MultiSelect<T extends string>({
               />
               <span>
                 {o.label}
-                {o.description && <span className="muted small"> — {o.description}</span>}
+                {o.description && <span className="text-sm text-gray-500"> — {o.description}</span>}
               </span>
             </label>
           ))}
