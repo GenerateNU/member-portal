@@ -1,0 +1,21 @@
+{
+  "printWidth": 100,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "api/openapi.json",
+    "**/api/gen/**",
+    "**/worker-configuration.d.ts",
+    "**/*.md",
+    "**/*.toml"
+  ],
+  "overrides": [
+    {
+      "files": ["frontend/**"],
+      "options": { "semi": false, "singleQuote": true, "printWidth": 120 }
+    },
+    {
+      "files": ["**/*.jsonc"],
+      "options": { "trailingComma": "none" }
+    }
+  ]
+}
