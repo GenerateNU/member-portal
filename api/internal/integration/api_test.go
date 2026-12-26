@@ -293,6 +293,55 @@ func TestSetRole(t *testing.T) {
 	request(t, adminEmail, http.MethodPut, userPath(999999, "/role"), `{"role":"director"}`, http.StatusNotFound, nil)
 }
 
+func TestCannotEditSomeoneRankedAbove(t *testing.T) {
+	const editor = "rank-editor@generatenu.test"
+	editorID := signIn(t, editor).ID
+	for _, c := range []string{"edit_roles", "edit_account_expiry", "grant_any_capability"} {
+		request(t, adminEmail, http.MethodPut, userPath(editorID, "/grants"), fmt.Sprintf(`{"capability":%q}`, c), http.StatusOK, nil)
+	}
+	request(t, adminEmail, http.MethodPut, userPath(editorID, "/role"), `{"role":"chief"}`, http.StatusOK, nil)
+
+	edits := []struct{ method, path, body string }{
+		{http.MethodPut, "/role", `{"role":"lead"}`},
+		{http.MethodPut, "/expiry", `{"expiresAt":null}`},
+		{http.MethodPut, "/grants", `{"capability":"finance_dashboard"}`},
+		{http.MethodPut, "/capabilities/finance_dashboard", `{"modifiers":[]}`},
+		{http.MethodDelete, "/grants?capability=finance_dashboard", ""},
+	}
+	for _, c := range []struct {
+		role    string
+		allowed bool
+	}{
+		{"executive_director", false}, {"director", false}, {"chief", true}, {"lead", true}, {"member", true},
+	} {
+		id := signIn(t, "ranked-"+c.role+"@generatenu.test").ID
+		for _, edit := range edits {
+			// Each edit starts from the role under test, since one of them changes it.
+			request(t, adminEmail, http.MethodPut, userPath(id, "/role"), fmt.Sprintf(`{"role":%q}`, c.role), http.StatusOK, nil)
+			want := http.StatusForbidden
+			if c.allowed {
+				want = http.StatusOK
+				if edit.method == http.MethodDelete {
+					want = http.StatusNoContent
+				}
+			}
+			request(t, editor, edit.method, userPath(id, edit.path), edit.body, want, nil)
+		}
+	}
+}
+
+func TestCannotGiveARoleAboveYourOwn(t *testing.T) {
+	const editor = "role-giver@generatenu.test"
+	editorID := signIn(t, editor).ID
+	targetID := signIn(t, "role-receiver@generatenu.test").ID
+	request(t, adminEmail, http.MethodPut, userPath(editorID, "/grants"), `{"capability":"edit_roles"}`, http.StatusOK, nil)
+	request(t, adminEmail, http.MethodPut, userPath(editorID, "/role"), `{"role":"lead"}`, http.StatusOK, nil)
+
+	request(t, editor, http.MethodPut, userPath(targetID, "/role"), `{"role":"chief"}`, http.StatusForbidden, nil)
+	request(t, editor, http.MethodPut, userPath(editorID, "/role"), `{"role":"chief"}`, http.StatusForbidden, nil)
+	request(t, editor, http.MethodPut, userPath(targetID, "/role"), `{"role":"lead"}`, http.StatusOK, nil)
+}
+
 func TestMemberSearchToleratesTypos(t *testing.T) {
 	const email = "search@generatenu.test"
 	id := signIn(t, email).ID

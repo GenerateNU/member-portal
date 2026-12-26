@@ -43,7 +43,8 @@ Access is granted per user as capabilities (e.g. `finance_dashboard`) with optio
 - A requirement is a capability (`capability.FinanceDashboard`) or a capability with a modifier (`capability.FinanceDashboard.WithModifier(capability.ManageClaims)`). Guard routes with `middleware.WithCapability(op, req)` / `middleware.WithAnyCapability(op, reqs...)`, check inside handlers with `h.requireCapability(ctx, req)`, or test a set with `set.Has(req)`.
 - Only `access_admin` and `grant_any_capability` can grant or revoke capabilities, and either can grant or revoke any of them. Holding a capability does not let you hand it on.
 - Expired accounts (`users.expires_at`) hold no capabilities. `edit_account_expiry` sets the date, but nobody can change their own.
-- Roles (`users.role`: member, lead, chief, director, executive director) are titles only and grant nothing. `edit_roles` sets them.
+- Roles (`users.role`: member, lead, chief, director, executive director) grant no capabilities. `edit_roles` sets them.
+- Roles do rank people, in that order. Nobody can edit a member ranked above them (role, expiry or capabilities) or give anyone a role above their own; members of equal rank can edit each other. `access_admin` is exempt. New edit endpoints must call `h.requireCanEdit(ctx, userID)`.
 - `ALWAYS_ADMIN_EMAILS` (comma-separated emails, set in the environment, not the database) always hold `access_admin` and are the only accounts that never expire: they can't be given an expiry, and any stray `expires_at` on them is ignored. Members granted `access_admin` or `grant_any_capability` can expire like anyone else.
 
 ## Database

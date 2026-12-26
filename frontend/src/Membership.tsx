@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { errorMessage, setAccountExpiryMutation, setRoleMutation, type User } from './api/client'
 import { dateInputValue, startOfLocalDay } from './dates'
 import { useRefetchMember } from './hooks/useRefetchMember'
-import { ROLE_LABELS, ROLES_IN_RANK_ORDER } from './roles'
+import { ROLE_LABELS, type Role } from './roles'
 import { Select } from './Select'
 import { Button } from './ui/Button'
 import { ErrorText } from './ui/ErrorText'
@@ -11,7 +11,7 @@ import { Input } from './ui/FormControls'
 
 const membershipFieldClassName = 'flex max-w-md flex-col gap-2'
 
-export function RoleSelect({ user }: { user: User }) {
+export function RoleSelect({ user, roles }: { user: User; roles: Role[] }) {
   const refetchMember = useRefetchMember(user.id)
   const setRole = useMutation({ ...setRoleMutation(), onSuccess: refetchMember })
   const shownRole = setRole.isPending ? setRole.variables.body.role : user.role
@@ -22,7 +22,7 @@ export function RoleSelect({ user }: { user: User }) {
         label="Role"
         value={shownRole}
         pending={setRole.isPending}
-        options={ROLES_IN_RANK_ORDER.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
+        options={roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
         onChange={(role) => setRole.mutate({ path: { userId: user.id }, body: { role } })}
       />
       {setRole.error && <ErrorText role="alert">{errorMessage(setRole.error)}</ErrorText>}

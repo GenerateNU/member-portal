@@ -44,7 +44,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/expiry",
 		Summary:     "Set or clear when a user's account expires",
-		Description: "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. " + whoseExpiryIsFixedNote,
+		Description: "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. " + whoseExpiryIsFixedNote + " " + outrankedNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
 	}, capability.AccessAdmin, capability.EditAccountExpiry), h.setAccountExpiry)
@@ -54,7 +54,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/role",
 		Summary:     "Set a user's role",
-		Description: "A role is a title only: it grants no capabilities.",
+		Description: "A role grants no capabilities, but it ranks people. " + outrankedNote + " Nor can you give anyone a role above yours.",
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound},
 	}, capability.AccessAdmin, capability.EditRoles), h.setRole)
@@ -161,6 +161,9 @@ func (h *handlers) setAccountExpiry(ctx context.Context, in *ExpiryInput) (*User
 	if in.UserID == me.ID {
 		return nil, huma.Error403Forbidden("you can't change your own account expiry")
 	}
+	if err := h.requireCanEdit(ctx, in.UserID); err != nil {
+		return nil, err
+	}
 	target, err := h.userByID(ctx, in.UserID)
 	if err != nil {
 		return nil, err
@@ -195,6 +198,12 @@ type RoleInput struct {
 }
 
 func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, error) {
+	if err := h.requireCanEdit(ctx, in.UserID); err != nil {
+		return nil, err
+	}
+	if err := h.requireRole(ctx, in.Body.Role, "you can't give someone a role that ranks above yours"); err != nil {
+		return nil, err
+	}
 	ok, err := h.deps.Store.SetRole(ctx, in.UserID, in.Body.Role)
 	return h.updatedUser(ctx, in.UserID, ok, err)
 }
