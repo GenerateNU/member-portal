@@ -154,13 +154,16 @@ export function Members() {
   )
 }
 
-function useDebounced(value: string, delay: number): string {
-  const [settled, setSettled] = useState(value)
+function useDebounced(value: string, delayMs: number): string {
+  const [debouncedValue, setDebouncedValue] = useState(value)
+  const isCleared = value === ''
+
   useEffect(() => {
-    const id = setTimeout(() => setSettled(value), value ? delay : 0)
-    return () => clearTimeout(id)
-  }, [value, delay])
-  return value ? settled : ''
+    const timeoutId = setTimeout(() => setDebouncedValue(value), isCleared ? 0 : delayMs)
+    return () => clearTimeout(timeoutId)
+  }, [value, isCleared, delayMs])
+
+  return isCleared ? '' : debouncedValue
 }
 
 const SKELETON_WIDTHS = ['9rem', '7rem', '10rem', '8rem']
