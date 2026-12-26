@@ -46,22 +46,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signingOut = useRef(false)
   const loadedSessionUserId = useRef<string | null>(null)
 
-  const showSignedOut = useCallback((config: AuthConfig) => {
-    const reason: SignedOutReason | undefined = signingOut.current
-      ? 'signed-out'
-      : hadSession.current
-        ? 'expired'
-        : undefined
-    hadSession.current = false
-    signingOut.current = false
-    loadedSessionUserId.current = null
-    // Don't let the next user see this one's cached data.
-    queryClient.clear()
-    // Clearing a rejected session fires SIGNED_OUT afterwards; keep the reason we already have.
-    setState((prev) =>
-      prev.status === 'signed-out' && !reason ? prev : { status: 'signed-out', config, reason },
-    )
-  }, [queryClient])
+  const showSignedOut = useCallback(
+    (config: AuthConfig) => {
+      const reason: SignedOutReason | undefined = signingOut.current
+        ? 'signed-out'
+        : hadSession.current
+          ? 'expired'
+          : undefined
+      hadSession.current = false
+      signingOut.current = false
+      loadedSessionUserId.current = null
+      // Don't let the next user see this one's cached data.
+      queryClient.clear()
+      // Clearing a rejected session fires SIGNED_OUT afterwards; keep the reason we already have.
+      setState((prev) => (prev.status === 'signed-out' && !reason ? prev : { status: 'signed-out', config, reason }))
+    },
+    [queryClient],
+  )
 
   const endRejectedSession = useCallback(
     (config: AuthConfig) => {
@@ -145,6 +146,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState((prev) => (prev.status === 'signed-in' ? { ...prev, user: { ...prev.user, ...patch } } : prev))
   }, [])
 
-  const value = useMemo(() => ({ state, signIn, signOut, patchCurrentUserLocally }), [state, signIn, signOut, patchCurrentUserLocally])
+  const value = useMemo(
+    () => ({ state, signIn, signOut, patchCurrentUserLocally }),
+    [state, signIn, signOut, patchCurrentUserLocally],
+  )
   return <AuthContext value={value}>{children}</AuthContext>
 }

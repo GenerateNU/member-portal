@@ -38,7 +38,9 @@ export function MemberProfile() {
           <PageHeading>Can't load this profile</PageHeading>
           <p className="text-sm text-red-700">{errorMessage(query.error)}</p>
           <p>
-            <Link to="/members" className={textLinkClassName}>Back to members</Link>
+            <Link to="/members" className={textLinkClassName}>
+              Back to members
+            </Link>
           </p>
         </Card>
       </Page>
@@ -83,8 +85,8 @@ export function MemberProfile() {
         <SectionHeading>Access</SectionHeading>
         {user.expired && (
           <Notice>
-            This account expired on {new Date(user.expiresAt!).toLocaleDateString()}, so none of this counts until
-            it is renewed.
+            This account expired on {new Date(user.expiresAt!).toLocaleDateString()}, so none of this counts until it is
+            renewed.
           </Notice>
         )}
         {canGrant ? (

@@ -56,8 +56,14 @@ export function Login() {
           Sign in
         </Button>
         <p className="text-sm text-gray-500">
-          No account? <a className={textLinkClassName} href={`${config.portalUrl}/signup`}>Sign up on the portal</a> ·{' '}
-          <a className={textLinkClassName} href={`${config.portalUrl}/forgot-password`}>Forgot password</a>
+          No account?{' '}
+          <a className={textLinkClassName} href={`${config.portalUrl}/signup`}>
+            Sign up on the portal
+          </a>{' '}
+          ·{' '}
+          <a className={textLinkClassName} href={`${config.portalUrl}/forgot-password`}>
+            Forgot password
+          </a>
         </p>
       </form>
     </Card>

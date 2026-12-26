@@ -1,0 +1,277 @@
+//go:build integration
+
+package integration
+
+import (
+	"context"
+	"crypto/md5"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+
+	"github.com/GenerateNU/member-portal/api/internal/auth"
+	"github.com/GenerateNU/member-portal/api/internal/config"
+	"github.com/GenerateNU/member-portal/api/internal/db"
+	"github.com/GenerateNU/member-portal/api/internal/server"
+	"github.com/GenerateNU/member-portal/api/internal/store"
+)
+
+const adminEmail = "admin@generatenu.test"
+
+var (
+	app      *fiber.App
+	database *db.DB
+)
+
+type emailAsTokenAuthenticator struct{}
+
+func (emailAsTokenAuthenticator) Authenticate(_ context.Context, authorization string) (*auth.User, error) {
+	email, ok := strings.CutPrefix(authorization, "Bearer ")
+	if !ok {
+		return nil, auth.ErrInvalidToken
+	}
+	return &auth.User{SupabaseID: supabaseIDForEmail(email), Email: email}, nil
+}
+
+func supabaseIDForEmail(email string) string {
+	return fmt.Sprintf("%x", md5.Sum([]byte(email)))
+}
+
+func TestMain(m *testing.M) {
+	code, err := runWithDatabase(m)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	os.Exit(code)
+}
+
+func runWithDatabase(m *testing.M) (int, error) {
+	dir, err := os.MkdirTemp("", "member-portal-integration-")
+	if err != nil {
+		return 0, err
+	}
+	defer os.RemoveAll(dir)
+
+	port, err := freePort()
+	if err != nil {
+		return 0, err
+	}
+	ctx := context.Background()
+	database, err = db.Open(ctx, config.Config{TestMode: true, LocalDBDir: dir, LocalDBPort: port})
+	if err != nil {
+		return 0, err
+	}
+	defer database.Close()
+	if err := database.ApplyPendingMigrations(ctx); err != nil {
+		return 0, err
+	}
+
+	app, _ = server.New(server.Deps{
+		Config: config.Config{AlwaysAdminEmails: []string{adminEmail}},
+		Store:  store.New(database.Pool),
+		Auth:   emailAsTokenAuthenticator{},
+	})
+	return m.Run(), nil
+}
+
+func freePort() (uint32, error) {
+	listener, err := net.Listen("tcp", "localhost:0")
+	if err != nil {
+		return 0, err
+	}
+	defer listener.Close()
+	addr, ok := listener.Addr().(*net.TCPAddr)
+	if !ok {
+		return 0, errors.New("listener has no TCP address")
+	}
+	return uint32(addr.Port), nil
+}
+
+func request(t *testing.T, email, method, path, body string, wantStatus int, out any) {
+	t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if email != "" {
+		req.Header.Set("Authorization", "Bearer "+email)
+	}
+	res, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer res.Body.Close()
+	data, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != wantStatus {
+		t.Fatalf("%s %s = %d, want %d: %s", method, path, res.StatusCode, wantStatus, data)
+	}
+	if out != nil {
+		if err := json.Unmarshal(data, out); err != nil {
+			t.Fatalf("%s %s returned invalid JSON: %v", method, path, err)
+		}
+	}
+}
+
+type member struct {
+	ID            int64      `json:"id"`
+	PreferredName string     `json:"preferredName"`
+	Role          string     `json:"role"`
+	ExpiresAt     *time.Time `json:"expiresAt"`
+	Expired       bool       `json:"expired"`
+	Capabilities  []struct {
+		Capability string   `json:"capability"`
+		Modifiers  []string `json:"modifiers"`
+	} `json:"capabilities"`
+}
+
+func signIn(t *testing.T, email string) member {
+	t.Helper()
+	var m member
+	request(t, email, http.MethodGet, "/api/me", "", http.StatusOK, &m)
+	return m
+}
+
+func userPath(id int64, suffix string) string {
+	return fmt.Sprintf("/api/users/%d%s", id, suffix)
+}
+
+func TestHealthReportsDatabase(t *testing.T) {
+	var health struct{ Status, Database string }
+	request(t, "", http.MethodGet, "/api/health", "", http.StatusOK, &health)
+	if health.Status != "ok" || health.Database != "ok" {
+		t.Errorf("health = %+v, want ok/ok", health)
+	}
+}
+
+func TestMigrationsAreIdempotent(t *testing.T) {
+	if err := database.ApplyPendingMigrations(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSignInIsRequired(t *testing.T) {
+	request(t, "", http.MethodGet, "/api/me", "", http.StatusUnauthorized, nil)
+	request(t, "", http.MethodGet, "/api/users", "", http.StatusUnauthorized, nil)
+}
+
+func TestSignInKeepsOneUserAndPreferredName(t *testing.T) {
+	const email = "preferred-name@generatenu.test"
+	first := signIn(t, email)
+	request(t, email, http.MethodPut, "/api/me/preferred-name", `{"preferredName":" Ada "}`, http.StatusNoContent, nil)
+	second := signIn(t, email)
+	if second.ID != first.ID {
+		t.Errorf("second sign-in got user %d, want %d", second.ID, first.ID)
+	}
+	if second.PreferredName != "Ada" {
+		t.Errorf("preferredName = %q, want Ada", second.PreferredName)
+	}
+}
+
+func TestMemberWithoutCapabilitiesIsForbidden(t *testing.T) {
+	const email = "no-capabilities@generatenu.test"
+	me := signIn(t, email)
+	request(t, email, http.MethodGet, "/api/users", "", http.StatusForbidden, nil)
+	request(t, email, http.MethodPut, userPath(me.ID, "/grants"), `{"capability":"access_admin"}`, http.StatusForbidden, nil)
+	request(t, email, http.MethodPut, userPath(me.ID, "/role"), `{"role":"director"}`, http.StatusForbidden, nil)
+}
+
+func TestGrantAndRevokeCapability(t *testing.T) {
+	const email = "grants@generatenu.test"
+	id := signIn(t, email).ID
+	grants := userPath(id, "/grants")
+
+	request(t, adminEmail, http.MethodPut, grants, `{"capability":"finance_dashboard","modifier":"create_claims"}`, http.StatusUnprocessableEntity, nil)
+	request(t, adminEmail, http.MethodPut, grants, `{"capability":"finance_dashboard"}`, http.StatusOK, nil)
+	request(t, adminEmail, http.MethodPut, grants, `{"capability":"finance_dashboard","modifier":"create_claims"}`, http.StatusOK, nil)
+
+	held := signIn(t, email).Capabilities
+	if len(held) != 1 || held[0].Capability != "finance_dashboard" || len(held[0].Modifiers) != 1 || held[0].Modifiers[0] != "create_claims" {
+		t.Fatalf("capabilities = %+v, want finance_dashboard with create_claims", held)
+	}
+
+	request(t, adminEmail, http.MethodDelete, grants+"?capability=finance_dashboard", "", http.StatusNoContent, nil)
+	request(t, adminEmail, http.MethodDelete, grants+"?capability=finance_dashboard", "", http.StatusNotFound, nil)
+	if held := signIn(t, email).Capabilities; len(held) != 0 {
+		t.Errorf("capabilities after revoke = %+v, want none", held)
+	}
+
+	var history struct {
+		Events []struct{ Action string }
+	}
+	request(t, adminEmail, http.MethodGet, userPath(id, "/capability-history"), "", http.StatusOK, &history)
+	var actions []string
+	for _, event := range history.Events {
+		actions = append(actions, event.Action)
+	}
+	if got := strings.Join(actions, ","); got != "revoked,revoked,granted,granted" {
+		t.Errorf("history = %s, want revoked,revoked,granted,granted", got)
+	}
+}
+
+func TestExpiredAccountHoldsNoCapabilities(t *testing.T) {
+	const email = "expired@generatenu.test"
+	id := signIn(t, email).ID
+	request(t, adminEmail, http.MethodPut, userPath(id, "/grants"), `{"capability":"edit_roles"}`, http.StatusOK, nil)
+	request(t, email, http.MethodGet, "/api/users", "", http.StatusOK, nil)
+
+	request(t, adminEmail, http.MethodPut, userPath(id, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusOK, nil)
+	if me := signIn(t, email); !me.Expired || len(me.Capabilities) != 0 {
+		t.Errorf("expired = %t with capabilities %+v, want expired with none", me.Expired, me.Capabilities)
+	}
+	request(t, email, http.MethodGet, "/api/users", "", http.StatusForbidden, nil)
+}
+
+func TestOnlyAlwaysAdminsAreExemptFromExpiry(t *testing.T) {
+	const email = "new-admin@generatenu.test"
+	alwaysAdminID := signIn(t, adminEmail).ID
+	id := signIn(t, email).ID
+	request(t, adminEmail, http.MethodPut, userPath(id, "/grants"), `{"capability":"access_admin"}`, http.StatusOK, nil)
+
+	request(t, email, http.MethodPut, userPath(alwaysAdminID, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusUnprocessableEntity, nil)
+	if me := signIn(t, adminEmail); me.Expired || me.ExpiresAt != nil {
+		t.Errorf("always-admin expired = %t, expiresAt = %v, want no expiry", me.Expired, me.ExpiresAt)
+	}
+
+	request(t, adminEmail, http.MethodPut, userPath(id, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusOK, nil)
+	if me := signIn(t, email); !me.Expired || len(me.Capabilities) != 0 {
+		t.Errorf("granted admin expired = %t with capabilities %+v, want expired with none", me.Expired, me.Capabilities)
+	}
+}
+
+func TestSetRole(t *testing.T) {
+	const email = "role@generatenu.test"
+	id := signIn(t, email).ID
+	request(t, adminEmail, http.MethodPut, userPath(id, "/role"), `{"role":"director"}`, http.StatusOK, nil)
+	request(t, adminEmail, http.MethodPut, userPath(id, "/role"), `{"role":"emperor"}`, http.StatusUnprocessableEntity, nil)
+	if role := signIn(t, email).Role; role != "director" {
+		t.Errorf("role = %q, want director", role)
+	}
+	request(t, adminEmail, http.MethodPut, userPath(999999, "/role"), `{"role":"director"}`, http.StatusNotFound, nil)
+}
+
+func TestMemberSearchToleratesTypos(t *testing.T) {
+	const email = "search@generatenu.test"
+	id := signIn(t, email).ID
+	request(t, email, http.MethodPut, "/api/me/preferred-name", `{"preferredName":"Katherine"}`, http.StatusNoContent, nil)
+	for _, query := range []string{"kather", "kathrine"} {
+		var page struct{ Users []member }
+		request(t, adminEmail, http.MethodGet, "/api/users?q="+query, "", http.StatusOK, &page)
+		if len(page.Users) != 1 || page.Users[0].ID != id {
+			t.Errorf("search %q = %+v, want only user %d", query, page.Users, id)
+		}
+	}
+}

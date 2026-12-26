@@ -77,7 +77,9 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
       setCapability.mutateAsync({ path: { userId, capability: c }, body: { modifiers } }),
     )
   const remove = (c: Capability) =>
-    applyChange(c, { kind: 'remove' }, () => revokeCapability.mutateAsync({ path: { userId }, query: { capability: c } }))
+    applyChange(c, { kind: 'remove' }, () =>
+      revokeCapability.mutateAsync({ path: { userId }, query: { capability: c } }),
+    )
 
   const addable = catalog.definitions.filter((d) => !held.some((h) => h.capability === d.name))
   const adding = addable.find((a) => pending[a.name]?.kind === 'add')?.name

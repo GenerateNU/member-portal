@@ -55,7 +55,12 @@ export function Spinner({ size = 16, className }: { size?: number; className?: s
 
 export function SkeletonGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="transition-opacity delay-150 duration-200 starting:opacity-0" role="status" aria-label={label} aria-busy="true">
+    <div
+      className="transition-opacity delay-150 duration-200 starting:opacity-0"
+      role="status"
+      aria-label={label}
+      aria-busy="true"
+    >
       {children}
     </div>
   )

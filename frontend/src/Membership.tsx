@@ -67,15 +67,18 @@ export function AccountExpiryEditor({ user }: { user: User }) {
   })
   const savedDate = user.expiresAt ? dateInputValue(user.expiresAt) : ''
   const date = draft ?? savedDate
-  const save = (expiresAt: string | null) =>
-    setExpiry.mutate({ path: { userId: user.id }, body: { expiresAt } })
+  const save = (expiresAt: string | null) => setExpiry.mutate({ path: { userId: user.id }, body: { expiresAt } })
 
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!date) return
     const expiresAt = startOfLocalDay(date)
     const expiresNow = new Date(expiresAt) <= new Date()
-    if (expiresNow && !window.confirm('This date is not in the future, so the account will lose all its access now. Expire it?')) return
+    if (
+      expiresNow &&
+      !window.confirm('This date is not in the future, so the account will lose all its access now. Expire it?')
+    )
+      return
     save(expiresAt)
   }
 

@@ -57,7 +57,10 @@ export function MyProfile() {
             {profile.graduation_year ? <Detail term="Graduation">{profile.graduation_year}</Detail> : null}
             {profile.github_username && (
               <Detail term="GitHub">
-                <a className={textLinkClassName} href={`https://github.com/${encodeURIComponent(profile.github_username)}`}>
+                <a
+                  className={textLinkClassName}
+                  href={`https://github.com/${encodeURIComponent(profile.github_username)}`}
+                >
                   {profile.github_username}
                 </a>
               </Detail>
@@ -65,13 +68,21 @@ export function MyProfile() {
           </DetailList>
         ) : (
           <Notice>
-            Your portal profile isn't set up yet. <a className={textLinkClassName} href={config.portalUrl}>Finish it on the portal</a>.
+            Your portal profile isn't set up yet.{' '}
+            <a className={textLinkClassName} href={config.portalUrl}>
+              Finish it on the portal
+            </a>
+            .
           </Notice>
         )}
 
         {profile && (
           <p className="text-sm text-gray-500">
-            To change these details, edit your profile on <a className={textLinkClassName} href={config.portalUrl}>the Generate portal</a>.
+            To change these details, edit your profile on{' '}
+            <a className={textLinkClassName} href={config.portalUrl}>
+              the Generate portal
+            </a>
+            .
           </p>
         )}
       </Card>
@@ -87,11 +98,7 @@ export function MyProfile() {
             maxLength={100}
             aria-label="Preferred name"
           />
-          <Button
-            type="submit"
-            busy={save.isPending}
-            disabled={preferred.trim() === (user.preferredName ?? '')}
-          >
+          <Button type="submit" busy={save.isPending} disabled={preferred.trim() === (user.preferredName ?? '')}>
             Save
           </Button>
         </form>
@@ -102,8 +109,8 @@ export function MyProfile() {
         <SectionHeading>Access</SectionHeading>
         {user.expired ? (
           <Notice>
-            Your account expired on {new Date(user.expiresAt!).toLocaleDateString()}, so it has no access. Ask an
-            admin to renew it.
+            Your account expired on {new Date(user.expiresAt!).toLocaleDateString()}, so it has no access. Ask an admin
+            to renew it.
           </Notice>
         ) : (
           user.expiresAt && (
