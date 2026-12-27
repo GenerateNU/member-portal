@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router'
 import { useAuth } from './useAuth'
 import { Brand } from './Brand'
@@ -8,6 +9,7 @@ import { MyProfile } from './pages/MyProfile'
 import { MemberProfile } from './pages/MemberProfile'
 import { Sidebar } from './Sidebar'
 import { Card } from './ui/Card'
+import { ErrorMessage } from './ui/ErrorMessage'
 import { PageHeading } from './ui/Heading'
 import { darkDotGridClassName } from './ui/sharedClassNames'
 
@@ -99,7 +101,7 @@ function SignedOutLayout() {
 
 function FullPageLoader() {
   return (
-    <main className="grid min-h-dvh place-items-center p-6">
+    <FullPage>
       <span role="status" aria-label="Loading">
         <img
           className="animate-spin motion-reduce:animate-none"
@@ -109,21 +111,25 @@ function FullPageLoader() {
           height={40}
         />
       </span>
-    </main>
+    </FullPage>
   )
 }
 
 function LoadError({ message }: { message: string }) {
   return (
-    <main className="grid min-h-dvh place-items-center p-6">
+    <FullPage>
       <Card className="max-w-176">
         <Brand />
         <PageHeading>Can't load the portal</PageHeading>
-        <p className="text-sm text-red-700">{message}</p>
-        <p className="text-gray-500">
+        <ErrorMessage error={message} />
+        <p className="text-muted">
           Is the API running? Start everything with <code className="font-mono text-sm">bun run dev</code>.
         </p>
       </Card>
-    </main>
+    </FullPage>
   )
+}
+
+function FullPage({ children }: { children: ReactNode }) {
+  return <main className="grid min-h-dvh place-items-center p-6">{children}</main>
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import { twMerge } from 'tailwind-merge'
 import { useAuth } from './useAuth'
@@ -6,6 +6,7 @@ import { Avatar } from './Avatar'
 import { Brand } from './Brand'
 import { currentUserDisplayName } from './names'
 import { canManageUsers } from './capabilities'
+import { usePopover } from './hooks/usePopover'
 import { Spinner } from './Skeleton'
 import { ChevronIcon, HomeIcon, LogOutIcon, UserIcon, UsersIcon } from './icons'
 import { Chip } from './ui/Chip'
@@ -24,29 +25,9 @@ const userMenuItemClassName =
 
 export function Sidebar() {
   const { state, signOut } = useAuth()
-  const [menuOpen, setMenuOpen] = useState(false)
+  const { open: menuOpen, setOpen: setMenuOpen, rootRef, triggerRef } = usePopover()
   const [signingOut, setSigningOut] = useState(false)
-  const userRef = useRef<HTMLDivElement>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
   const menuId = useId()
-
-  useEffect(() => {
-    if (!menuOpen) return
-    function onPointerDown(e: PointerEvent) {
-      if (!userRef.current?.contains(e.target as Node)) setMenuOpen(false)
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key !== 'Escape') return
-      setMenuOpen(false)
-      buttonRef.current?.focus()
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [menuOpen])
 
   if (state.status !== 'signed-in') return null
   const { user, config, avatarUrl } = state
@@ -80,7 +61,7 @@ export function Sidebar() {
         )}
       </nav>
 
-      <div className="relative ml-auto md:mt-auto md:ml-0" ref={userRef}>
+      <div className="relative ml-auto md:mt-auto md:ml-0" ref={rootRef}>
         <div
           id={menuId}
           data-open={menuOpen || undefined}
@@ -116,7 +97,7 @@ export function Sidebar() {
         </div>
 
         <button
-          ref={buttonRef}
+          ref={triggerRef}
           className="group/profile flex items-center gap-2.5 overflow-hidden rounded-full p-1.5 text-left text-ink hover:bg-gray-100 aria-expanded:bg-gray-100 md:-mx-1.5 md:w-[calc(100%+0.75rem)] md:rounded-none"
           aria-expanded={menuOpen}
           aria-controls={menuId}

@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId } from 'react'
 import { twMerge } from 'tailwind-merge'
+import { usePopover } from './hooks/usePopover'
 import { ChevronIcon } from './icons'
 import { Spinner } from './Skeleton'
 import { formControlButtonClassName } from './ui/FormControls'
@@ -32,28 +33,8 @@ export function MultiSelect<T extends string>({
   pending,
   className,
 }: Props<T>) {
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
+  const { open, setOpen, rootRef, triggerRef } = usePopover()
   const panelId = useId()
-
-  useEffect(() => {
-    if (!open) return
-    function onPointerDown(e: PointerEvent) {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key !== 'Escape') return
-      setOpen(false)
-      buttonRef.current?.focus()
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
 
   const selected = options.filter((o) => value.includes(o.value))
 
@@ -65,7 +46,7 @@ export function MultiSelect<T extends string>({
   return (
     <div className={twMerge('relative min-w-0', className)} ref={rootRef} aria-busy={pending || undefined}>
       <button
-        ref={buttonRef}
+        ref={triggerRef}
         type="button"
         className={twMerge(
           formControlButtonClassName,

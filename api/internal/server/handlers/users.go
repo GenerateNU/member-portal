@@ -106,17 +106,13 @@ type UserIDInput struct {
 type UserWithCapabilitiesOutput struct{ Body UserWithCapabilities }
 
 func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapabilitiesOutput, error) {
-	d, err := h.userWithCapabilities(ctx, in.UserID)
-	if err != nil {
-		return nil, err
-	}
-	return &UserWithCapabilitiesOutput{Body: d}, nil
+	return h.userWithCapabilities(ctx, in.UserID)
 }
 
 func (h *handlers) userByID(ctx context.Context, id int64) (store.User, error) {
 	u, err := h.deps.Store.GetUser(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return store.User{}, huma.Error404NotFound("user not found")
+		return store.User{}, errUserNotFound()
 	}
 	if err != nil {
 		return store.User{}, err
@@ -131,10 +127,10 @@ func (h *handlers) exemptAlwaysAdminFromExpiry(u store.User) store.User {
 	return u
 }
 
-func (h *handlers) userWithCapabilities(ctx context.Context, id int64) (UserWithCapabilities, error) {
+func (h *handlers) userWithCapabilities(ctx context.Context, id int64) (*UserWithCapabilitiesOutput, error) {
 	u, err := h.userByID(ctx, id)
 	if err != nil {
-		return UserWithCapabilities{}, err
+		return nil, err
 	}
 	grants := make([]capability.Permission, len(u.Grants))
 	for i, g := range u.Grants {
@@ -145,12 +141,13 @@ func (h *handlers) userWithCapabilities(ctx context.Context, id int64) (UserWith
 		email = *u.Email
 	}
 	isTestUser := h.deps.Config.TestMode && u.SupabaseID == auth.TestModeUser.SupabaseID
-	return UserWithCapabilities{User: u, Capabilities: h.deps.CapabilityLookup.CapabilitiesFromGrants(grants, u.Expired, email, isTestUser).Held()}, nil
+	held := h.deps.CapabilityLookup.CapabilitiesFromGrants(grants, u.Expired, email, isTestUser).Held()
+	return &UserWithCapabilitiesOutput{Body: UserWithCapabilities{User: u, Capabilities: held}}, nil
 }
 
 type ExpiryInput struct {
-	UserID int64 `path:"userId" minimum:"1"`
-	Body   struct {
+	UserIDInput
+	Body struct {
 		ExpiresAt *time.Time `json:"expiresAt" required:"true" nullable:"true" doc:"null: the account never expires. A time in the past expires it now."`
 	}
 }
@@ -172,13 +169,18 @@ func (h *handlers) setAccountExpiry(ctx context.Context, in *ExpiryInput) (*User
 		return nil, huma.Error422UnprocessableEntity("accounts listed in ALWAYS_ADMIN_EMAILS never expire")
 	}
 	ok, err := h.deps.Store.SetExpiry(ctx, in.UserID, in.Body.ExpiresAt)
+	return h.updatedUser(ctx, in.UserID, ok, err)
+}
+
+// updatedUser turns the result of a store update into the response: the user as they are now.
+func (h *handlers) updatedUser(ctx context.Context, id int64, found bool, err error) (*UserOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !ok {
-		return nil, huma.Error404NotFound("user not found")
+	if !found {
+		return nil, errUserNotFound()
 	}
-	u, err := h.userByID(ctx, in.UserID)
+	u, err := h.userByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -186,26 +188,18 @@ func (h *handlers) setAccountExpiry(ctx context.Context, in *ExpiryInput) (*User
 }
 
 type RoleInput struct {
-	UserID int64 `path:"userId" minimum:"1"`
-	Body   struct {
+	UserIDInput
+	Body struct {
 		Role role.Role `json:"role"`
 	}
 }
 
 func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, error) {
 	ok, err := h.deps.Store.SetRole(ctx, in.UserID, in.Body.Role)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, huma.Error404NotFound("user not found")
-	}
-	u, err := h.userByID(ctx, in.UserID)
-	if err != nil {
-		return nil, err
-	}
-	return &UserOutput{Body: u}, nil
+	return h.updatedUser(ctx, in.UserID, ok, err)
 }
+
+func errUserNotFound() error { return huma.Error404NotFound("user not found") }
 
 func (h *handlers) requireUserExists(ctx context.Context, id int64) error {
 	ok, err := h.deps.Store.UserExists(ctx, id)
@@ -213,7 +207,7 @@ func (h *handlers) requireUserExists(ctx context.Context, id int64) error {
 		return err
 	}
 	if !ok {
-		return huma.Error404NotFound("user not found")
+		return errUserNotFound()
 	}
 	return nil
 }

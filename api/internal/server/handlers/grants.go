@@ -59,7 +59,7 @@ func (h *handlers) registerGrants(api huma.API) {
 }
 
 type CapabilityHistoryInput struct {
-	UserID int64 `path:"userId" minimum:"1"`
+	UserIDInput
 	Before int64 `query:"before" minimum:"1" doc:"Only events older than this one: the previous page's nextBefore. Leave out for the newest."`
 	Limit  int   `query:"limit" minimum:"1" maximum:"100" default:"50" doc:"Page size."`
 }
@@ -99,16 +99,16 @@ type GrantRequest struct {
 }
 
 type GrantInput struct {
-	UserID int64 `path:"userId" minimum:"1"`
-	Body   GrantRequest
+	UserIDInput
+	Body GrantRequest
 }
 
 type GrantOutput struct{ Body store.Grant }
 
 func (h *handlers) grantCapability(ctx context.Context, in *GrantInput) (*GrantOutput, error) {
 	req := in.Body
-	if !capability.InList(req.Capability, req.Modifier) {
-		return nil, huma.Error422UnprocessableEntity(fmt.Sprintf("%s is not a modifier of %s", req.Modifier, req.Capability))
+	if err := requireInCatalog(req.Capability, req.Modifier); err != nil {
+		return nil, err
 	}
 	if err := h.requireUserExists(ctx, in.UserID); err != nil {
 		return nil, err
@@ -124,8 +124,7 @@ func (h *handlers) grantCapability(ctx context.Context, in *GrantInput) (*GrantO
 		}
 	}
 
-	me, _ := auth.UserFromContext(ctx)
-	g, err := h.deps.Store.AddGrant(ctx, in.UserID, req.Capability, req.Modifier, store.ChangedByMember(me.ID))
+	g, err := h.deps.Store.AddGrant(ctx, in.UserID, req.Capability, req.Modifier, changedByCaller(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +132,7 @@ func (h *handlers) grantCapability(ctx context.Context, in *GrantInput) (*GrantO
 }
 
 type SetCapabilityInput struct {
-	UserID     int64                 `path:"userId" minimum:"1"`
+	UserIDInput
 	Capability capability.Capability `path:"capability"`
 	Body       struct {
 		Modifiers []capability.Modifier `json:"modifiers" nullable:"false" doc:"The modifiers of the capability the user should hold. Empty for the capability alone."`
@@ -143,27 +142,22 @@ type SetCapabilityInput struct {
 func (h *handlers) setCapability(ctx context.Context, in *SetCapabilityInput) (*UserWithCapabilitiesOutput, error) {
 	c, want := in.Capability, in.Body.Modifiers
 	for _, m := range want {
-		if !capability.InList(c, m) {
-			return nil, huma.Error422UnprocessableEntity(fmt.Sprintf("%s is not a modifier of %s", m, c))
+		if err := requireInCatalog(c, m); err != nil {
+			return nil, err
 		}
 	}
 	if err := h.requireUserExists(ctx, in.UserID); err != nil {
 		return nil, err
 	}
 
-	me, _ := auth.UserFromContext(ctx)
-	if err := h.deps.Store.SetCapabilityModifiers(ctx, in.UserID, c, want, store.ChangedByMember(me.ID)); err != nil {
+	if err := h.deps.Store.SetCapabilityModifiers(ctx, in.UserID, c, want, changedByCaller(ctx)); err != nil {
 		return nil, err
 	}
-	d, err := h.userWithCapabilities(ctx, in.UserID)
-	if err != nil {
-		return nil, err
-	}
-	return &UserWithCapabilitiesOutput{Body: d}, nil
+	return h.userWithCapabilities(ctx, in.UserID)
 }
 
 type RevokeInput struct {
-	UserID     int64                 `path:"userId" minimum:"1"`
+	UserIDInput
 	Capability capability.Capability `query:"capability" required:"true"`
 	Modifier   capability.Modifier   `query:"modifier" doc:"Leave out to revoke the capability and all its modifiers."`
 }
@@ -172,8 +166,7 @@ func (h *handlers) revokeCapability(ctx context.Context, in *RevokeInput) (*stru
 	if err := h.requireUserExists(ctx, in.UserID); err != nil {
 		return nil, err
 	}
-	me, _ := auth.UserFromContext(ctx)
-	ok, err := h.deps.Store.DeleteGrant(ctx, in.UserID, in.Capability, in.Modifier, store.ChangedByMember(me.ID))
+	ok, err := h.deps.Store.DeleteGrant(ctx, in.UserID, in.Capability, in.Modifier, changedByCaller(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -181,4 +174,16 @@ func (h *handlers) revokeCapability(ctx context.Context, in *RevokeInput) (*stru
 		return nil, huma.Error404NotFound("the user does not have that grant")
 	}
 	return nil, nil
+}
+
+func requireInCatalog(c capability.Capability, m capability.Modifier) error {
+	if !capability.InList(c, m) {
+		return huma.Error422UnprocessableEntity(fmt.Sprintf("%s is not a modifier of %s", m, c))
+	}
+	return nil
+}
+
+func changedByCaller(ctx context.Context) store.ChangedBy {
+	me, _ := auth.UserFromContext(ctx)
+	return store.ChangedByMember(me.ID)
 }
