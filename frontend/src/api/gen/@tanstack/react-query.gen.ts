@@ -131,7 +131,7 @@ export const setPreferredNameMutation = (options?: Partial<Options<SetPreferredN
 export const listTeamsQueryKey = (options?: Options<ListTeamsData>) => createQueryKey('listTeams', options);
 
 /**
- * Every team, by name
+ * Every team, newest semester first, then by name
  *
  * Needs a capability that edits members, or a role of chief or above.
  */
@@ -151,7 +151,7 @@ export const listTeamsOptions = (options?: Options<ListTeamsData>) => queryOptio
 /**
  * Create a team
  *
- * Names are unique, ignoring case. Only chiefs and above, or holders of access_admin, can do this.
+ * Names are unique within a semester, ignoring case. Only chiefs and above, or holders of access_admin, can do this.
  */
 export const createTeamMutation = (options?: Partial<Options<CreateTeamData>>): UseMutationOptions<CreateTeamResponse, CreateTeamError, Options<CreateTeamData>> => {
     const mutationOptions: UseMutationOptions<CreateTeamResponse, CreateTeamError, Options<CreateTeamData>> = {

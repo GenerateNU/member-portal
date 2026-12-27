@@ -82,6 +82,8 @@ export type CreateTeamInputBody = {
      */
     readonly $schema?: string;
     name: string;
+    semester: 'spring' | 'fall';
+    year: number;
 };
 
 export type CurrentUser = {
@@ -311,6 +313,8 @@ export type Team = {
     readonly $schema?: string;
     id: number;
     name: string;
+    semester: 'spring' | 'fall';
+    year: number;
 };
 
 export type User = {
@@ -452,6 +456,8 @@ export type CapabilityHistoryPageWritable = {
 
 export type CreateTeamInputBodyWritable = {
     name: string;
+    semester: 'spring' | 'fall';
+    year: number;
 };
 
 export type CurrentUserWritable = {
@@ -586,6 +592,8 @@ export type SetTeamInputBodyWritable = {
 export type TeamWritable = {
     id: number;
     name: string;
+    semester: 'spring' | 'fall';
+    year: number;
 };
 
 export type UserWritable = {

@@ -13,6 +13,8 @@ export function usePopover() {
     }
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== 'Escape') return
+      // Otherwise Escape would also close a dialog that the popover is in.
+      e.preventDefault()
       setOpen(false)
       triggerRef.current?.focus()
     }

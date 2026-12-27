@@ -119,21 +119,14 @@ type User struct {
 const accountExpired = `(users.expires_at IS NOT NULL AND users.expires_at <= now())`
 
 const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, branch,
-	team_id, (SELECT name FROM teams WHERE teams.id = users.team_id), expires_at,
+	(SELECT json_build_object('id', id, 'name', name, 'semester', semester, 'year', year) FROM teams WHERE teams.id = users.team_id),
+	expires_at,
 	` + accountExpired + `, created_at`
 
 func scanUser(r pgx.CollectableRow) (User, error) {
 	u := User{Grants: []Grant{}}
-	var (
-		teamID   *int64
-		teamName *string
-	)
-	err := r.Scan(&u.ID, &u.SupabaseID, &u.Email, &u.NUID, &u.FullName, &u.PreferredName, &u.Role,
-		&u.Branch, &teamID, &teamName, &u.ExpiresAt, &u.Expired, &u.CreatedAt)
-	if teamID != nil && teamName != nil {
-		u.Team = &Team{ID: *teamID, Name: *teamName}
-	}
-	return u, err
+	return u, r.Scan(&u.ID, &u.SupabaseID, &u.Email, &u.NUID, &u.FullName, &u.PreferredName, &u.Role,
+		&u.Branch, &u.Team, &u.ExpiresAt, &u.Expired, &u.CreatedAt)
 }
 
 func (s *Store) GetUser(ctx context.Context, id int64) (User, error) {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/GenerateNU/member-portal/api/internal/semester"
 	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
@@ -17,7 +18,7 @@ func (h *handlers) registerTeams(api huma.API) {
 		OperationID: "list-teams",
 		Method:      http.MethodGet,
 		Path:        "/api/teams",
-		Summary:     "Every team, by name",
+		Summary:     "Every team, newest semester first, then by name",
 		Tags:        []string{"Teams"},
 		Description: memberViewersNote,
 		Errors:      []int{http.StatusForbidden},
@@ -28,7 +29,7 @@ func (h *handlers) registerTeams(api huma.API) {
 		Method:        http.MethodPost,
 		Path:          "/api/teams",
 		Summary:       "Create a team",
-		Description:   "Names are unique, ignoring case. " + chiefsOnlyNote,
+		Description:   "Names are unique within a semester, ignoring case. " + chiefsOnlyNote,
 		Tags:          []string{"Teams"},
 		DefaultStatus: http.StatusCreated,
 		Errors:        []int{http.StatusForbidden, http.StatusConflict, http.StatusUnprocessableEntity},
@@ -62,7 +63,9 @@ func (h *handlers) listTeams(ctx context.Context, _ *struct{}) (*TeamsOutput, er
 
 type CreateTeamInput struct {
 	Body struct {
-		Name string `json:"name" minLength:"1" maxLength:"100"`
+		Name     string            `json:"name" minLength:"1" maxLength:"100"`
+		Semester semester.Semester `json:"semester"`
+		Year     int               `json:"year" minimum:"2000" maximum:"2100"`
 	}
 }
 
@@ -76,7 +79,7 @@ func (h *handlers) createTeam(ctx context.Context, in *CreateTeamInput) (*TeamOu
 	if name == "" {
 		return nil, huma.Error422UnprocessableEntity("a team needs a name")
 	}
-	team, err := h.deps.Store.CreateTeam(ctx, name)
+	team, err := h.deps.Store.CreateTeam(ctx, name, in.Body.Semester, in.Body.Year)
 	if errors.Is(err, store.ErrTeamNameTaken) {
 		return nil, huma.Error409Conflict(err.Error())
 	}
