@@ -23,8 +23,11 @@ var memberEditors = []capability.Requirement{
 	capability.ManageBranches, capability.ManageTeams,
 }
 
+// allMemberViewers see expired accounts too. Being able to edit members is not enough for that.
+var allMemberViewers = []capability.Requirement{capability.AccessAdmin, capability.ViewAllMembers}
+
 // memberViewers includes the editors, so revoking view_members can't stop them finding the members they edit.
-var memberViewers = append([]capability.Requirement{capability.ViewMembers}, memberEditors...)
+var memberViewers = append([]capability.Requirement{capability.ViewMembers, capability.ViewAllMembers}, memberEditors...)
 
 func (h *handlers) registerUsers(api huma.API) {
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
@@ -82,7 +85,7 @@ type ListUsersInput struct {
 	Offset int    `query:"offset" minimum:"0" default:"0" doc:"How many users to skip: the previous page's nextOffset."`
 	Limit  int    `query:"limit" minimum:"1" maximum:"100" default:"20" doc:"Page size."`
 
-	IncludeExpired bool `query:"includeExpired" default:"false" doc:"List expired accounts too. Needs a capability that edits members."`
+	IncludeExpired bool `query:"includeExpired" default:"false" doc:"List expired accounts too. Needs access_admin or view_all_members."`
 }
 
 type UsersPage struct {
@@ -95,12 +98,12 @@ type UsersOutput struct {
 }
 
 func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOutput, error) {
-	managesMembers, err := h.callerManagesMembers(ctx)
+	held, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if in.IncludeExpired && !managesMembers {
-		return nil, missingCapability("to list expired accounts", memberEditors...)
+	if in.IncludeExpired && !held.HasAny(allMemberViewers...) {
+		return nil, missingCapability("to list expired accounts", allMemberViewers...)
 	}
 	users, more, err := h.deps.Store.ListUsers(ctx, store.ListUsersParams{
 		Query: in.Q, Offset: in.Offset, Limit: in.Limit,
@@ -111,7 +114,7 @@ func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOut
 	}
 	for i, u := range users {
 		users[i] = h.exemptAlwaysAdminFromExpiry(u)
-		if !managesMembers {
+		if !held.HasAny(memberEditors...) {
 			users[i] = withoutManagerFields(users[i])
 		}
 	}
@@ -138,7 +141,7 @@ type UserIDInput struct {
 type UserWithCapabilitiesOutput struct{ Body UserWithCapabilities }
 
 func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapabilitiesOutput, error) {
-	managesMembers, err := h.callerManagesMembers(ctx)
+	held, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -146,10 +149,10 @@ func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapab
 	if err != nil {
 		return nil, err
 	}
-	if !managesMembers {
-		if out.Body.Expired {
-			return nil, errUserNotFound()
-		}
+	if out.Body.Expired && !held.HasAny(allMemberViewers...) {
+		return nil, errUserNotFound()
+	}
+	if !held.HasAny(memberEditors...) {
 		out.Body.User = withoutManagerFields(out.Body.User)
 	}
 	return out, nil

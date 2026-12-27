@@ -1,11 +1,7 @@
 import type { CurrentUser, User } from './api/client'
 import { BRANCHES, type Branch } from './branches'
-import { canManageBranches, canManageUsers, holdsAnyCapability } from './capabilities'
+import { canManageBranches, holdsAnyCapability } from './capabilities'
 import { rolesEditableBy } from './roles'
-
-export function canViewMembers(me: CurrentUser) {
-  return holdsAnyCapability(me, 'view_members') || canManageUsers(me)
-}
 
 /** Everyone else can only edit members of their own branch. */
 export function canEditEveryBranch(me: CurrentUser) {

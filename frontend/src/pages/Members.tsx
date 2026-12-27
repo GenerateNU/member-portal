@@ -7,7 +7,7 @@ import { formatDate } from '../dates'
 import { useDebounced } from '../hooks/useDebounced'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import { SearchIcon, XIcon } from '../icons'
-import { canManageUsers } from '../capabilities'
+import { canViewAllMembers } from '../capabilities'
 import { MemberLink } from '../MemberLink'
 import { memberDisplayName } from '../names'
 import { ROLE_LABELS } from '../roles'
@@ -43,7 +43,7 @@ export function Members() {
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DELAY_MS)
 
   const [shown, setShown] = useState<Shown>('all')
-  const canSeeExpired = state.status === 'signed-in' && canManageUsers(state.user)
+  const canSeeExpired = state.status === 'signed-in' && canViewAllMembers(state.user)
 
   const query = {
     q: debouncedSearch || undefined,

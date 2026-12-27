@@ -41,7 +41,7 @@ export function holdsAnyCapability(user: CurrentUser, ...capabilities: Capabilit
   return user.capabilities.some((c) => capabilities.includes(c.capability))
 }
 
-/** Only they see expired accounts, NUIDs and grants. */
+/** Only they see NUIDs and grants. */
 export function canManageUsers(user: CurrentUser) {
   return holdsAnyCapability(
     user,
@@ -52,6 +52,15 @@ export function canManageUsers(user: CurrentUser) {
     'manage_branches',
     'manage_teams',
   )
+}
+
+/** Includes expired accounts, which being able to edit members does not. */
+export function canViewAllMembers(user: CurrentUser) {
+  return holdsAnyCapability(user, 'access_admin', 'view_all_members')
+}
+
+export function canViewMembers(user: CurrentUser) {
+  return holdsAnyCapability(user, 'view_members') || canViewAllMembers(user) || canManageUsers(user)
 }
 
 export function canManageBranches(user: CurrentUser) {

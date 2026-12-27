@@ -108,16 +108,7 @@ func (h *handlers) callerEditScope(ctx context.Context) (editScope, error) {
 	}, nil
 }
 
-const memberManagersNote = "Only those with a capability that edits members see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty."
-
-// callerManagesMembers reports whether the caller holds a capability that edits members.
-func (h *handlers) callerManagesMembers(ctx context.Context) (bool, error) {
-	set, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
-	if err != nil {
-		return false, err
-	}
-	return set.HasAny(memberEditors...), nil
-}
+const memberManagersNote = "Only those with access_admin or view_all_members see expired accounts. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty."
 
 // requireRole checks that the caller ranks at least as high as minimum. access_admin counts as every role, and an
 // expired account as none.

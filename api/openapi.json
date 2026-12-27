@@ -97,6 +97,7 @@
               "edit_account_expiry",
               "edit_roles",
               "view_members",
+              "view_all_members",
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
@@ -458,6 +459,7 @@
               "edit_account_expiry",
               "edit_roles",
               "view_members",
+              "view_all_members",
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
@@ -517,6 +519,7 @@
               "edit_account_expiry",
               "edit_roles",
               "view_members",
+              "view_all_members",
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
@@ -585,6 +588,7 @@
               "edit_account_expiry",
               "edit_roles",
               "view_members",
+              "view_all_members",
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
@@ -1316,7 +1320,7 @@
     },
     "/api/teams": {
       "get": {
-        "description": "Requires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
+        "description": "Requires the view_members capability or the view_all_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
         "operationId": "list-teams",
         "responses": {
           "200": {
@@ -1461,7 +1465,7 @@
     },
     "/api/users": {
       "get": {
-        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Only those with a capability that edits members see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.\n\nRequires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
+        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Only those with access_admin or view_all_members see expired accounts. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.\n\nRequires the view_members capability or the view_all_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
         "operationId": "list-users",
         "parameters": [
           {
@@ -1503,13 +1507,13 @@
             }
           },
           {
-            "description": "List expired accounts too. Needs a capability that edits members.",
+            "description": "List expired accounts too. Needs access_admin or view_all_members.",
             "explode": false,
             "in": "query",
             "name": "includeExpired",
             "schema": {
               "default": false,
-              "description": "List expired accounts too. Needs a capability that edits members.",
+              "description": "List expired accounts too. Needs access_admin or view_all_members.",
               "type": "boolean"
             }
           }
@@ -1579,7 +1583,7 @@
     },
     "/api/users/{userId}": {
       "get": {
-        "description": "Only those with a capability that edits members see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.\n\nRequires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
+        "description": "Only those with access_admin or view_all_members see expired accounts. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.\n\nRequires the view_members capability or the view_all_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
         "operationId": "get-user",
         "parameters": [
           {
@@ -1791,6 +1795,7 @@
                 "edit_account_expiry",
                 "edit_roles",
                 "view_members",
+                "view_all_members",
                 "edit_all_branches",
                 "manage_branches",
                 "manage_teams",
@@ -2124,6 +2129,7 @@
                 "edit_account_expiry",
                 "edit_roles",
                 "view_members",
+                "view_all_members",
                 "edit_all_branches",
                 "manage_branches",
                 "manage_teams",
