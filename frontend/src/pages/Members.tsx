@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useMemo, useRef, useState } from 'react'
-import { errorMessage, listUsers, listUsersInfiniteQueryKey } from '../api/client'
+import { listUsers, listUsersInfiniteQueryKey } from '../api/client'
 import { useAuth } from '../useAuth'
 import { Avatar } from '../Avatar'
 import { formatDate } from '../dates'
@@ -14,11 +14,10 @@ import { SkeletonGroup, Skeleton, SkeletonLine, Spinner } from '../Skeleton'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Chip } from '../ui/Chip'
-import { ErrorText } from '../ui/ErrorText'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { Input } from '../ui/FormControls'
 import { PageHeading } from '../ui/Heading'
 import { Page } from '../ui/Page'
-import { MutedText } from '../ui/MutedText'
 import { fadeInClassName } from '../ui/sharedClassNames'
 
 const PAGE_SIZE = 20
@@ -110,9 +109,9 @@ export function Members() {
         {usersQuery.isPending ? (
           <MembersSkeleton />
         ) : usersQuery.isError && !usersQuery.data ? (
-          <ErrorText>{errorMessage(usersQuery.error)}</ErrorText>
+          <ErrorMessage error={usersQuery.error} />
         ) : members.length === 0 ? (
-          <MutedText>{debouncedSearch ? `No members match “${debouncedSearch}”.` : 'No members yet.'}</MutedText>
+          <p className="text-muted">{debouncedSearch ? `No members match “${debouncedSearch}”.` : 'No members yet.'}</p>
         ) : (
           <>
             <ul
@@ -155,12 +154,12 @@ export function Members() {
             </ul>
             {isFetchingNextPage && <MembersSkeleton rows={3} />}
             {isFetchNextPageError && (
-              <ErrorText>
-                {errorMessage(usersQuery.error)}{' '}
+              <ErrorMessage error={usersQuery.error}>
+                {' '}
                 <Button variant="link" onClick={() => void fetchNextPage()}>
                   Try again
                 </Button>
-              </ErrorText>
+              </ErrorMessage>
             )}
             <div ref={listEndRef} aria-hidden="true" />
           </>

@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
-  errorMessage,
   listCapabilityHistoryInfiniteQueryKey,
   revokeCapabilityMutation,
   setCapabilityMutation,
@@ -13,12 +12,12 @@ import { humanizeName, useCapabilityCatalog, type Capability, type Modifier } fr
 import { useRefetchMember } from './hooks/useRefetchMember'
 import { PlusIcon } from './icons'
 import { MultiSelect, type Option } from './MultiSelect'
+import { NoAccess } from './NoAccess'
 import { Skeleton, SkeletonLine } from './Skeleton'
 import { Button } from './ui/Button'
 import { Chip } from './ui/Chip'
-import { ErrorText } from './ui/ErrorText'
+import { ErrorMessage } from './ui/ErrorMessage'
 import { Select } from './ui/FormControls'
-import { MutedText } from './ui/MutedText'
 import { fadeInClassName } from './ui/sharedClassNames'
 
 export const capabilityListClassName = 'border-t border-gray-200'
@@ -146,9 +145,9 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
           onAdd={(c, mods) => void save(c, mods, 'add')}
         />
       ) : (
-        !catalog.isPending && <MutedText small>They already hold every capability.</MutedText>
+        !catalog.isPending && <p className="text-sm text-muted">They already hold every capability.</p>
       )}
-      {error ? <ErrorText role="alert">{errorMessage(error)}</ErrorText> : null}
+      <ErrorMessage role="alert" error={error} />
     </div>
   )
 }
@@ -238,10 +237,6 @@ function AddCapability({
   )
 }
 
-function NoAccess() {
-  return <MutedText>No access yet.</MutedText>
-}
-
 function modifierOptions(modifiers: CapabilityDefinition['modifiers']): Option<Modifier>[] {
   return modifiers.map((m) => ({ value: m.name, label: humanizeName(m.name), description: m.description }))
 }
@@ -261,7 +256,7 @@ function CapabilityHead({ capability, children }: { capability: Capability; chil
 function Description({ capability }: { capability: Capability }) {
   const catalog = useCapabilityCatalog()
   const description = catalog.definitionOf(capability)?.description
-  if (description) return <MutedText small>{description}</MutedText>
+  if (description) return <p className="text-sm text-muted">{description}</p>
   if (!catalog.isPending) return null
   return <SkeletonLine width="60%" height="0.75em" className="text-sm" />
 }

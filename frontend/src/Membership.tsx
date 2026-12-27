@@ -1,11 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { errorMessage, setAccountExpiryMutation, setRoleMutation, type User } from './api/client'
+import { setAccountExpiryMutation, setRoleMutation, type User } from './api/client'
 import { dateInputValue, startOfLocalDay } from './dates'
 import { useRefetchMember } from './hooks/useRefetchMember'
 import { ROLE_LABELS, ROLES_IN_RANK_ORDER, type Role } from './roles'
 import { Button } from './ui/Button'
-import { ErrorText } from './ui/ErrorText'
+import { ErrorMessage } from './ui/ErrorMessage'
 import { Input, Select } from './ui/FormControls'
 
 const membershipFieldClassName = 'flex max-w-md flex-col gap-2'
@@ -31,7 +31,7 @@ export function RoleSelect({ user }: { user: User }) {
           </option>
         ))}
       </Select>
-      {setRole.error && <ErrorText role="alert">{errorMessage(setRole.error)}</ErrorText>}
+      <ErrorMessage role="alert" error={setRole.error} />
     </div>
   )
 }
@@ -97,7 +97,7 @@ export function AccountExpiryEditor({ user }: { user: User }) {
           </Button>
         )}
       </form>
-      {setExpiry.error && <ErrorText role="alert">{errorMessage(setExpiry.error)}</ErrorText>}
+      <ErrorMessage role="alert" error={setExpiry.error} />
     </div>
   )
 }
