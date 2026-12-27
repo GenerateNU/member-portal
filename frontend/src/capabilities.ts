@@ -48,8 +48,13 @@ export function canManageUsers(user: CurrentUser) {
     'grant_any_capability',
     'edit_account_expiry',
     'edit_roles',
+    'manage_branches',
     'manage_teams',
   )
+}
+
+export function canManageBranches(user: CurrentUser) {
+  return holdsAnyCapability(user, 'access_admin', 'manage_branches')
 }
 
 export function canManageTeams(user: CurrentUser) {

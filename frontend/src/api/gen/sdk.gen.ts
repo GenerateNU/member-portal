@@ -112,7 +112,9 @@ export const getUser = <ThrowOnError extends boolean = false>(options: Options<G
 /**
  * Set or clear a user's branch
  *
- * Without access_admin, you can't edit someone whose role ranks above yours. Only chiefs and above, or holders of access_admin, can do this.
+ * Without access_admin, you can't edit someone whose role ranks above yours.
+ *
+ * Requires the access_admin capability or the manage_branches capability.
  */
 export const setBranch = <ThrowOnError extends boolean = false>(options: Options<SetBranchData, ThrowOnError>): RequestResult<SetBranchResponses, SetBranchErrors, ThrowOnError> => (options.client ?? client).put<SetBranchResponses, SetBranchErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

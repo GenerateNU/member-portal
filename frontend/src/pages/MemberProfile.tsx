@@ -6,11 +6,17 @@ import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList, capabilityListClassName, capabilityRowClassName } from '../CapabilityList'
 import { useAuth } from '../useAuth'
 import { describeExpiry } from '../accountExpiry'
-import { canGrantCapabilities, canManageTeams, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
+import {
+  canGrantCapabilities,
+  canManageBranches,
+  canManageTeams,
+  heldCapabilitiesFromGrants,
+  holdsAnyCapability,
+} from '../capabilities'
 import { formatDate } from '../dates'
 import { AccountExpiryEditor, BranchSelect, RoleSelect } from '../Membership'
 import { ProfileHeader } from '../ProfileHeader'
-import { isChiefOrAbove, ROLE_LABELS, rolesEditableBy } from '../roles'
+import { ROLE_LABELS, rolesEditableBy } from '../roles'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
 import { TeamEditor } from '../TeamEditor'
 import { teamLabel } from '../teams'
@@ -58,7 +64,7 @@ export function MemberProfile() {
   const outranksMe = !editableRoles.includes(user.role)
   const canGrant = canGrantCapabilities(me)
   const canEditRole = !outranksMe && holdsAnyCapability(me, 'access_admin', 'edit_roles')
-  const canEditBranch = !outranksMe && isChiefOrAbove(me)
+  const canEditBranch = !outranksMe && canManageBranches(me)
   const canEditTeam = !outranksMe && canManageTeams(me)
   const canEditExpiry =
     !outranksMe && holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !user.alwaysAdmin

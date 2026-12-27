@@ -3,13 +3,13 @@ import { useState, type FormEvent } from 'react'
 import { setPreferredNameMutation } from '../api/client'
 import { BranchLabel } from '../BranchLabel'
 import { CapabilityList } from '../CapabilityList'
-import { canManageTeams } from '../capabilities'
+import { canManageBranches, canManageTeams } from '../capabilities'
 import { useAuth } from '../useAuth'
 import { formatDate } from '../dates'
 import { BranchSelect } from '../Membership'
 import { currentUserDisplayName } from '../names'
 import { ProfileHeader } from '../ProfileHeader'
-import { isChiefOrAbove, ROLE_LABELS } from '../roles'
+import { ROLE_LABELS } from '../roles'
 import { TeamEditor } from '../TeamEditor'
 import { teamLabel } from '../teams'
 import { Button } from '../ui/Button'
@@ -37,7 +37,7 @@ export function MyProfile() {
   const { user, config, avatarUrl } = state
   const profile = user.profile
   const name = currentUserDisplayName(user)
-  const canEditBranch = isChiefOrAbove(user)
+  const canEditBranch = canManageBranches(user)
   const canEditTeam = canManageTeams(user)
   const preferred = draft ?? user.preferredName ?? ''
 
@@ -100,7 +100,9 @@ export function MyProfile() {
             )}
           </Detail>
         </DetailList>
-        {!canEditBranch && <p className="text-sm text-muted">Only chiefs and above can change branches.</p>}
+        {!canEditBranch && (
+          <p className="text-sm text-muted">You need the “Manage branches” capability to change branches.</p>
+        )}
         {!canEditTeam && <p className="text-sm text-muted">You need the “Manage teams” capability to change teams.</p>}
       </Card>
 

@@ -455,19 +455,33 @@ func TestManageTeamsFollowsTheRoleButCanBeChanged(t *testing.T) {
 
 	var history struct {
 		Events []struct {
-			Action string
-			Actor  struct{ Kind string }
+			Capability, Action string
+			Actor              struct{ Kind string }
 		}
 	}
 	request(t, adminEmail, http.MethodGet, userPath(id, "/capability-history"), "", http.StatusOK, &history)
 	var events []string
 	for _, event := range history.Events {
-		events = append(events, event.Actor.Kind+" "+event.Action)
+		if event.Capability == "manage_teams" {
+			events = append(events, event.Actor.Kind+" "+event.Action)
+		}
 	}
 	want := "member granted,system revoked,system granted,member revoked,system granted"
 	if got := strings.Join(events, ","); got != want {
 		t.Errorf("history = %q, want %q", got, want)
 	}
+}
+
+func TestManageBranchesCanBeGrantedAndRevoked(t *testing.T) {
+	const email = "branch-manager@generatenu.test"
+	id := signIn(t, email).ID
+	grants := userPath(id, "/grants")
+	request(t, adminEmail, http.MethodPut, grants, `{"capability":"manage_branches"}`, http.StatusOK, nil)
+	request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, http.StatusOK, nil)
+
+	request(t, adminEmail, http.MethodPut, userPath(id, "/role"), `{"role":"chief"}`, http.StatusOK, nil)
+	request(t, adminEmail, http.MethodDelete, grants+"?capability=manage_branches", "", http.StatusNoContent, nil)
+	request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, http.StatusForbidden, nil)
 }
 
 func TestEditRolesDoesNotCoverBranchesAndTeams(t *testing.T) {
