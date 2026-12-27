@@ -151,7 +151,7 @@ export const listTeamsOptions = (options?: Options<ListTeamsData>) => queryOptio
 /**
  * Create a team
  *
- * Names are unique within a semester, ignoring case.
+ * Names are unique within a branch and semester, ignoring case.
  *
  * Requires the access_admin capability or the manage_teams capability.
  */
@@ -277,7 +277,7 @@ export const getUserOptions = (options: Options<GetUserData>) => queryOptions<Ge
 /**
  * Set or clear a user's branch
  *
- * Without access_admin, you can't edit someone whose role ranks above yours.
+ * Changing it also takes them off their team, since a team belongs to one branch. Without access_admin, you can't edit someone whose role ranks above yours.
  *
  * Requires the access_admin capability or the manage_branches capability.
  */
@@ -457,7 +457,7 @@ export const setRoleMutation = (options?: Partial<Options<SetRoleData>>): UseMut
 };
 
 /**
- * Assign a user to a team, or remove them from it
+ * Assign a user to a team of their branch, or remove them from it
  *
  * Without access_admin, you can't edit someone whose role ranks above yours.
  *

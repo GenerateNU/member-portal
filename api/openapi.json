@@ -205,6 +205,16 @@
             "readOnly": true,
             "type": "string"
           },
+          "branch": {
+            "enum": [
+              "hardware",
+              "software",
+              "data",
+              "games",
+              "management"
+            ],
+            "type": "string"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
@@ -226,6 +236,7 @@
         },
         "required": [
           "name",
+          "branch",
           "semester",
           "year"
         ],
@@ -800,6 +811,16 @@
             "readOnly": true,
             "type": "string"
           },
+          "branch": {
+            "enum": [
+              "hardware",
+              "software",
+              "data",
+              "games",
+              "management"
+            ],
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -822,6 +843,7 @@
         "required": [
           "id",
           "name",
+          "branch",
           "semester",
           "year"
         ],
@@ -1345,7 +1367,7 @@
         ]
       },
       "post": {
-        "description": "Names are unique within a semester, ignoring case.\n\nRequires the access_admin capability or the manage_teams capability.",
+        "description": "Names are unique within a branch and semester, ignoring case.\n\nRequires the access_admin capability or the manage_teams capability.",
         "operationId": "create-team",
         "requestBody": {
           "content": {
@@ -1628,7 +1650,7 @@
     },
     "/api/users/{userId}/branch": {
       "put": {
-        "description": "Without access_admin, you can't edit someone whose role ranks above yours.\n\nRequires the access_admin capability or the manage_branches capability.",
+        "description": "Changing it also takes them off their team, since a team belongs to one branch. Without access_admin, you can't edit someone whose role ranks above yours.\n\nRequires the access_admin capability or the manage_branches capability.",
         "operationId": "set-branch",
         "parameters": [
           {
@@ -2458,7 +2480,7 @@
             "bearer": []
           }
         ],
-        "summary": "Assign a user to a team, or remove them from it",
+        "summary": "Assign a user to a team of their branch, or remove them from it",
         "tags": [
           "Teams"
         ]

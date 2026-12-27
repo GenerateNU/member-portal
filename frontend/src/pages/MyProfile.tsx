@@ -85,7 +85,7 @@ export function MyProfile() {
           <Detail term="Role">{ROLE_LABELS[user.role]}</Detail>
           <Detail term="Branch">
             {canEditBranch ? (
-              <BranchSelect user={user} onSaved={({ branch }) => patchCurrentUserLocally({ branch })} />
+              <BranchSelect user={user} onSaved={({ branch, team }) => patchCurrentUserLocally({ branch, team })} />
             ) : (
               <BranchLabel branch={user.branch} />
             )}

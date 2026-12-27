@@ -66,7 +66,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/branch",
 		Summary:     "Set or clear a user's branch",
-		Description: outrankedNote,
+		Description: "Changing it also takes them off their team, since a team belongs to one branch. " + outrankedNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound},
 	}, capability.AccessAdmin, capability.ManageBranches), h.setBranch)
