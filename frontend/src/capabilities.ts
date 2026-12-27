@@ -41,6 +41,7 @@ export function holdsAnyCapability(user: CurrentUser, ...capabilities: Capabilit
   return user.capabilities.some((c) => capabilities.includes(c.capability))
 }
 
+/** Only they see expired accounts, NUIDs and grants. */
 export function canManageUsers(user: CurrentUser) {
   return holdsAnyCapability(
     user,

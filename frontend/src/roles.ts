@@ -19,8 +19,3 @@ export function rolesEditableBy(user: CurrentUser): Role[] {
   if (holdsAnyCapability(user, 'access_admin')) return ROLES_IN_RANK_ORDER
   return ROLES_IN_RANK_ORDER.slice(0, ROLES_IN_RANK_ORDER.indexOf(user.role) + 1)
 }
-
-/** Chiefs and above see all members, whatever capabilities they hold. */
-export function isChiefOrAbove(user: CurrentUser) {
-  return holdsAnyCapability(user, 'access_admin') || (!user.expired && rolesEditableBy(user).includes('chief'))
-}

@@ -19,6 +19,7 @@ const (
 	EditAccountExpiry  Capability = "edit_account_expiry"
 	EditRoles          Capability = "edit_roles"
 	ViewMembers        Capability = "view_members"
+	EditAllBranches    Capability = "edit_all_branches"
 	ManageBranches     Capability = "manage_branches"
 	ManageTeams        Capability = "manage_teams"
 
@@ -69,6 +70,11 @@ var List = []Definition{
 		Description: "See active members and their profiles.",
 		Modifiers:   []ModifierDefinition{},
 		Default:     true,
+	},
+	{
+		Name:        EditAllBranches,
+		Description: "Edit members of every branch, not just your own. What you can change depends on your other capabilities.",
+		Modifiers:   []ModifierDefinition{},
 	},
 	{
 		Name:            ManageBranches,

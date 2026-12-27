@@ -50,7 +50,7 @@ func (h *handlers) requireAnyCapability(ctx context.Context, reqs ...capability.
 	return nil
 }
 
-const whoCanBeEditedNote = "Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch."
+const whoCanBeEditedNote = "Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch."
 
 // requireCanEdit checks that the user exists, doesn't outrank the caller, and is in a branch the caller can edit.
 func (h *handlers) requireCanEdit(ctx context.Context, userID int64) error {
@@ -98,34 +98,20 @@ func (h *handlers) callerEditScope(ctx context.Context) (editScope, error) {
 	}
 	return editScope{
 		callerID:    caller.ID,
-		everyBranch: set.Has(capability.AccessAdmin),
+		everyBranch: set.HasAny(capability.AccessAdmin, capability.EditAllBranches),
 		branch:      caller.Branch,
 	}, nil
 }
 
-const memberReadersNote = "Needs view_members, a capability that edits members, or a role of chief or above."
+const memberManagersNote = "Only those with a capability that edits members see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty."
 
-const memberManagersNote = "Only those with a capability that edits members, and chiefs and above, see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty."
-
-// requireCanViewMembers also reports whether the caller manages members: holds a capability that edits them, or is a
-// chief or above. Managers don't need view_members, so revoking it can't stop them finding the members they edit.
-func (h *handlers) requireCanViewMembers(ctx context.Context) (managesMembers bool, err error) {
+// callerManagesMembers reports whether the caller holds a capability that edits members.
+func (h *handlers) callerManagesMembers(ctx context.Context) (bool, error) {
 	set, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
 	if err != nil {
 		return false, err
 	}
-	if set.HasAny(memberEditors...) {
-		return true, nil
-	}
-	me, _ := auth.UserFromContext(ctx)
-	caller, err := h.userByID(ctx, me.ID)
-	if err != nil {
-		return false, err
-	}
-	if !caller.Expired && !role.Chief.Outranks(caller.Role) {
-		return true, nil
-	}
-	return false, h.requireCapability(ctx, capability.ViewMembers)
+	return set.HasAny(memberEditors...), nil
 }
 
 // requireRole checks that the caller ranks at least as high as minimum. access_admin counts as every role, and an

@@ -133,7 +133,7 @@ export const listTeamsQueryKey = (options?: Options<ListTeamsData>) => createQue
 /**
  * Every team, newest semester first, then by name
  *
- * Needs view_members, a capability that edits members, or a role of chief or above.
+ * Requires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.
  */
 export const listTeamsOptions = (options?: Options<ListTeamsData>) => queryOptions<ListTeamsResponse, ListTeamsError, ListTeamsResponse, ReturnType<typeof listTeamsQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -151,7 +151,7 @@ export const listTeamsOptions = (options?: Options<ListTeamsData>) => queryOptio
 /**
  * Create a team
  *
- * Names are unique within a semester, ignoring case.
+ * Names are unique within a branch and semester, ignoring case. Without access_admin or edit_all_branches, you can only create teams in your own branch.
  *
  * Requires the access_admin capability or the manage_teams capability.
  */
@@ -174,7 +174,9 @@ export const listUsersQueryKey = (options?: Options<ListUsersData>) => createQue
 /**
  * Users who have signed in, with their grants, a page at a time
  *
- * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.
+ * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Only those with a capability that edits members see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.
+ *
+ * Requires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.
  */
 export const listUsersOptions = (options?: Options<ListUsersData>) => queryOptions<ListUsersResponse, ListUsersError, ListUsersResponse, ReturnType<typeof listUsersQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -223,7 +225,9 @@ export const listUsersInfiniteQueryKey = (options?: Options<ListUsersData>): Que
 /**
  * Users who have signed in, with their grants, a page at a time
  *
- * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.
+ * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Only those with a capability that edits members see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.
+ *
+ * Requires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.
  */
 export const listUsersInfiniteOptions = (options?: Options<ListUsersData>) => {
     const opts = infiniteQueryOptions<ListUsersResponse, ListUsersError, InfiniteData<ListUsersResponse>, QueryKey<Options<ListUsersData>>, number | Pick<QueryKey<Options<ListUsersData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
@@ -255,7 +259,9 @@ export const getUserQueryKey = (options: Options<GetUserData>) => createQueryKey
 /**
  * One user, with their grants and what they hold
  *
- * Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.
+ * Only those with a capability that edits members see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.
+ *
+ * Requires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.
  */
 export const getUserOptions = (options: Options<GetUserData>) => queryOptions<GetUserResponse, GetUserError, GetUserResponse, ReturnType<typeof getUserQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -273,7 +279,7 @@ export const getUserOptions = (options: Options<GetUserData>) => queryOptions<Ge
 /**
  * Set or clear a user's branch
  *
- * Holders of access_admin, which includes executive directors, can put anyone in any branch. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them.
+ * Changing it also takes them off their team, since a team belongs to one branch. Holders of access_admin, which includes executive directors, can put anyone in any branch. With edit_all_branches you can do the same for anyone who doesn't rank above you, yourself included. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them.
  *
  * Requires the access_admin capability or the manage_branches capability.
  */
@@ -294,7 +300,7 @@ export const setBranchMutation = (options?: Partial<Options<SetBranchData>>): Us
 /**
  * Grant a capability with exactly these modifiers
  *
- * Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch.
+ * Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -371,7 +377,7 @@ export const listCapabilityHistoryInfiniteOptions = (options: Options<ListCapabi
 /**
  * Set or clear when a user's account expires
  *
- * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch.
+ * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch.
  *
  * Requires the access_admin capability or the edit_account_expiry capability.
  */
@@ -392,7 +398,7 @@ export const setAccountExpiryMutation = (options?: Partial<Options<SetAccountExp
 /**
  * Revoke a capability or one of its modifiers
  *
- * Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch.
+ * Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -413,7 +419,7 @@ export const revokeCapabilityMutation = (options?: Partial<Options<RevokeCapabil
 /**
  * Grant a capability or one of its modifiers
  *
- * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch.
+ * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -434,7 +440,7 @@ export const grantCapabilityMutation = (options?: Partial<Options<GrantCapabilit
 /**
  * Set a user's role
  *
- * Executive directors hold access_admin through their role; other roles grant no capabilities, but they rank people. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch. Nor can you give anyone a role above yours.
+ * Executive directors hold access_admin through their role; other roles grant no capabilities, but they rank people. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch. Nor can you give anyone a role above yours.
  *
  * Requires the access_admin capability or the edit_roles capability.
  */
@@ -453,9 +459,9 @@ export const setRoleMutation = (options?: Partial<Options<SetRoleData>>): UseMut
 };
 
 /**
- * Assign a user to a team, or remove them from it
+ * Assign a user to a team of their branch, or remove them from it
  *
- * Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch.
+ * Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch.
  *
  * Requires the access_admin capability or the manage_teams capability.
  */

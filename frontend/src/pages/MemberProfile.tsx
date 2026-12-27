@@ -6,10 +6,16 @@ import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList, capabilityListClassName, capabilityRowClassName } from '../CapabilityList'
 import { useAuth } from '../useAuth'
 import { describeExpiry } from '../accountExpiry'
-import { canGrantCapabilities, canManageTeams, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
+import {
+  canGrantCapabilities,
+  canManageTeams,
+  canManageUsers,
+  heldCapabilitiesFromGrants,
+  holdsAnyCapability,
+} from '../capabilities'
 import { formatDate } from '../dates'
 import { AccountExpiryEditor, BranchSelect, RoleSelect } from '../Membership'
-import { assignableBranches, managesMembers, whyCannotEdit } from '../memberEditing'
+import { assignableBranches, whyCannotEdit } from '../memberEditing'
 import { ProfileHeader } from '../ProfileHeader'
 import { ROLE_LABELS, rolesEditableBy } from '../roles'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
@@ -80,7 +86,7 @@ export function MemberProfile() {
 
       <Card className={fadeInClassName}>
         <SectionHeading>Membership</SectionHeading>
-        {cannotEditReason && managesMembers(me) && <p className="text-sm text-muted">{cannotEditReason}</p>}
+        {cannotEditReason && canManageUsers(me) && <p className="text-sm text-muted">{cannotEditReason}</p>}
         <DetailList className="items-baseline gap-y-3">
           <Detail term="Role">
             {canEditRole ? <RoleSelect user={user} roles={editableRoles} /> : ROLE_LABELS[user.role]}

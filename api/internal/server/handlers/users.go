@@ -23,26 +23,28 @@ var memberEditors = []capability.Requirement{
 	capability.ManageBranches, capability.ManageTeams,
 }
 
+// memberViewers includes the editors, so revoking view_members can't stop them finding the members they edit.
+var memberViewers = append([]capability.Requirement{capability.ViewMembers}, memberEditors...)
+
 func (h *handlers) registerUsers(api huma.API) {
-	huma.Register(api, middleware.WithAuth(huma.Operation{
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "list-users",
 		Method:      http.MethodGet,
 		Path:        "/api/users",
 		Summary:     "Users who have signed in, with their grants, a page at a time",
-		Description: "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. " + memberReadersNote + " " + memberManagersNote,
+		Description: "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. " + memberManagersNote,
 		Tags:        []string{"Access"},
-		Errors:      []int{http.StatusForbidden},
-	}), h.listUsers)
+	}, memberViewers...), h.listUsers)
 
-	huma.Register(api, middleware.WithAuth(huma.Operation{
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "get-user",
 		Method:      http.MethodGet,
 		Path:        "/api/users/{userId}",
 		Summary:     "One user, with their grants and what they hold",
-		Description: memberReadersNote + " " + memberManagersNote,
+		Description: memberManagersNote,
 		Tags:        []string{"Access"},
-		Errors:      []int{http.StatusForbidden, http.StatusNotFound},
-	}), h.getUser)
+		Errors:      []int{http.StatusNotFound},
+	}, memberViewers...), h.getUser)
 
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "set-account-expiry",
@@ -69,7 +71,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/branch",
 		Summary:     "Set or clear a user's branch",
-		Description: branchScopeNote,
+		Description: "Changing it also takes them off their team, since a team belongs to one branch. " + branchScopeNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound},
 	}, capability.AccessAdmin, capability.ManageBranches), h.setBranch)
@@ -80,7 +82,7 @@ type ListUsersInput struct {
 	Offset int    `query:"offset" minimum:"0" default:"0" doc:"How many users to skip: the previous page's nextOffset."`
 	Limit  int    `query:"limit" minimum:"1" maximum:"100" default:"20" doc:"Page size."`
 
-	IncludeExpired bool `query:"includeExpired" default:"false" doc:"List expired accounts too. Needs a capability that edits members, or a role of chief or above."`
+	IncludeExpired bool `query:"includeExpired" default:"false" doc:"List expired accounts too. Needs a capability that edits members."`
 }
 
 type UsersPage struct {
@@ -93,12 +95,12 @@ type UsersOutput struct {
 }
 
 func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOutput, error) {
-	managesMembers, err := h.requireCanViewMembers(ctx)
+	managesMembers, err := h.callerManagesMembers(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if in.IncludeExpired && !managesMembers {
-		return nil, huma.Error403Forbidden("you need " + middleware.DescribeRequirements(memberEditors) + ", or to be a chief or above, to list expired accounts")
+		return nil, huma.Error403Forbidden("you need " + middleware.DescribeRequirements(memberEditors) + " to list expired accounts")
 	}
 	users, more, err := h.deps.Store.ListUsers(ctx, store.ListUsersParams{
 		Query: in.Q, Offset: in.Offset, Limit: in.Limit,
@@ -136,7 +138,7 @@ type UserIDInput struct {
 type UserWithCapabilitiesOutput struct{ Body UserWithCapabilities }
 
 func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapabilitiesOutput, error) {
-	managesMembers, err := h.requireCanViewMembers(ctx)
+	managesMembers, err := h.callerManagesMembers(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +260,7 @@ func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, err
 	return h.updatedUser(ctx, in.UserID, ok, err)
 }
 
-const branchScopeNote = "Holders of access_admin, which includes executive directors, can put anyone in any branch. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them."
+const branchScopeNote = "Holders of access_admin, which includes executive directors, can put anyone in any branch. With edit_all_branches you can do the same for anyone who doesn't rank above you, yourself included. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them."
 
 type BranchInput struct {
 	UserIDInput
@@ -279,7 +281,7 @@ func (h *handlers) setBranch(ctx context.Context, in *BranchInput) (*UserOutput,
 	if !scope.everyBranch {
 		switch {
 		case target.ID == scope.callerID:
-			return nil, huma.Error403Forbidden("you can't change your own branch; ask an executive director or admin")
+			return nil, huma.Error403Forbidden("you need access_admin or edit_all_branches to change your own branch")
 		case target.Branch != nil && !scope.isOwnBranch(target.Branch):
 			return nil, huma.Error403Forbidden("you can only edit people in your own branch")
 		case in.Body.Branch != nil && !scope.isOwnBranch(in.Body.Branch):

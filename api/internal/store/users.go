@@ -138,8 +138,10 @@ func capabilityNamesMissingFrom(others, ps []capability.Permission) []string {
 	return names
 }
 
+// SetBranch also takes the user off their team if they change branch, since a team belongs to one.
 func (s *Store) SetBranch(ctx context.Context, id int64, b *branch.Branch) (bool, error) {
-	tag, err := s.pool.Exec(ctx, `UPDATE users SET branch = $2 WHERE id = $1`, id, b)
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE users SET branch = $2, team_id = CASE WHEN branch = $2 THEN team_id END WHERE id = $1`, id, b)
 	return tag.RowsAffected() == 1, err
 }
 
@@ -192,7 +194,7 @@ type User struct {
 const accountExpired = `(users.expires_at IS NOT NULL AND users.expires_at <= now())`
 
 const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, branch,
-	(SELECT json_build_object('id', id, 'name', name, 'semester', semester, 'year', year) FROM teams WHERE teams.id = users.team_id),
+	(SELECT json_build_object('id', id, 'name', name, 'branch', branch, 'semester', semester, 'year', year) FROM teams WHERE teams.id = users.team_id),
 	expires_at,
 	` + accountExpired + `, created_at`
 

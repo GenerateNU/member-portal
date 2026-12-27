@@ -97,6 +97,7 @@
               "edit_account_expiry",
               "edit_roles",
               "view_members",
+              "edit_all_branches",
               "manage_branches",
               "manage_teams",
               "finance_dashboard"
@@ -207,6 +208,16 @@
             "readOnly": true,
             "type": "string"
           },
+          "branch": {
+            "enum": [
+              "hardware",
+              "software",
+              "data",
+              "games",
+              "management"
+            ],
+            "type": "string"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
@@ -228,6 +239,7 @@
         },
         "required": [
           "name",
+          "branch",
           "semester",
           "year"
         ],
@@ -446,6 +458,7 @@
               "edit_account_expiry",
               "edit_roles",
               "view_members",
+              "edit_all_branches",
               "manage_branches",
               "manage_teams",
               "finance_dashboard"
@@ -504,6 +517,7 @@
               "edit_account_expiry",
               "edit_roles",
               "view_members",
+              "edit_all_branches",
               "manage_branches",
               "manage_teams",
               "finance_dashboard"
@@ -571,6 +585,7 @@
               "edit_account_expiry",
               "edit_roles",
               "view_members",
+              "edit_all_branches",
               "manage_branches",
               "manage_teams",
               "finance_dashboard"
@@ -805,6 +820,16 @@
             "readOnly": true,
             "type": "string"
           },
+          "branch": {
+            "enum": [
+              "hardware",
+              "software",
+              "data",
+              "games",
+              "management"
+            ],
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -827,6 +852,7 @@
         "required": [
           "id",
           "name",
+          "branch",
           "semester",
           "year"
         ],
@@ -1290,7 +1316,7 @@
     },
     "/api/teams": {
       "get": {
-        "description": "Needs view_members, a capability that edits members, or a role of chief or above.",
+        "description": "Requires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
         "operationId": "list-teams",
         "responses": {
           "200": {
@@ -1348,7 +1374,7 @@
         ]
       },
       "post": {
-        "description": "Names are unique within a semester, ignoring case.\n\nRequires the access_admin capability or the manage_teams capability.",
+        "description": "Names are unique within a branch and semester, ignoring case. Without access_admin or edit_all_branches, you can only create teams in your own branch.\n\nRequires the access_admin capability or the manage_teams capability.",
         "operationId": "create-team",
         "requestBody": {
           "content": {
@@ -1435,7 +1461,7 @@
     },
     "/api/users": {
       "get": {
-        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.",
+        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Only those with a capability that edits members see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.\n\nRequires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
         "operationId": "list-users",
         "parameters": [
           {
@@ -1477,13 +1503,13 @@
             }
           },
           {
-            "description": "List expired accounts too. Needs a capability that edits members, or a role of chief or above.",
+            "description": "List expired accounts too. Needs a capability that edits members.",
             "explode": false,
             "in": "query",
             "name": "includeExpired",
             "schema": {
               "default": false,
-              "description": "List expired accounts too. Needs a capability that edits members, or a role of chief or above.",
+              "description": "List expired accounts too. Needs a capability that edits members.",
               "type": "boolean"
             }
           }
@@ -1553,7 +1579,7 @@
     },
     "/api/users/{userId}": {
       "get": {
-        "description": "Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.",
+        "description": "Only those with a capability that edits members see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.\n\nRequires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
         "operationId": "get-user",
         "parameters": [
           {
@@ -1642,7 +1668,7 @@
     },
     "/api/users/{userId}/branch": {
       "put": {
-        "description": "Holders of access_admin, which includes executive directors, can put anyone in any branch. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them.\n\nRequires the access_admin capability or the manage_branches capability.",
+        "description": "Changing it also takes them off their team, since a team belongs to one branch. Holders of access_admin, which includes executive directors, can put anyone in any branch. With edit_all_branches you can do the same for anyone who doesn't rank above you, yourself included. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them.\n\nRequires the access_admin capability or the manage_branches capability.",
         "operationId": "set-branch",
         "parameters": [
           {
@@ -1741,7 +1767,7 @@
     },
     "/api/users/{userId}/capabilities/{capability}": {
       "put": {
-        "description": "Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch.\n\nRequires the access_admin capability or the grant_any_capability capability.",
+        "description": "Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch.\n\nRequires the access_admin capability or the grant_any_capability capability.",
         "operationId": "set-capability",
         "parameters": [
           {
@@ -1765,6 +1791,7 @@
                 "edit_account_expiry",
                 "edit_roles",
                 "view_members",
+                "edit_all_branches",
                 "manage_branches",
                 "manage_teams",
                 "finance_dashboard"
@@ -1973,7 +2000,7 @@
     },
     "/api/users/{userId}/expiry": {
       "put": {
-        "description": "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch.\n\nRequires the access_admin capability or the edit_account_expiry capability.",
+        "description": "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch.\n\nRequires the access_admin capability or the edit_account_expiry capability.",
         "operationId": "set-account-expiry",
         "parameters": [
           {
@@ -2072,7 +2099,7 @@
     },
     "/api/users/{userId}/grants": {
       "delete": {
-        "description": "Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch.\n\nRequires the access_admin capability or the grant_any_capability capability.",
+        "description": "Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch.\n\nRequires the access_admin capability or the grant_any_capability capability.",
         "operationId": "revoke-capability",
         "parameters": [
           {
@@ -2097,6 +2124,7 @@
                 "edit_account_expiry",
                 "edit_roles",
                 "view_members",
+                "edit_all_branches",
                 "manage_branches",
                 "manage_teams",
                 "finance_dashboard"
@@ -2185,7 +2213,7 @@
         ]
       },
       "put": {
-        "description": "Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch.\n\nRequires the access_admin capability or the grant_any_capability capability.",
+        "description": "Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch.\n\nRequires the access_admin capability or the grant_any_capability capability.",
         "operationId": "grant-capability",
         "parameters": [
           {
@@ -2284,7 +2312,7 @@
     },
     "/api/users/{userId}/role": {
       "put": {
-        "description": "Executive directors hold access_admin through their role; other roles grant no capabilities, but they rank people. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch. Nor can you give anyone a role above yours.\n\nRequires the access_admin capability or the edit_roles capability.",
+        "description": "Executive directors hold access_admin through their role; other roles grant no capabilities, but they rank people. Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch. Nor can you give anyone a role above yours.\n\nRequires the access_admin capability or the edit_roles capability.",
         "operationId": "set-role",
         "parameters": [
           {
@@ -2383,7 +2411,7 @@
     },
     "/api/users/{userId}/team": {
       "put": {
-        "description": "Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch.\n\nRequires the access_admin capability or the manage_teams capability.",
+        "description": "Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch.\n\nRequires the access_admin capability or the manage_teams capability.",
         "operationId": "set-team",
         "parameters": [
           {
@@ -2474,7 +2502,7 @@
             "bearer": []
           }
         ],
-        "summary": "Assign a user to a team, or remove them from it",
+        "summary": "Assign a user to a team of their branch, or remove them from it",
         "tags": [
           "Teams"
         ]
