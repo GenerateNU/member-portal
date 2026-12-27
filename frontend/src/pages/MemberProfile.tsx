@@ -6,12 +6,12 @@ import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList, capabilityListClassName, capabilityRowClassName } from '../CapabilityList'
 import { useAuth } from '../useAuth'
 import { describeExpiry } from '../accountExpiry'
-import { canGrantCapabilities, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
+import { canGrantCapabilities, canManageTeams, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
 import { formatDate } from '../dates'
 import { AccountExpiryEditor, BranchSelect, RoleSelect } from '../Membership'
 import { assignableBranches, managesMembers, whyCannotEdit } from '../memberEditing'
 import { ProfileHeader } from '../ProfileHeader'
-import { isChiefOrAbove, ROLE_LABELS, rolesEditableBy } from '../roles'
+import { ROLE_LABELS, rolesEditableBy } from '../roles'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
 import { TeamEditor } from '../TeamEditor'
 import { teamLabel } from '../teams'
@@ -61,7 +61,7 @@ export function MemberProfile() {
   const branches = assignableBranches(me, user)
   const canGrant = canGrantCapabilities(me)
   const canEditRole = canEdit && holdsAnyCapability(me, 'access_admin', 'edit_roles')
-  const canEditTeam = canEdit && isChiefOrAbove(me)
+  const canEditTeam = canEdit && canManageTeams(me)
   const canEditExpiry = canEdit && holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !user.alwaysAdmin
   // Once an account expires it holds nothing, but its grants are kept: show those, so they can still be edited.
   const shownCapabilities = user.expired ? heldCapabilitiesFromGrants(user.grants) : user.capabilities

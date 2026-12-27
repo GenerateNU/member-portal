@@ -73,6 +73,17 @@
           "description": {
             "type": "string"
           },
+          "grantedFromRole": {
+            "description": "Granted automatically on reaching this role, and removed on dropping below it. Absent if no role brings it.",
+            "enum": [
+              "member",
+              "lead",
+              "chief",
+              "director",
+              "executive_director"
+            ],
+            "type": "string"
+          },
           "modifiers": {
             "items": {
               "$ref": "#/components/schemas/ModifierDefinition"
@@ -86,6 +97,7 @@
               "edit_account_expiry",
               "edit_roles",
               "view_members",
+              "manage_teams",
               "finance_dashboard"
             ],
             "type": "string"
@@ -433,6 +445,7 @@
               "edit_account_expiry",
               "edit_roles",
               "view_members",
+              "manage_teams",
               "finance_dashboard"
             ],
             "type": "string"
@@ -489,6 +502,7 @@
               "edit_account_expiry",
               "edit_roles",
               "view_members",
+              "manage_teams",
               "finance_dashboard"
             ],
             "type": "string"
@@ -554,6 +568,7 @@
               "edit_account_expiry",
               "edit_roles",
               "view_members",
+              "manage_teams",
               "finance_dashboard"
             ],
             "type": "string"
@@ -1329,7 +1344,7 @@
         ]
       },
       "post": {
-        "description": "Names are unique within a semester, ignoring case. Only chiefs and above, or holders of access_admin, can do this.",
+        "description": "Names are unique within a semester, ignoring case.\n\nRequires the access_admin capability or the manage_teams capability.",
         "operationId": "create-team",
         "requestBody": {
           "content": {
@@ -1746,6 +1761,7 @@
                 "edit_account_expiry",
                 "edit_roles",
                 "view_members",
+                "manage_teams",
                 "finance_dashboard"
               ],
               "type": "string"
@@ -2076,6 +2092,7 @@
                 "edit_account_expiry",
                 "edit_roles",
                 "view_members",
+                "manage_teams",
                 "finance_dashboard"
               ],
               "type": "string"
@@ -2360,7 +2377,7 @@
     },
     "/api/users/{userId}/team": {
       "put": {
-        "description": "Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch. Only chiefs and above, or holders of access_admin, can do this.",
+        "description": "Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch.\n\nRequires the access_admin capability or the manage_teams capability.",
         "operationId": "set-team",
         "parameters": [
           {

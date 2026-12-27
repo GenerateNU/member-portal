@@ -611,8 +611,8 @@ func TestExecutiveDirectorsAreAccessAdmins(t *testing.T) {
 	otherID := signIn(t, "other-executive@generatenu.test").ID
 	setRoleAndBranch(t, otherID, "executive_director", "games")
 	setRoleAndBranch(t, id, "executive_director", "")
-	if held := signIn(t, email).Capabilities; fmt.Sprint(held) != "[{access_admin []} {view_members []}]" {
-		t.Fatalf("capabilities = %+v, want access_admin and the default", held)
+	if held := signIn(t, email).Capabilities; fmt.Sprint(held) != "[{access_admin []} {view_members []} {manage_teams []}]" {
+		t.Fatalf("capabilities = %+v, want access_admin, the default and manage_teams", held)
 	}
 	request(t, email, http.MethodPut, userPath(otherID, "/role"), `{"role":"executive_director"}`, http.StatusOK, nil)
 	request(t, email, http.MethodPut, userPath(otherID, "/expiry"), `{"expiresAt":null}`, http.StatusOK, nil)
@@ -620,6 +620,69 @@ func TestExecutiveDirectorsAreAccessAdmins(t *testing.T) {
 
 	setRoleAndBranch(t, id, "director", "")
 	request(t, email, http.MethodPut, userPath(otherID, "/expiry"), `{"expiresAt":null}`, http.StatusForbidden, nil)
+}
+
+func TestManageTeamsFollowsTheRoleButCanBeChanged(t *testing.T) {
+	const email = "team-manager@generatenu.test"
+	id := signIn(t, email).ID
+	grants := userPath(id, "/grants")
+	setRole := func(role string) {
+		t.Helper()
+		request(t, adminEmail, http.MethodPut, userPath(id, "/role"), fmt.Sprintf(`{"role":%q}`, role), http.StatusOK, nil)
+	}
+	created := 0
+	expect := func(when string, canManage bool) {
+		t.Helper()
+		held := false
+		for _, c := range signIn(t, email).Capabilities {
+			held = held || c.Capability == "manage_teams"
+		}
+		if held != canManage {
+			t.Errorf("%s: holds manage_teams = %t, want %t", when, held, canManage)
+		}
+		wantCreate, wantSet := http.StatusForbidden, http.StatusForbidden
+		if canManage {
+			wantCreate, wantSet = http.StatusCreated, http.StatusOK
+		}
+		created++
+		request(t, email, http.MethodPost, "/api/teams", fmt.Sprintf(`{"name":"Managed %d","semester":"fall","year":2026}`, created), wantCreate, nil)
+		request(t, email, http.MethodPut, userPath(id, "/team"), `{}`, wantSet, nil)
+	}
+
+	expect("as a member", false)
+	setRole("chief")
+	expect("as a chief", true)
+	request(t, adminEmail, http.MethodDelete, grants+"?capability=manage_teams", "", http.StatusNoContent, nil)
+	expect("once revoked", false)
+	setRole("director")
+	expect("revoked, then promoted again", false)
+	setRole("lead")
+	setRole("chief")
+	expect("back to chief", true)
+	setRole("lead")
+	expect("dropped below chief", false)
+
+	request(t, adminEmail, http.MethodPut, grants, `{"capability":"manage_teams"}`, http.StatusOK, nil)
+	expect("as a lead granted it", true)
+	setRole("chief")
+	setRole("member")
+	expect("granted by hand, then dropped below chief", true)
+
+	var history struct {
+		Events []struct {
+			Action string
+			Actor  struct{ Kind string }
+		}
+	}
+	request(t, adminEmail, http.MethodGet, userPath(id, "/capability-history"), "", http.StatusOK, &history)
+	var events []string
+	for _, event := range history.Events {
+		events = append(events, event.Actor.Kind+" "+event.Action)
+	}
+	want := "member granted,system revoked,system granted,member revoked,system granted,system granted" // The oldest is view_members.
+	if got := strings.Join(events, ","); got != want {
+		t.Errorf("history = %q, want %q", got, want)
+	}
 }
 
 func TestEditRolesDoesNotCoverBranchesAndTeams(t *testing.T) {

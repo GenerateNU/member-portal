@@ -4,6 +4,8 @@ import (
 	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/GenerateNU/member-portal/api/internal/role"
 )
 
 type (
@@ -17,6 +19,7 @@ const (
 	EditAccountExpiry  Capability = "edit_account_expiry"
 	EditRoles          Capability = "edit_roles"
 	ViewMembers        Capability = "view_members"
+	ManageTeams        Capability = "manage_teams"
 
 	// Example only; nothing checks it yet.
 	FinanceDashboard Capability = "finance_dashboard"
@@ -34,6 +37,9 @@ type Definition struct {
 	Description string               `json:"description"`
 	Modifiers   []ModifierDefinition `json:"modifiers" nullable:"false"`
 	Default     bool                 `json:"default" doc:"Granted to every account when it is created. It can be revoked like any other."`
+
+	// Members are granted it when their role reaches this one, and can have it revoked like any other.
+	GrantedFromRole role.Role `json:"grantedFromRole,omitempty" doc:"Granted automatically on reaching this role, and removed on dropping below it. Absent if no role brings it."`
 }
 
 var List = []Definition{
@@ -64,6 +70,12 @@ var List = []Definition{
 		Default:     true,
 	},
 	{
+		Name:            ManageTeams,
+		Description:     "See every member, expired accounts included, create teams, and set which team members are on.",
+		Modifiers:       []ModifierDefinition{},
+		GrantedFromRole: role.Chief,
+	},
+	{
 		Name:        FinanceDashboard,
 		Description: "View the finance dashboard.",
 		Modifiers: []ModifierDefinition{
@@ -80,6 +92,18 @@ func Defaults() []Permission {
 	var out []Permission
 	for _, d := range List {
 		if d.Default {
+			out = append(out, d.Name.Permission())
+		}
+	}
+	return out
+}
+
+// GrantedWithRole lists what a member is granted for having a role. Accounts that already hold a role are not backfilled:
+// as of 2026-12-27, when manage_teams was added, nothing had been deployed.
+func GrantedWithRole(r role.Role) []Permission {
+	var out []Permission
+	for _, d := range List {
+		if d.GrantedFromRole != "" && !d.GrantedFromRole.Outranks(r) {
 			out = append(out, d.Name.Permission())
 		}
 	}
