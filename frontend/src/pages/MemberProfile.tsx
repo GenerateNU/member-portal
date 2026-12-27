@@ -9,7 +9,7 @@ import { canGrantCapabilities, heldCapabilitiesFromGrants, holdsAnyCapability } 
 import { formatDate } from '../dates'
 import { AccountExpiryEditor, RoleSelect } from '../Membership'
 import { ProfileHeader } from '../ProfileHeader'
-import { ROLE_LABELS } from '../roles'
+import { ROLE_LABELS, rolesEditableBy } from '../roles'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
 import { memberDisplayName } from '../names'
 import { BackButton } from '../ui/BackButton'
@@ -51,9 +51,12 @@ export function MemberProfile() {
 
   const user = query.data
   const name = memberDisplayName(user)
+  const editableRoles = rolesEditableBy(me)
+  const outranksMe = !editableRoles.includes(user.role)
   const canGrant = canGrantCapabilities(me)
-  const canEditRole = holdsAnyCapability(me, 'access_admin', 'edit_roles')
-  const canEditExpiry = holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !user.alwaysAdmin
+  const canEditRole = !outranksMe && holdsAnyCapability(me, 'access_admin', 'edit_roles')
+  const canEditExpiry =
+    !outranksMe && holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !user.alwaysAdmin
   // Once an account expires it holds nothing, but its grants are kept: show those, so they can still be edited.
   const shownCapabilities = user.expired ? heldCapabilitiesFromGrants(user.grants) : user.capabilities
 
@@ -71,8 +74,13 @@ export function MemberProfile() {
 
       <Card className={fadeInClassName}>
         <SectionHeading>Membership</SectionHeading>
+        {outranksMe && (
+          <p className="text-sm text-muted">You can't edit this member because their role ranks above yours.</p>
+        )}
         <DetailList className="items-baseline gap-y-3">
-          <Detail term="Role">{canEditRole ? <RoleSelect user={user} /> : ROLE_LABELS[user.role]}</Detail>
+          <Detail term="Role">
+            {canEditRole ? <RoleSelect user={user} roles={editableRoles} /> : ROLE_LABELS[user.role]}
+          </Detail>
           <Detail term="Expiry">{canEditExpiry ? <AccountExpiryEditor user={user} /> : describeExpiry(user)}</Detail>
         </DetailList>
       </Card>
@@ -84,7 +92,7 @@ export function MemberProfile() {
             This account expired on {formatDate(user.expiresAt!)}, so none of this counts until it is renewed.
           </Notice>
         )}
-        {canGrant ? (
+        {canGrant && !outranksMe ? (
           <CapabilityEditor userId={user.id} held={shownCapabilities} grants={user.grants} />
         ) : (
           <CapabilityList held={shownCapabilities} />

@@ -13,7 +13,7 @@ import (
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
-const whoCanGrantNote = "Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it."
+const whoCanGrantNote = "Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. " + outrankedNote
 
 func (h *handlers) registerGrants(api huma.API) {
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
@@ -110,7 +110,7 @@ func (h *handlers) grantCapability(ctx context.Context, in *GrantInput) (*GrantO
 	if err := requireInCatalog(req.Capability, req.Modifier); err != nil {
 		return nil, err
 	}
-	if err := h.requireUserExists(ctx, in.UserID); err != nil {
+	if err := h.requireCanEdit(ctx, in.UserID); err != nil {
 		return nil, err
 	}
 	if req.Modifier != "" {
@@ -146,7 +146,7 @@ func (h *handlers) setCapability(ctx context.Context, in *SetCapabilityInput) (*
 			return nil, err
 		}
 	}
-	if err := h.requireUserExists(ctx, in.UserID); err != nil {
+	if err := h.requireCanEdit(ctx, in.UserID); err != nil {
 		return nil, err
 	}
 
@@ -163,7 +163,7 @@ type RevokeInput struct {
 }
 
 func (h *handlers) revokeCapability(ctx context.Context, in *RevokeInput) (*struct{}, error) {
-	if err := h.requireUserExists(ctx, in.UserID); err != nil {
+	if err := h.requireCanEdit(ctx, in.UserID); err != nil {
 		return nil, err
 	}
 	ok, err := h.deps.Store.DeleteGrant(ctx, in.UserID, in.Capability, in.Modifier, changedByCaller(ctx))

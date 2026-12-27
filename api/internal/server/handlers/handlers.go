@@ -5,9 +5,11 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/GenerateNU/member-portal/api/internal/auth"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/config"
 	"github.com/GenerateNU/member-portal/api/internal/portal"
+	"github.com/GenerateNU/member-portal/api/internal/role"
 	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
@@ -42,6 +44,38 @@ func (h *handlers) requireAnyCapability(ctx context.Context, reqs ...capability.
 	}
 	if !set.HasAny(reqs...) {
 		return huma.Error403Forbidden("you need " + middleware.DescribeRequirements(reqs))
+	}
+	return nil
+}
+
+const outrankedNote = "Without access_admin, you can't edit someone whose role ranks above yours."
+
+// requireCanEdit checks that the user exists and doesn't outrank the caller.
+func (h *handlers) requireCanEdit(ctx context.Context, userID int64) error {
+	target, err := h.userByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	return h.requireRole(ctx, target.Role, "you can't edit someone whose role ranks above yours")
+}
+
+// requireRole checks that the caller ranks at least as high as minimum. access_admin counts as every role, and an
+// expired account as none.
+func (h *handlers) requireRole(ctx context.Context, minimum role.Role, message string) error {
+	set, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
+	if err != nil {
+		return err
+	}
+	if set.Has(capability.AccessAdmin) {
+		return nil
+	}
+	me, _ := auth.UserFromContext(ctx)
+	caller, err := h.userByID(ctx, me.ID)
+	if err != nil {
+		return err
+	}
+	if caller.Expired || minimum.Outranks(caller.Role) {
+		return huma.Error403Forbidden(message)
 	}
 	return nil
 }

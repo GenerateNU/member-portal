@@ -236,7 +236,7 @@ export const getUserOptions = (options: Options<GetUserData>) => queryOptions<Ge
 /**
  * Grant a capability with exactly these modifiers
  *
- * Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
+ * Grants the capability if the user lacks it, then grants or revokes its modifiers so they match `modifiers`. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -313,7 +313,7 @@ export const listCapabilityHistoryInfiniteOptions = (options: Options<ListCapabi
 /**
  * Set or clear when a user's account expires
  *
- * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one.
+ * An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one. Without access_admin, you can't edit someone whose role ranks above yours.
  *
  * Requires the access_admin capability or the edit_account_expiry capability.
  */
@@ -334,7 +334,7 @@ export const setAccountExpiryMutation = (options?: Partial<Options<SetAccountExp
 /**
  * Revoke a capability or one of its modifiers
  *
- * Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
+ * Revoking a capability also revokes its modifiers. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -355,7 +355,7 @@ export const revokeCapabilityMutation = (options?: Partial<Options<RevokeCapabil
 /**
  * Grant a capability or one of its modifiers
  *
- * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it.
+ * Granting something the user already has changes nothing. A modifier can only be granted to a user who already holds its capability. Needs access_admin or grant_any_capability, either of which may grant or revoke anything. Holding a capability does not let you grant it. Without access_admin, you can't edit someone whose role ranks above yours.
  *
  * Requires the access_admin capability or the grant_any_capability capability.
  */
@@ -376,7 +376,7 @@ export const grantCapabilityMutation = (options?: Partial<Options<GrantCapabilit
 /**
  * Set a user's role
  *
- * A role is a title only: it grants no capabilities.
+ * A role grants no capabilities, but it ranks people. Without access_admin, you can't edit someone whose role ranks above yours. Nor can you give anyone a role above yours.
  *
  * Requires the access_admin capability or the edit_roles capability.
  */
