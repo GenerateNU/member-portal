@@ -1,17 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import {
-  createTeamMutation,
-  errorMessage,
-  listTeamsOptions,
-  listTeamsQueryKey,
-  setTeamMutation,
-  type User,
-} from './api/client'
+import { createTeamMutation, listTeamsOptions, listTeamsQueryKey, setTeamMutation, type User } from './api/client'
 import { useRefetchMember } from './hooks/useRefetchMember'
 import { Select } from './Select'
 import { Button } from './ui/Button'
-import { ErrorText } from './ui/ErrorText'
+import { ErrorMessage } from './ui/ErrorMessage'
 import { Input } from './ui/FormControls'
 
 const NO_TEAM = ''
@@ -43,8 +36,8 @@ export function TeamEditor({ user, onSaved }: { user: Pick<User, 'id' | 'team'>;
         ]}
         onChange={(id) => assign(id === NO_TEAM ? undefined : Number(id))}
       />
-      {teams.error && <ErrorText role="alert">{errorMessage(teams.error, 'Could not load the teams')}</ErrorText>}
-      {setTeam.error && <ErrorText role="alert">{errorMessage(setTeam.error)}</ErrorText>}
+      <ErrorMessage role="alert" error={teams.error} fallback="Could not load the teams" />
+      <ErrorMessage role="alert" error={setTeam.error} />
       <CreateTeam onCreated={assign} />
     </div>
   )
@@ -99,7 +92,7 @@ function CreateTeam({ onCreated }: { onCreated: (teamId: number) => void }) {
           Cancel
         </Button>
       </form>
-      {createTeam.error && <ErrorText role="alert">{errorMessage(createTeam.error)}</ErrorText>}
+      <ErrorMessage role="alert" error={createTeam.error} />
     </>
   )
 }
