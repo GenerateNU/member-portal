@@ -222,6 +222,36 @@ func TestGrantAndRevokeCapability(t *testing.T) {
 	}
 }
 
+func TestSetCapabilityReplacesModifiers(t *testing.T) {
+	const email = "set-capability@generatenu.test"
+	id := signIn(t, email).ID
+	path := userPath(id, "/capabilities/finance_dashboard")
+
+	for _, modifier := range []string{"create_claims", "manage_claims"} {
+		request(t, adminEmail, http.MethodPut, path, fmt.Sprintf(`{"modifiers":[%q]}`, modifier), http.StatusOK, nil)
+		held := signIn(t, email).Capabilities
+		if len(held) != 1 || held[0].Capability != "finance_dashboard" || len(held[0].Modifiers) != 1 || held[0].Modifiers[0] != modifier {
+			t.Fatalf("capabilities = %+v, want finance_dashboard with only %s", held, modifier)
+		}
+	}
+
+	var history struct {
+		Events []struct {
+			Action, Modifier string
+			Actor            struct{ Kind string }
+		}
+	}
+	request(t, adminEmail, http.MethodGet, userPath(id, "/capability-history"), "", http.StatusOK, &history)
+	var events []string
+	for _, event := range history.Events {
+		events = append(events, event.Actor.Kind+" "+event.Action+" "+event.Modifier)
+	}
+	want := "member granted manage_claims,member revoked create_claims,member granted create_claims,member granted "
+	if got := strings.Join(events, ","); got != want {
+		t.Errorf("history = %q, want %q", got, want)
+	}
+}
+
 func TestExpiredAccountHoldsNoCapabilities(t *testing.T) {
 	const email = "expired@generatenu.test"
 	id := signIn(t, email).ID

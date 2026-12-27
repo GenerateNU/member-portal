@@ -1,19 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useParams } from 'react-router'
-import { errorMessage, getUserOptions } from '../api/client'
+import { getUserOptions } from '../api/client'
 import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList, capabilityListClassName, capabilityRowClassName } from '../CapabilityList'
 import { useAuth } from '../useAuth'
-import { Avatar } from '../Avatar'
 import { describeExpiry } from '../accountExpiry'
 import { canGrantCapabilities, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
+import { formatDate } from '../dates'
 import { AccountExpiryEditor, RoleSelect } from '../Membership'
+import { ProfileHeader } from '../ProfileHeader'
 import { ROLE_LABELS } from '../roles'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
 import { memberDisplayName } from '../names'
 import { BackButton } from '../ui/BackButton'
 import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { PageHeading, SectionHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
@@ -36,7 +38,7 @@ export function MemberProfile() {
       <Page>
         <Card>
           <PageHeading>Can't load this profile</PageHeading>
-          <p className="text-sm text-red-700">{errorMessage(query.error)}</p>
+          <ErrorMessage error={query.error} />
           <p>
             <Link to="/members" className={textLinkClassName}>
               Back to members
@@ -59,17 +61,11 @@ export function MemberProfile() {
     <Page key={user.id}>
       <BackButton to="/members" label="Back to members" />
       <Card className={fadeInClassName}>
-        <div className="flex items-center gap-4">
-          <Avatar name={name} size={72} />
-          <div>
-            <PageHeading>{name}</PageHeading>
-            {user.email && <p className="text-gray-500">{user.email}</p>}
-          </div>
-        </div>
+        <ProfileHeader name={name} email={user.email} />
         <DetailList>
           {user.fullName && <Detail term="Name">{user.fullName}</Detail>}
           {user.nuid && <Detail term="NUID">{user.nuid}</Detail>}
-          <Detail term="Joined">{new Date(user.createdAt).toLocaleDateString()}</Detail>
+          <Detail term="Joined">{formatDate(user.createdAt)}</Detail>
         </DetailList>
       </Card>
 
@@ -85,16 +81,13 @@ export function MemberProfile() {
         <SectionHeading>Access</SectionHeading>
         {user.expired && (
           <Notice>
-            This account expired on {new Date(user.expiresAt!).toLocaleDateString()}, so none of this counts until it is
-            renewed.
+            This account expired on {formatDate(user.expiresAt!)}, so none of this counts until it is renewed.
           </Notice>
         )}
         {canGrant ? (
           <CapabilityEditor userId={user.id} held={shownCapabilities} grants={user.grants} />
-        ) : shownCapabilities.length > 0 ? (
-          <CapabilityList held={shownCapabilities} />
         ) : (
-          <p className="text-gray-500">No access yet.</p>
+          <CapabilityList held={shownCapabilities} />
         )}
         {canGrant && <CapabilityHistory userId={user.id} />}
       </Card>
@@ -116,33 +109,11 @@ function MemberProfileSkeleton() {
                 <SkeletonLine width="13rem" height="0.875rem" />
               </div>
             </div>
-            <DetailList>
-              {['8rem', '6rem', '5rem'].map((w, i) => (
-                <div key={i} className="contents">
-                  <dt>
-                    <SkeletonLine width="3rem" height="0.875rem" />
-                  </dt>
-                  <dd>
-                    <SkeletonLine width={w} height="0.875rem" />
-                  </dd>
-                </div>
-              ))}
-            </DetailList>
+            <DetailListSkeleton widths={['8rem', '6rem', '5rem']} />
           </Card>
           <Card>
             <SectionHeading>Membership</SectionHeading>
-            <DetailList>
-              {['6rem', '8rem'].map((w, i) => (
-                <div key={i} className="contents">
-                  <dt>
-                    <SkeletonLine width="3rem" height="0.875rem" />
-                  </dt>
-                  <dd>
-                    <SkeletonLine width={w} height="0.875rem" />
-                  </dd>
-                </div>
-              ))}
-            </DetailList>
+            <DetailListSkeleton widths={['6rem', '8rem']} />
           </Card>
           <Card>
             <SectionHeading>Access</SectionHeading>
@@ -158,5 +129,17 @@ function MemberProfileSkeleton() {
         </div>
       </SkeletonGroup>
     </Page>
+  )
+}
+
+function DetailListSkeleton({ widths }: { widths: string[] }) {
+  return (
+    <DetailList>
+      {widths.map((width, i) => (
+        <Detail key={i} term={<SkeletonLine width="3rem" height="0.875rem" />}>
+          <SkeletonLine width={width} height="0.875rem" />
+        </Detail>
+      ))}
+    </DetailList>
   )
 }

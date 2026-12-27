@@ -4,6 +4,8 @@
   --color-ink: #111;
   --color-blue: #187dff;
   --color-yellow: #ffbf3c;
+  --color-muted: var(--color-gray-500);
+  --color-error: var(--color-red-700);
 
   --font-sans: 'Outfit Variable', sans-serif;
   --font-mono: 'Space Mono', monospace;

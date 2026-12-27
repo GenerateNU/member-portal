@@ -1,21 +1,24 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router'
-import { errorMessage, listUsers, listUsersInfiniteQueryKey } from '../api/client'
+import { useMemo, useRef, useState } from 'react'
+import { listUsers, listUsersInfiniteQueryKey } from '../api/client'
 import { useAuth } from '../useAuth'
 import { Avatar } from '../Avatar'
+import { formatDate } from '../dates'
+import { useDebounced } from '../hooks/useDebounced'
+import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import { SearchIcon, XIcon } from '../icons'
+import { MemberLink } from '../MemberLink'
 import { memberDisplayName } from '../names'
 import { ROLE_LABELS } from '../roles'
 import { SkeletonGroup, Skeleton, SkeletonLine, Spinner } from '../Skeleton'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Chip } from '../ui/Chip'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { Input } from '../ui/FormControls'
 import { PageHeading } from '../ui/Heading'
 import { Page } from '../ui/Page'
 import { fadeInClassName } from '../ui/sharedClassNames'
-import { useLoadMoreOnScroll } from '../useLoadMoreOnScroll'
 
 const PAGE_SIZE = 20
 
@@ -106,11 +109,9 @@ export function Members() {
         {usersQuery.isPending ? (
           <MembersSkeleton />
         ) : usersQuery.isError && !usersQuery.data ? (
-          <p className="text-sm text-red-700">{errorMessage(usersQuery.error)}</p>
+          <ErrorMessage error={usersQuery.error} />
         ) : members.length === 0 ? (
-          <p className="text-gray-500">
-            {debouncedSearch ? `No members match “${debouncedSearch}”.` : 'No members yet.'}
-          </p>
+          <p className="text-muted">{debouncedSearch ? `No members match “${debouncedSearch}”.` : 'No members yet.'}</p>
         ) : (
           <>
             <ul
@@ -120,17 +121,15 @@ export function Members() {
             >
               {members.map((u) => {
                 const name = memberDisplayName(u)
+                const isMe = u.id === state.user.id
                 return (
                   <li key={u.id}>
-                    <Link
-                      to={u.id === state.user.id ? '/profile' : `/profile/${u.id}`}
-                      className={`${memberRowClassName} hover:bg-gray-100`}
-                    >
+                    <MemberLink userId={u.id} isMe={isMe} className={`${memberRowClassName} hover:bg-gray-100`}>
                       <Avatar name={name} size={36} />
                       <span className={memberTextClassName}>
                         <span className="font-semibold">
                           {name}
-                          {u.id === state.user.id && <span className="text-sm/[1.3] text-gray-500"> (you)</span>}
+                          {isMe && <span className="text-sm/[1.3] text-gray-500"> (you)</span>}
                         </span>
                         <span className="text-sm/[1.3] text-gray-500">
                           {ROLE_LABELS[u.role]}
@@ -143,24 +142,24 @@ export function Members() {
                             <Chip tone="highlight">Expired</Chip>
                           ) : (
                             <Chip title="When this account stops holding capabilities">
-                              Expires {new Date(u.expiresAt).toLocaleDateString()}
+                              Expires {formatDate(u.expiresAt)}
                             </Chip>
                           )}
                         </span>
                       )}
-                    </Link>
+                    </MemberLink>
                   </li>
                 )
               })}
             </ul>
             {isFetchingNextPage && <MembersSkeleton rows={3} />}
             {isFetchNextPageError && (
-              <p className="text-sm text-red-700">
-                {errorMessage(usersQuery.error)}{' '}
+              <ErrorMessage error={usersQuery.error}>
+                {' '}
                 <Button variant="link" onClick={() => void fetchNextPage()}>
                   Try again
                 </Button>
-              </p>
+              </ErrorMessage>
             )}
             <div ref={listEndRef} aria-hidden="true" />
           </>
@@ -168,18 +167,6 @@ export function Members() {
       </Card>
     </Page>
   )
-}
-
-function useDebounced(value: string, delayMs: number): string {
-  const [debouncedValue, setDebouncedValue] = useState(value)
-  const isCleared = value === ''
-
-  useEffect(() => {
-    const timeoutId = setTimeout(() => setDebouncedValue(value), isCleared ? 0 : delayMs)
-    return () => clearTimeout(timeoutId)
-  }, [value, isCleared, delayMs])
-
-  return isCleared ? '' : debouncedValue
 }
 
 const SKELETON_WIDTHS = ['9rem', '7rem', '10rem', '8rem']
