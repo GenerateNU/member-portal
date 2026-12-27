@@ -204,11 +204,17 @@ func TestAnyActiveMemberCanReadMembers(t *testing.T) {
 	}
 
 	type readUser struct {
-		ID     int64
-		NUID   string
-		Grants []struct{ Capability string }
+		ID           int64
+		NUID         string
+		SupabaseID   string
+		Grants       []struct{ Capability string }
+		Capabilities []struct{ Capability string }
 	}
-	for _, c := range []struct{ caller, wantNUID string }{{reader, ""}, {adminEmail, "001234567"}} {
+	for _, c := range []struct {
+		caller, wantNUID string
+		wantSupabaseID   bool
+		wantGrants       int
+	}{{reader, "", false, 0}, {adminEmail, "001234567", true, 2}} {
 		var page struct{ Users []readUser }
 		request(t, c.caller, http.MethodGet, "/api/users?q=zebulon", "", http.StatusOK, &page)
 		if len(page.Users) != 1 {
@@ -217,9 +223,13 @@ func TestAnyActiveMemberCanReadMembers(t *testing.T) {
 		var profile readUser
 		request(t, c.caller, http.MethodGet, userPath(targetID, ""), "", http.StatusOK, &profile)
 		for _, u := range []readUser{page.Users[0], profile} {
-			if u.ID != targetID || u.NUID != c.wantNUID || len(u.Grants) != 2 {
-				t.Errorf("%s read %+v, want user %d with NUID %q and two grants", c.caller, u, targetID, c.wantNUID)
+			if u.ID != targetID || u.NUID != c.wantNUID || (u.SupabaseID != "") != c.wantSupabaseID || len(u.Grants) != c.wantGrants {
+				t.Errorf("%s read %+v, want user %d with NUID %q, a Supabase ID = %t and %d grants",
+					c.caller, u, targetID, c.wantNUID, c.wantSupabaseID, c.wantGrants)
 			}
+		}
+		if len(profile.Capabilities) != 2 {
+			t.Errorf("%s read capabilities %+v, want both", c.caller, profile.Capabilities)
 		}
 	}
 

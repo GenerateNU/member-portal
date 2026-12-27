@@ -172,7 +172,7 @@ export const listUsersQueryKey = (options?: Options<ListUsersData>) => createQue
 /**
  * Users who have signed in, with their grants, a page at a time
  *
- * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts and `nuid`.
+ * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.
  */
 export const listUsersOptions = (options?: Options<ListUsersData>) => queryOptions<ListUsersResponse, ListUsersError, ListUsersResponse, ReturnType<typeof listUsersQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -221,7 +221,7 @@ export const listUsersInfiniteQueryKey = (options?: Options<ListUsersData>): Que
 /**
  * Users who have signed in, with their grants, a page at a time
  *
- * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts and `nuid`.
+ * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.
  */
 export const listUsersInfiniteOptions = (options?: Options<ListUsersData>) => {
     const opts = infiniteQueryOptions<ListUsersResponse, ListUsersError, InfiniteData<ListUsersResponse>, QueryKey<Options<ListUsersData>>, number | Pick<QueryKey<Options<ListUsersData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
@@ -253,7 +253,7 @@ export const getUserQueryKey = (options: Options<GetUserData>) => createQueryKey
 /**
  * One user, with their grants and what they hold
  *
- * Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts and `nuid`.
+ * Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.
  */
 export const getUserOptions = (options: Options<GetUserData>) => queryOptions<GetUserResponse, GetUserError, GetUserResponse, ReturnType<typeof getUserQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

@@ -870,7 +870,6 @@
         },
         "required": [
           "id",
-          "supabaseId",
           "role",
           "expired",
           "alwaysAdmin",
@@ -972,7 +971,6 @@
         "required": [
           "capabilities",
           "id",
-          "supabaseId",
           "role",
           "expired",
           "alwaysAdmin",
@@ -1390,7 +1388,7 @@
     },
     "/api/users": {
       "get": {
-        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts and `nuid`.",
+        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.",
         "operationId": "list-users",
         "parameters": [
           {
@@ -1508,7 +1506,7 @@
     },
     "/api/users/{userId}": {
       "get": {
-        "description": "Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts and `nuid`.",
+        "description": "Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty.",
         "operationId": "get-user",
         "parameters": [
           {

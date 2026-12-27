@@ -121,7 +121,7 @@ type Grant struct {
 
 type User struct {
 	ID            int64          `json:"id"`
-	SupabaseID    string         `json:"supabaseId"`
+	SupabaseID    string         `json:"supabaseId,omitempty"`
 	Email         *string        `json:"email,omitempty"`
 	NUID          *string        `json:"nuid,omitempty" doc:"From the portal profile. Absent until the user has one and has loaded the app."`
 	FullName      *string        `json:"fullName,omitempty" doc:"From the portal profile."`

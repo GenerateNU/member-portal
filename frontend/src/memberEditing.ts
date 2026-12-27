@@ -3,7 +3,7 @@ import { BRANCHES, type Branch } from './branches'
 import { canManageUsers, holdsAnyCapability } from './capabilities'
 import { isChiefOrAbove, rolesEditableBy } from './roles'
 
-/** Only they see expired accounts and NUIDs. */
+/** Only they see expired accounts, NUIDs and grants. */
 export function managesMembers(me: CurrentUser) {
   return canManageUsers(me) || isChiefOrAbove(me)
 }

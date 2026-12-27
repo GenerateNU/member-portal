@@ -111,7 +111,7 @@ func (h *handlers) requireChiefOrAbove(ctx context.Context) error {
 
 const memberReadersNote = "Needs view_members, a capability that edits members, or a role of chief or above."
 
-const memberManagersNote = "Only those with a capability that edits members, and chiefs and above, see expired accounts and `nuid`."
+const memberManagersNote = "Only those with a capability that edits members, and chiefs and above, see expired accounts, `nuid`, `supabaseId` and `grants`: for others the first two fields are absent and `grants` is empty."
 
 // requireCanViewMembers also reports whether the caller manages members: holds a capability that edits them, or is a
 // chief or above. Managers don't need view_members, so revoking it can't stop them finding the members they edit.

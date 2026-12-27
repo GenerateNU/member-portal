@@ -109,7 +109,7 @@ func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOut
 	for i, u := range users {
 		users[i] = h.exemptAlwaysAdminFromExpiry(u)
 		if !managesMembers {
-			users[i].NUID = nil
+			users[i] = withoutManagerFields(users[i])
 		}
 	}
 	page := UsersPage{Users: users}
@@ -147,9 +147,15 @@ func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapab
 		if out.Body.Expired {
 			return nil, errUserNotFound()
 		}
-		out.Body.NUID = nil
+		out.Body.User = withoutManagerFields(out.Body.User)
 	}
 	return out, nil
+}
+
+// withoutManagerFields drops what only those who manage members see.
+func withoutManagerFields(u store.User) store.User {
+	u.SupabaseID, u.NUID, u.Grants = "", nil, []store.Grant{}
+	return u
 }
 
 func (h *handlers) userByID(ctx context.Context, id int64) (store.User, error) {
