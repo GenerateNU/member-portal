@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import {
   listCapabilityHistoryInfiniteQueryKey,
   revokeCapabilityMutation,
@@ -13,11 +13,11 @@ import { useRefetchMember } from './hooks/useRefetchMember'
 import { PlusIcon } from './icons'
 import { MultiSelect, type Option } from './MultiSelect'
 import { NoAccess } from './NoAccess'
+import { Select } from './Select'
 import { Skeleton, SkeletonLine } from './Skeleton'
 import { Button } from './ui/Button'
 import { Chip } from './ui/Chip'
 import { ErrorMessage } from './ui/ErrorMessage'
-import { Select } from './ui/FormControls'
 import { fadeInClassName } from './ui/sharedClassNames'
 
 export const capabilityListClassName = 'border-t border-gray-200'
@@ -167,11 +167,6 @@ function AddCapability({
   const choice = options.find((o) => o.name === capability)!
   const busy = adding !== undefined
   const bodyId = useId()
-  const select = useRef<HTMLSelectElement>(null)
-
-  useEffect(() => {
-    if (open) select.current?.focus({ preventScroll: true })
-  }, [open])
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -200,21 +195,16 @@ function AddCapability({
           <div className="flex flex-wrap gap-2">
             <Select
               className="grow basis-48"
-              ref={select}
-              aria-label="Capability"
+              label="Capability"
+              autoFocus
               value={capability}
               disabled={busy}
-              onChange={(e) => {
-                setCapability(e.target.value as Capability)
+              options={options.map((o) => ({ value: o.name, label: humanizeName(o.name) }))}
+              onChange={(c) => {
+                setCapability(c)
                 setModifiers([])
               }}
-            >
-              {options.map((o) => (
-                <option key={o.name} value={o.name}>
-                  {humanizeName(o.name)}
-                </option>
-              ))}
-            </Select>
+            />
             {choice.modifiers.length > 0 && (
               <MultiSelect
                 className="grow basis-48"

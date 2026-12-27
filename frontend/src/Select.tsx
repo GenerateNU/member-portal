@@ -1,0 +1,141 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { twMerge } from 'tailwind-merge'
+import { usePopover } from './hooks/usePopover'
+import { CheckIcon } from './icons'
+import type { Option } from './MultiSelect'
+import { SelectTrigger, selectPanelClassName } from './ui/SelectTrigger'
+
+type Props<T extends string> = {
+  options: Pick<Option<T>, 'value' | 'label'>[]
+  value: T
+  onChange: (value: T) => void
+  label: string
+  disabled?: boolean
+  pending?: boolean
+  autoFocus?: boolean
+  className?: string
+}
+
+const TYPEAHEAD_RESET_MS = 500
+
+/** Focus stays on the trigger; arrow keys and typing move the highlight, and only Enter, Space or a click chooses. */
+export function Select<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  disabled,
+  pending,
+  autoFocus,
+  className,
+}: Props<T>) {
+  const { open, setOpen, rootRef, triggerRef } = usePopover()
+  const [activeIndex, setActiveIndex] = useState(0)
+  const activeRef = useRef<HTMLLIElement>(null)
+  const typed = useRef({ text: '', at: 0 })
+  const listId = useId()
+  const optionId = (i: number) => `${listId}-${i}`
+
+  const selectedIndex = options.findIndex((o) => o.value === value)
+
+  useEffect(() => {
+    if (open) activeRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [open, activeIndex])
+
+  function show() {
+    if (pending) return
+    setActiveIndex(Math.max(selectedIndex, 0))
+    setOpen(true)
+  }
+
+  function choose(i: number) {
+    setOpen(false)
+    const chosen = options[i]
+    if (chosen && chosen.value !== value) onChange(chosen.value)
+  }
+
+  function typeahead(key: string, at: number) {
+    const continuing = at - typed.current.at < TYPEAHEAD_RESET_MS
+    const text = (continuing ? typed.current.text : '') + key.toLowerCase()
+    typed.current = { text, at }
+    const match = options.findIndex((o) => o.label.toLowerCase().startsWith(text))
+    if (match >= 0) setActiveIndex(match)
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.key === 'Tab') {
+      setOpen(false)
+      return
+    }
+    const last = options.length - 1
+    const isTyping = e.timeStamp - typed.current.at < TYPEAHEAD_RESET_MS
+    const isCharacter = e.key.length === 1 && (e.key !== ' ' || isTyping)
+
+    if (isCharacter) {
+      if (!open) show()
+      typeahead(e.key, e.timeStamp)
+    } else if (!open) {
+      if (!['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) return
+      show()
+    } else if (e.key === 'ArrowDown') setActiveIndex((i) => Math.min(i + 1, last))
+    else if (e.key === 'ArrowUp') setActiveIndex((i) => Math.max(i - 1, 0))
+    else if (e.key === 'Home') setActiveIndex(0)
+    else if (e.key === 'End') setActiveIndex(last)
+    else if (e.key === 'Enter' || e.key === ' ') choose(activeIndex)
+    else return
+    e.preventDefault()
+  }
+
+  return (
+    <div className={twMerge('relative min-w-0', className)} ref={rootRef} aria-busy={pending || undefined}>
+      <SelectTrigger
+        ref={triggerRef}
+        role="combobox"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-activedescendant={open ? optionId(activeIndex) : undefined}
+        autoFocus={autoFocus}
+        disabled={disabled}
+        pending={pending}
+        onKeyDown={onKeyDown}
+        onClick={(e) => {
+          // Safari doesn't focus a clicked button, and the keyboard handling needs focus here.
+          e.currentTarget.focus()
+          if (open) setOpen(false)
+          else show()
+        }}
+      >
+        {options[selectedIndex]?.label}
+      </SelectTrigger>
+      {open && (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={label}
+          className={twMerge(selectPanelClassName, 'max-h-72 overflow-y-auto')}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          {options.map((o, i) => (
+            <li
+              key={o.value}
+              id={optionId(i)}
+              ref={i === activeIndex ? activeRef : undefined}
+              role="option"
+              aria-selected={i === selectedIndex}
+              className="flex cursor-pointer items-center justify-between gap-2.5 p-2 text-[0.9375rem] data-active:bg-gray-100"
+              data-active={i === activeIndex || undefined}
+              onPointerMove={() => setActiveIndex(i)}
+              onClick={() => choose(i)}
+            >
+              {o.label}
+              {i === selectedIndex && <CheckIcon className="flex-none text-blue" />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

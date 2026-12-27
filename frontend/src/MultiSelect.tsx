@@ -1,9 +1,7 @@
 import { useId } from 'react'
 import { twMerge } from 'tailwind-merge'
 import { usePopover } from './hooks/usePopover'
-import { ChevronIcon } from './icons'
-import { Spinner } from './Skeleton'
-import { formControlButtonClassName } from './ui/FormControls'
+import { SelectTrigger, selectPanelClassName } from './ui/SelectTrigger'
 
 export type Option<T extends string> = {
   value: T
@@ -45,33 +43,20 @@ export function MultiSelect<T extends string>({
 
   return (
     <div className={twMerge('relative min-w-0', className)} ref={rootRef} aria-busy={pending || undefined}>
-      <button
+      <SelectTrigger
         ref={triggerRef}
-        type="button"
-        className={twMerge(
-          formControlButtonClassName,
-          'group/select flex w-full items-center justify-between gap-2 text-left disabled:opacity-50 not-disabled:hover:border-ink',
-        )}
         aria-label={`${label}: ${selected.map((o) => o.label).join(', ') || placeholder}`}
         aria-expanded={open}
         aria-controls={panelId}
         disabled={disabled}
+        pending={pending}
+        muted={!selected.length}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className={twMerge('truncate', !selected.length && 'text-gray-500')}>
-          {selected.map((o) => o.label).join(', ') || placeholder}
-        </span>
-        {pending ? (
-          <Spinner />
-        ) : (
-          <ChevronIcon className="flex-none rotate-180 transition-[rotate] duration-150 group-aria-expanded/select:rotate-0" />
-        )}
-      </button>
+        {selected.map((o) => o.label).join(', ') || placeholder}
+      </SelectTrigger>
       {open && (
-        <fieldset
-          className="absolute inset-x-0 top-[calc(100%+0.25rem)] z-10 flex min-w-64 flex-col border border-ink bg-white p-1.5 shadow-[4px_4px_0_var(--color-ink)]"
-          id={panelId}
-        >
+        <fieldset className={twMerge(selectPanelClassName, 'min-w-64')} id={panelId}>
           <legend className="sr-only">{label}</legend>
           {options.map((o) => (
             <label

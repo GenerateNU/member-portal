@@ -213,3 +213,11 @@ export function XIcon(props: IconProps) {
     </Icon>
   )
 }
+
+export function CheckIcon(props: IconProps) {
+  return (
+    <Icon width={16} height={16} {...props}>
+      <path d="m5 12 5 5L20 7" />
+    </Icon>
+  )
+}

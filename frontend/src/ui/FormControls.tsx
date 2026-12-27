@@ -10,7 +10,3 @@ export const formControlButtonClassName = `${formControlBoxClassName} focus-visi
 export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input className={twMerge(formControlClassName, className)} {...props} />
 }
-
-export function Select({ className, ...props }: ComponentProps<'select'>) {
-  return <select className={twMerge(formControlClassName, className)} {...props} />
-}
