@@ -1287,7 +1287,7 @@
     },
     "/api/teams": {
       "get": {
-        "description": "Needs a capability that edits members, or a role of chief or above.",
+        "description": "Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
         "operationId": "list-teams",
         "responses": {
           "200": {
@@ -1432,7 +1432,7 @@
     },
     "/api/users": {
       "get": {
-        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs a capability that edits members, or a role of chief or above.",
+        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.\n\nRequires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
         "operationId": "list-users",
         "parameters": [
           {
@@ -1539,7 +1539,7 @@
     },
     "/api/users/{userId}": {
       "get": {
-        "description": "Needs a capability that edits members, or a role of chief or above.",
+        "description": "Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
         "operationId": "get-user",
         "parameters": [
           {

@@ -60,19 +60,6 @@ func (h *handlers) requireCanEdit(ctx context.Context, userID int64) error {
 	return h.requireRole(ctx, target.Role, "you can't edit someone whose role ranks above yours")
 }
 
-const memberViewersNote = "Needs a capability that edits members, or a role of chief or above."
-
-func (h *handlers) requireCanViewMembers(ctx context.Context) error {
-	set, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
-	if err != nil {
-		return err
-	}
-	if set.HasAny(memberViewers...) {
-		return nil
-	}
-	return h.requireRole(ctx, role.Chief, "you need "+middleware.DescribeRequirements(memberViewers)+", or to be a chief or above")
-}
-
 // requireRole checks that the caller ranks at least as high as minimum. access_admin counts as every role, and an
 // expired account as none.
 func (h *handlers) requireRole(ctx context.Context, minimum role.Role, message string) error {

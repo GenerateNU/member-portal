@@ -482,6 +482,10 @@ func TestManageBranchesCanBeGrantedAndRevoked(t *testing.T) {
 	request(t, adminEmail, http.MethodPut, userPath(id, "/role"), `{"role":"chief"}`, http.StatusOK, nil)
 	request(t, adminEmail, http.MethodDelete, grants+"?capability=manage_branches", "", http.StatusNoContent, nil)
 	request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, http.StatusForbidden, nil)
+
+	request(t, email, http.MethodGet, "/api/users", "", http.StatusOK, nil)
+	request(t, adminEmail, http.MethodDelete, grants+"?capability=manage_teams", "", http.StatusNoContent, nil)
+	request(t, email, http.MethodGet, "/api/users", "", http.StatusForbidden, nil) // Being a chief is not enough.
 }
 
 func TestEditRolesDoesNotCoverBranchesAndTeams(t *testing.T) {

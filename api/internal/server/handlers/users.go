@@ -23,25 +23,23 @@ var memberViewers = []capability.Requirement{
 }
 
 func (h *handlers) registerUsers(api huma.API) {
-	huma.Register(api, middleware.WithAuth(huma.Operation{
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "list-users",
 		Method:      http.MethodGet,
 		Path:        "/api/users",
 		Summary:     "Users who have signed in, with their grants, a page at a time",
-		Description: "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches." + " " + memberViewersNote,
+		Description: "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.",
 		Tags:        []string{"Access"},
-		Errors:      []int{http.StatusForbidden},
-	}), h.listUsers)
+	}, memberViewers...), h.listUsers)
 
-	huma.Register(api, middleware.WithAuth(huma.Operation{
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "get-user",
 		Method:      http.MethodGet,
 		Path:        "/api/users/{userId}",
 		Summary:     "One user, with their grants and what they hold",
-		Description: memberViewersNote,
 		Tags:        []string{"Access"},
-		Errors:      []int{http.StatusForbidden, http.StatusNotFound},
-	}), h.getUser)
+		Errors:      []int{http.StatusNotFound},
+	}, memberViewers...), h.getUser)
 
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "set-account-expiry",
@@ -90,9 +88,6 @@ type UsersOutput struct {
 }
 
 func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOutput, error) {
-	if err := h.requireCanViewMembers(ctx); err != nil {
-		return nil, err
-	}
 	users, more, err := h.deps.Store.ListUsers(ctx, store.ListUsersParams{Query: in.Q, Offset: in.Offset, Limit: in.Limit})
 	if err != nil {
 		return nil, err
@@ -123,9 +118,6 @@ type UserIDInput struct {
 type UserWithCapabilitiesOutput struct{ Body UserWithCapabilities }
 
 func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapabilitiesOutput, error) {
-	if err := h.requireCanViewMembers(ctx); err != nil {
-		return nil, err
-	}
 	return h.userWithCapabilities(ctx, in.UserID)
 }
 

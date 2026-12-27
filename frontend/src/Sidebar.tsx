@@ -6,7 +6,6 @@ import { Avatar } from './Avatar'
 import { Brand } from './Brand'
 import { currentUserDisplayName } from './names'
 import { canManageUsers } from './capabilities'
-import { isChiefOrAbove } from './roles'
 import { usePopover } from './hooks/usePopover'
 import { Spinner } from './Skeleton'
 import { ChevronIcon, HomeIcon, LogOutIcon, UserIcon, UsersIcon } from './icons'
@@ -54,7 +53,7 @@ export function Sidebar() {
           <HomeIcon />
           <span className={revealWhenExpanded}>Home</span>
         </NavLink>
-        {(canManageUsers(user) || isChiefOrAbove(user)) && (
+        {canManageUsers(user) && (
           <NavLink to="/members" title="Members" className={navLinkClassName}>
             <UsersIcon />
             <span className={revealWhenExpanded}>Members</span>
