@@ -1,21 +1,28 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
 import {
+  getUserQueryKey,
   listCapabilityHistoryInfiniteQueryKey,
+  listUsersQueryKey,
   setAccountExpiryMutation,
   setBranchMutation,
   setRoleMutation,
+  type CurrentUser,
   type User,
 } from './api/client'
 import { BranchSquare } from './BranchLabel'
 import { BRANCH_LABELS, type Branch } from './branches'
+import { canViewAllMembers } from './capabilities'
 import { dateInputValue, startOfLocalDay } from './dates'
 import { useRefetchMember } from './hooks/useRefetchMember'
+import { memberDisplayName } from './names'
 import { ROLE_LABELS, type Role } from './roles'
 import { Select } from './Select'
 import { Button } from './ui/Button'
 import { ErrorMessage } from './ui/ErrorMessage'
 import { Input } from './ui/FormControls'
+import { useToast } from './useToast'
 
 const membershipFieldClassName = 'flex max-w-md flex-col gap-2'
 
@@ -87,12 +94,27 @@ export function BranchSelect({
 const EARLIEST_EXPIRY_DATE = '2000-01-01'
 const LATEST_EXPIRY_DATE = '9999-12-31'
 
-export function AccountExpiryEditor({ user }: { user: User }) {
+export function AccountExpiryEditor({ me, user }: { me: CurrentUser; user: User }) {
   const refetchMember = useRefetchMember(user.id)
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const showToast = useToast()
+  const losesSightOfExpired = !canViewAllMembers(me)
   const [draft, setDraft] = useState<string | null>(null)
   const setExpiry = useMutation({
     ...setAccountExpiryMutation(),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
+      if (saved.expired && losesSightOfExpired) {
+        // Refetching their profile now would fail, so only mark it as out of date.
+        void queryClient.invalidateQueries({
+          queryKey: getUserQueryKey({ path: { userId: user.id } }),
+          refetchType: 'none',
+        })
+        void queryClient.invalidateQueries({ queryKey: listUsersQueryKey() })
+        await navigate('/members', { replace: true })
+        showToast(`${memberDisplayName(user)}’s account has expired.`)
+        return
+      }
       await refetchMember()
       setDraft(null)
     },
@@ -108,7 +130,11 @@ export function AccountExpiryEditor({ user }: { user: User }) {
     const expiresNow = new Date(expiresAt) <= new Date()
     if (
       expiresNow &&
-      !window.confirm('This date is not in the future, so the account will lose all its access now. Expire it?')
+      !window.confirm(
+        losesSightOfExpired
+          ? 'This date is not in the future, so the account will lose all its access now. You can’t see expired accounts, so you won’t be able to undo this. Expire it?'
+          : 'This date is not in the future, so the account will lose all its access now. Expire it?',
+      )
     )
       return
     save(expiresAt)
