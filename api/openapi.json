@@ -77,6 +77,181 @@
         },
         "type": "object"
       },
+      "Budget": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "description": "Inactive budgets can't be charged, but keep their requests.",
+            "type": "boolean"
+          },
+          "allocatedCents": {
+            "description": "null: no allocation is tracked.",
+            "format": "int64",
+            "maximum": 10000000000,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "branch": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "committedCents": {
+            "description": "Approved, ordered, arrived and paid requests since spendingSince.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "indexCode": {
+            "description": "University index code printed on expense vouchers.",
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "lineItem": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pendingCents": {
+            "description": "Requests still awaiting review since spendingSince.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "restricted": {
+            "description": "Only finance and members with use_restricted_budgets can charge it.",
+            "type": "boolean"
+          },
+          "team": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "committedCents",
+          "pendingCents",
+          "code",
+          "branch",
+          "team",
+          "lineItem",
+          "indexCode",
+          "restricted",
+          "active",
+          "allocatedCents"
+        ],
+        "type": "object"
+      },
+      "BudgetFields": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/BudgetFields.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "description": "Inactive budgets can't be charged, but keep their requests.",
+            "type": "boolean"
+          },
+          "allocatedCents": {
+            "description": "null: no allocation is tracked.",
+            "format": "int64",
+            "maximum": 10000000000,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "branch": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "indexCode": {
+            "description": "University index code printed on expense vouchers.",
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "lineItem": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "restricted": {
+            "description": "Only finance and members with use_restricted_budgets can charge it.",
+            "type": "boolean"
+          },
+          "team": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "branch",
+          "team",
+          "lineItem",
+          "indexCode",
+          "restricted",
+          "active",
+          "allocatedCents"
+        ],
+        "type": "object"
+      },
+      "BudgetName": {
+        "additionalProperties": false,
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lineItem": {
+            "type": "string"
+          },
+          "team": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "branch",
+          "team",
+          "lineItem"
+        ],
+        "type": "object"
+      },
       "CapabilityDefinition": {
         "additionalProperties": false,
         "properties": {
@@ -112,6 +287,7 @@
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
+              "request_funds",
               "finance_dashboard"
             ],
             "type": "string"
@@ -248,6 +424,28 @@
           "branch",
           "semester",
           "year"
+        ],
+        "type": "object"
+      },
+      "CreatedBudgetOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/CreatedBudgetOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
         ],
         "type": "object"
       },
@@ -438,6 +636,356 @@
         ],
         "type": "object"
       },
+      "FinanceRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "archivedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/BudgetName"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "finalCents": {
+            "description": "What it really cost, once finance records it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "order",
+              "reimbursement"
+            ],
+            "type": "string"
+          },
+          "number": {
+            "description": "Shown to people, such as ORD-42 or RMB-43.",
+            "type": "string"
+          },
+          "preApproved": {
+            "type": "boolean"
+          },
+          "productUrl": {
+            "type": "string"
+          },
+          "purchasedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "quantity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "requestedCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requesterEmail": {
+            "type": "string"
+          },
+          "requesterId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requesterName": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_review",
+              "missing_receipt",
+              "in_review",
+              "approved",
+              "ordered",
+              "arrived",
+              "paid",
+              "rejected",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "unitCostCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "vendor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "kind",
+          "status",
+          "description",
+          "requestedCents",
+          "preApproved",
+          "createdAt",
+          "requesterId",
+          "requesterName",
+          "requesterEmail",
+          "budget"
+        ],
+        "type": "object"
+      },
+      "FinanceRequestDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/FinanceRequestDetails.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "archivedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/BudgetName"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "events": {
+            "description": "Oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/FinanceRequestEvent"
+            },
+            "type": "array"
+          },
+          "finalCents": {
+            "description": "What it really cost, once finance records it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "order",
+              "reimbursement"
+            ],
+            "type": "string"
+          },
+          "number": {
+            "description": "Shown to people, such as ORD-42 or RMB-43.",
+            "type": "string"
+          },
+          "preApproved": {
+            "type": "boolean"
+          },
+          "productUrl": {
+            "type": "string"
+          },
+          "purchasedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "quantity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/Receipt"
+            },
+            "type": "array"
+          },
+          "requestedCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requesterEmail": {
+            "type": "string"
+          },
+          "requesterId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requesterName": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_review",
+              "missing_receipt",
+              "in_review",
+              "approved",
+              "ordered",
+              "arrived",
+              "paid",
+              "rejected",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "unitCostCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "vendor": {
+            "type": "string"
+          },
+          "voucher": {
+            "$ref": "#/components/schemas/VoucherDetails",
+            "description": "Reimbursements only."
+          }
+        },
+        "required": [
+          "events",
+          "receipts",
+          "id",
+          "number",
+          "kind",
+          "status",
+          "description",
+          "requestedCents",
+          "preApproved",
+          "createdAt",
+          "requesterId",
+          "requesterName",
+          "requesterEmail",
+          "budget"
+        ],
+        "type": "object"
+      },
+      "FinanceRequestEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "status",
+              "archived",
+              "restored"
+            ],
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "finalCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_review",
+              "missing_receipt",
+              "in_review",
+              "approved",
+              "ordered",
+              "arrived",
+              "paid",
+              "rejected",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "status",
+          "occurredAt"
+        ],
+        "type": "object"
+      },
+      "FinanceRequestsPage": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/FinanceRequestsPage.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "nextBefore": {
+            "description": "Pass as before for the next page. Absent on the last page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/FinanceRequest"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "type": "object"
+      },
+      "FinanceSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/FinanceSettings.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "orderNotice": {
+            "description": "Shown to everyone requesting an order, such as when orders are placed.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "spendingSince": {
+            "description": "Budget totals count requests submitted from this date on.",
+            "format": "date",
+            "type": "string"
+          },
+          "voucherSupervisor": {
+            "description": "Printed on expense vouchers.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderNotice",
+          "voucherSupervisor",
+          "spendingSince"
+        ],
+        "type": "object"
+      },
       "Grant": {
         "additionalProperties": false,
         "properties": {
@@ -459,6 +1007,7 @@
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
+              "request_funds",
               "finance_dashboard"
             ],
             "type": "string"
@@ -483,7 +1032,9 @@
           "modifier": {
             "description": "Absent for the capability itself.",
             "enum": [
-              "create_claims",
+              "view_all_orders",
+              "use_restricted_budgets",
+              "manage_budgets",
               "manage_claims"
             ],
             "type": "string"
@@ -517,6 +1068,7 @@
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
+              "request_funds",
               "finance_dashboard"
             ],
             "type": "string"
@@ -524,7 +1076,9 @@
           "modifier": {
             "description": "Leave out to grant the capability itself.",
             "enum": [
-              "create_claims",
+              "view_all_orders",
+              "use_restricted_budgets",
+              "manage_budgets",
               "manage_claims"
             ],
             "type": "string"
@@ -584,6 +1138,7 @@
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
+              "request_funds",
               "finance_dashboard"
             ],
             "type": "string"
@@ -591,7 +1146,9 @@
           "modifiers": {
             "items": {
               "enum": [
-                "create_claims",
+                "view_all_orders",
+                "use_restricted_budgets",
+                "manage_budgets",
                 "manage_claims"
               ],
               "type": "string"
@@ -637,7 +1194,9 @@
           },
           "name": {
             "enum": [
-              "create_claims",
+              "view_all_orders",
+              "use_restricted_budgets",
+              "manage_budgets",
               "manage_claims"
             ],
             "type": "string"
@@ -646,6 +1205,94 @@
         "required": [
           "name",
           "description"
+        ],
+        "type": "object"
+      },
+      "NewRequestForm": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/NewRequestForm.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "budgets": {
+            "description": "The budgets the caller can charge.",
+            "items": {
+              "$ref": "#/components/schemas/BudgetName"
+            },
+            "type": "array"
+          },
+          "lastMailingAddress": {
+            "description": "From the caller's latest reimbursement.",
+            "type": "string"
+          },
+          "orderNotice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "budgets",
+          "orderNotice",
+          "lastMailingAddress"
+        ],
+        "type": "object"
+      },
+      "OrderInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/OrderInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "budgetId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "description": {
+            "maxLength": 500,
+            "minLength": 3,
+            "type": "string"
+          },
+          "productUrl": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "quantity": {
+            "format": "int32",
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unitCostCents": {
+            "format": "int64",
+            "maximum": 10000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "vendor": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "budgetId",
+          "productUrl",
+          "description",
+          "vendor",
+          "unitCostCents",
+          "quantity"
         ],
         "type": "object"
       },
@@ -712,6 +1359,133 @@
         ],
         "type": "object"
       },
+      "Receipt": {
+        "additionalProperties": false,
+        "properties": {
+          "contentType": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sizeBytes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "uploadedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "contentType",
+          "sizeBytes",
+          "uploadedAt"
+        ],
+        "type": "object"
+      },
+      "ReimbursementInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/ReimbursementInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "budgetId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "description": {
+            "maxLength": 500,
+            "minLength": 3,
+            "type": "string"
+          },
+          "mailingAddress": {
+            "description": "Where the check is sent.",
+            "maxLength": 500,
+            "minLength": 5,
+            "type": "string"
+          },
+          "preApproved": {
+            "type": "boolean"
+          },
+          "purchasedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "totalCents": {
+            "format": "int64",
+            "maximum": 10000000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "budgetId",
+          "description",
+          "totalCents",
+          "purchasedOn",
+          "mailingAddress",
+          "preApproved"
+        ],
+        "type": "object"
+      },
+      "ReviewFinanceRequestInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/ReviewFinanceRequestInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "finalCents": {
+            "description": "What it really cost. Leave out to keep the recorded amount.",
+            "format": "int64",
+            "maximum": 100000000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "note": {
+            "description": "Shown to the requester.",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_review",
+              "missing_receipt",
+              "in_review",
+              "approved",
+              "ordered",
+              "arrived",
+              "paid",
+              "rejected",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
       "RoleInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -756,7 +1530,9 @@
             "description": "The modifiers of the capability the user should hold. Empty for the capability alone.",
             "items": {
               "enum": [
-                "create_claims",
+                "view_all_orders",
+                "use_restricted_budgets",
+                "manage_budgets",
                 "manage_claims"
               ],
               "type": "string"
@@ -766,6 +1542,27 @@
         },
         "required": [
           "modifiers"
+        ],
+        "type": "object"
+      },
+      "SetFinanceRequestArchivedInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/SetFinanceRequestArchivedInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "archived"
         ],
         "type": "object"
       },
@@ -1056,6 +1853,38 @@
           "users"
         ],
         "type": "object"
+      },
+      "VoucherDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "accountCode": {
+            "type": "string"
+          },
+          "indexCode": {
+            "type": "string"
+          },
+          "mailingAddress": {
+            "type": "string"
+          },
+          "payeeName": {
+            "type": "string"
+          },
+          "payeeNuid": {
+            "type": "string"
+          },
+          "supervisor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "payeeName",
+          "payeeNuid",
+          "mailingAddress",
+          "indexCode",
+          "accountCode",
+          "supervisor"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -1200,6 +2029,1726 @@
         "summary": "Every capability and its modifiers",
         "tags": [
           "Access"
+        ]
+      }
+    },
+    "/api/finance/budgets": {
+      "get": {
+        "description": "Requires the finance_dashboard capability.",
+        "operationId": "list-budgets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Budget"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every budget and how much of it is spent",
+        "tags": [
+          "Finance"
+        ]
+      },
+      "post": {
+        "description": "Requires the finance_dashboard capability with manage_budgets.",
+        "operationId": "create-budget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedBudgetOutputBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a budget",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/budgets/{budgetId}": {
+      "put": {
+        "description": "Requires the finance_dashboard capability with manage_budgets.",
+        "operationId": "update-budget",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "budgetId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit a budget",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/new-request-form": {
+      "get": {
+        "description": "Requires the request_funds capability.",
+        "operationId": "get-new-request-form",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewRequestForm"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What the caller needs to fill in a new request",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/orders": {
+      "post": {
+        "description": "Requires the request_funds capability.",
+        "operationId": "create-order",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceRequestDetails"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Request an order",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/reimbursements": {
+      "post": {
+        "description": "It waits for a receipt before finance reviews it.\n\nRequires the request_funds capability.",
+        "operationId": "create-reimbursement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReimbursementInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceRequestDetails"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Request a reimbursement",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/requests": {
+      "get": {
+        "description": "`scope=mine` lists the caller's own. `scope=orders` lists everyone's orders and needs view_all_orders. `scope=all` lists everything and needs finance_dashboard.\n\nRequires the request_funds capability or the finance_dashboard capability.",
+        "operationId": "list-finance-requests",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "order",
+                "reimbursement"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any of these. Leave out for every status.",
+            "explode": true,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "Any of these. Leave out for every status.",
+              "items": {
+                "enum": [
+                  "pending_review",
+                  "missing_receipt",
+                  "in_review",
+                  "approved",
+                  "ordered",
+                  "arrived",
+                  "paid",
+                  "rejected",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Matches the number, description, vendor, budget, team or requester.",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Matches the number, description, vendor, budget, team or requester.",
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "archived",
+            "schema": {
+              "default": "hide",
+              "enum": [
+                "hide",
+                "only",
+                "include"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "scope",
+            "schema": {
+              "default": "mine",
+              "enum": [
+                "mine",
+                "orders",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The previous page's nextBefore. Leave out for the newest.",
+            "explode": false,
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "description": "The previous page's nextBefore. Leave out for the newest.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 25,
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceRequestsPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Orders and reimbursements, newest first, a page at a time",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/requests.csv": {
+      "get": {
+        "description": "Requires the finance_dashboard capability.",
+        "operationId": "export-finance-requests",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "order",
+                "reimbursement"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any of these. Leave out for every status.",
+            "explode": true,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "Any of these. Leave out for every status.",
+              "items": {
+                "enum": [
+                  "pending_review",
+                  "missing_receipt",
+                  "in_review",
+                  "approved",
+                  "ordered",
+                  "arrived",
+                  "paid",
+                  "rejected",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Matches the number, description, vendor, budget, team or requester.",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Matches the number, description, vendor, budget, team or requester.",
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "archived",
+            "schema": {
+              "default": "hide",
+              "enum": [
+                "hide",
+                "only",
+                "include"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every matching order and reimbursement as CSV",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/requests/{requestId}": {
+      "get": {
+        "description": "Requires the request_funds capability or the finance_dashboard capability.",
+        "operationId": "get-finance-request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceRequestDetails"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One request, with its history and receipts",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/requests/{requestId}/archived": {
+      "put": {
+        "description": "Archived requests are hidden from lists by default and still count against their budget. Requests are never deleted.\n\nRequires the finance_dashboard capability with manage_claims.",
+        "operationId": "set-finance-request-archived",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetFinanceRequestArchivedInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceRequestDetails"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Archive a finished request, or restore it",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/requests/{requestId}/cancel": {
+      "post": {
+        "description": "Requires the request_funds capability.",
+        "operationId": "cancel-finance-request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceRequestDetails"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel your own request before finance decides on it",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/requests/{requestId}/receipts": {
+      "post": {
+        "description": "A JPEG, PNG, WebP or PDF of up to 5 MB. The first one sends the request to finance for review.\n\nRequires the request_funds capability.",
+        "operationId": "upload-receipt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "file": {
+                  "contentType": "image/jpeg,image/png,image/webp,application/pdf"
+                }
+              },
+              "schema": {
+                "properties": {
+                  "file": {
+                    "contentEncoding": "binary",
+                    "contentMediaType": "application/octet-stream",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceRequestDetails"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a receipt to your own reimbursement",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/requests/{requestId}/receipts/{receiptId}": {
+      "delete": {
+        "description": "Requires the request_funds capability.",
+        "operationId": "delete-receipt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "receiptId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceRequestDetails"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a receipt from your own reimbursement before finance decides on it",
+        "tags": [
+          "Finance"
+        ]
+      },
+      "get": {
+        "description": "Requires the request_funds capability or the finance_dashboard capability.",
+        "operationId": "download-receipt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "receiptId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A receipt's file",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/requests/{requestId}/status": {
+      "put": {
+        "description": "Nobody can review their own request. Rejecting needs a note.\n\nRequires the finance_dashboard capability with manage_claims.",
+        "operationId": "review-finance-request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewFinanceRequestInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceRequestDetails"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a request's status",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/settings": {
+      "get": {
+        "description": "Requires the finance_dashboard capability.",
+        "operationId": "get-finance-settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceSettings"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Finance settings",
+        "tags": [
+          "Finance"
+        ]
+      },
+      "put": {
+        "description": "Requires the finance_dashboard capability with manage_budgets.",
+        "operationId": "save-finance-settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinanceSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change finance settings",
+        "tags": [
+          "Finance"
         ]
       }
     },
@@ -1818,6 +4367,7 @@
                 "edit_all_branches",
                 "manage_branches",
                 "manage_teams",
+                "request_funds",
                 "finance_dashboard"
               ],
               "type": "string"
@@ -2150,6 +4700,7 @@
                 "edit_all_branches",
                 "manage_branches",
                 "manage_teams",
+                "request_funds",
                 "finance_dashboard"
               ],
               "type": "string"
@@ -2163,7 +4714,9 @@
             "schema": {
               "description": "Leave out to revoke the capability and all its modifiers.",
               "enum": [
-                "create_claims",
+                "view_all_orders",
+                "use_restricted_budgets",
+                "manage_budgets",
                 "manage_claims"
               ],
               "type": "string"

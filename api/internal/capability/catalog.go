@@ -22,9 +22,12 @@ const (
 	ManageBranches     Capability = "manage_branches"
 	ManageTeams        Capability = "manage_teams"
 
-	// Example only; nothing checks it yet.
+	RequestFunds         Capability = "request_funds"
+	ViewAllOrders        Modifier   = "view_all_orders"
+	UseRestrictedBudgets Modifier   = "use_restricted_budgets"
+
 	FinanceDashboard Capability = "finance_dashboard"
-	CreateClaims     Modifier   = "create_claims"
+	ManageBudgets    Modifier   = "manage_budgets"
 	ManageClaims     Modifier   = "manage_claims"
 )
 
@@ -82,11 +85,20 @@ var List = []Definition{
 		GrantedFromRole: role.Chief,
 	},
 	{
-		Name:        FinanceDashboard,
-		Description: "View the finance dashboard.",
+		Name:        RequestFunds,
+		Description: "Request orders and reimbursements, and track your own. Everyone holds this.",
+		Default:     true,
 		Modifiers: []ModifierDefinition{
-			{Name: CreateClaims, Description: "Submit claims."},
-			{Name: ManageClaims, Description: "Review and act on everyone's claims."},
+			{Name: ViewAllOrders, Description: "See every team's orders."},
+			{Name: UseRestrictedBudgets, Description: "Charge restricted budgets, such as Management's."},
+		},
+	},
+	{
+		Name:        FinanceDashboard,
+		Description: "See everyone's orders, reimbursements and receipts, and every budget's balance.",
+		Modifiers: []ModifierDefinition{
+			{Name: ManageBudgets, Description: "Create and edit budgets, and change finance settings."},
+			{Name: ManageClaims, Description: "Review everyone's orders and reimbursements, and change their status."},
 		},
 	},
 }

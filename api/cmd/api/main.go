@@ -23,6 +23,7 @@ import (
 	"github.com/GenerateNU/member-portal/api/internal/devtools"
 	"github.com/GenerateNU/member-portal/api/internal/portal"
 	"github.com/GenerateNU/member-portal/api/internal/server"
+	"github.com/GenerateNU/member-portal/api/internal/slack"
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
@@ -86,11 +87,17 @@ func serve() error {
 		}
 	}
 
+	var slackClient *slack.Client
+	if cfg.SlackBotToken != "" {
+		slackClient = slack.NewClient(slack.APIURL, cfg.SlackBotToken)
+	}
+
 	deps := server.Deps{
 		Config: cfg,
 		Store:  st,
 		Auth:   authn,
 		Portal: portal.NewClient(cfg.PortalAPIURL),
+		Slack:  slackClient,
 	}
 	app, _ := server.New(deps)
 	if cfg.TestMode {

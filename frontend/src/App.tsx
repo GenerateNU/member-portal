@@ -2,11 +2,18 @@ import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router'
 import { useAuth } from './useAuth'
 import { Brand } from './Brand'
+import { Budgets } from './pages/Budgets'
+import { Finance } from './pages/Finance'
+import { FinanceRequestDetails } from './pages/FinanceRequestDetails'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { Members } from './pages/Members'
 import { MyProfile } from './pages/MyProfile'
 import { MemberProfile } from './pages/MemberProfile'
+import { NewOrder } from './pages/NewOrder'
+import { NewReimbursement } from './pages/NewReimbursement'
+import { Requests } from './pages/Requests'
+import { Voucher } from './pages/Voucher'
 import { Sidebar } from './Sidebar'
 import { Card } from './ui/Card'
 import { ErrorMessage } from './ui/ErrorMessage'
@@ -26,6 +33,13 @@ export default function App() {
           <Route path="/profile" element={<MyProfile />} />
           <Route path="/profile/:userId" element={<MemberProfile />} />
           <Route path="/members" element={<Members />} />
+          <Route path="/requests" element={<Requests />} />
+          <Route path="/requests/new/order" element={<NewOrder />} />
+          <Route path="/requests/new/reimbursement" element={<NewReimbursement />} />
+          <Route path="/requests/:requestId" element={<FinanceRequestDetails />} />
+          <Route path="/requests/:requestId/voucher" element={<Voucher />} />
+          <Route path="/finance" element={<Finance />} />
+          <Route path="/finance/budgets" element={<Budgets />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -52,7 +66,7 @@ function SignedInLayout() {
     return <Navigate to={to} replace />
   }
   return (
-    <div className="min-h-dvh md:pl-18.25">
+    <div className="min-h-dvh md:pl-18.25 print:pl-0">
       <Sidebar />
       <div className="min-w-0">
         <Outlet />

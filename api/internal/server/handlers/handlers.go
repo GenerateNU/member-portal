@@ -11,6 +11,7 @@ import (
 	"github.com/GenerateNU/member-portal/api/internal/portal"
 	"github.com/GenerateNU/member-portal/api/internal/role"
 	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
+	"github.com/GenerateNU/member-portal/api/internal/slack"
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
@@ -18,6 +19,7 @@ type Deps struct {
 	Config           config.Config
 	Store            *store.Store
 	Portal           *portal.Client
+	Slack            *slack.Client
 	CapabilityLookup *capability.CapabilityLookup
 }
 
@@ -33,6 +35,9 @@ func Register(api huma.API, deps Deps) {
 	h.registerGrants(api)
 	h.registerBranches(api)
 	h.registerTeams(api)
+	h.registerFinanceRequests(api)
+	h.registerFinanceReceipts(api)
+	h.registerFinanceBudgets(api)
 }
 
 func missingCapability(purpose string, reqs ...capability.Requirement) error {

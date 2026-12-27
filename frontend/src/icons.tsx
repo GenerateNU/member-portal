@@ -221,3 +221,21 @@ export function CheckIcon(props: IconProps) {
     </Icon>
   )
 }
+
+export function ReceiptIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 3v18l3-2 2 2 2-2 2 2 2-2 3 2V3z" />
+      <path d="M9 8h6M9 12h6" />
+    </Icon>
+  )
+}
+
+export function LandmarkIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 9.5 12 4l9 5.5z" />
+      <path d="M6 10v7M10 10v7M14 10v7M18 10v7M3 20h18" />
+    </Icon>
+  )
+}

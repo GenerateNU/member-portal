@@ -26,11 +26,15 @@ type Config struct {
 	PortalURL              string
 
 	AlwaysAdminEmails []string
+
+	MemberPortalURL       string
+	SlackBotToken         string
+	SlackFinanceChannelID string
 }
 
 func (c Config) IsProduction() bool { return c.AppEnv == "production" }
 
-func (c Config) UseLocalDB() bool { return c.TestMode && c.DatabaseURL == "" }
+func (c Config) UseLocalDB() bool { return !c.IsProduction() && c.DatabaseURL == "" }
 
 func Load() (Config, error) {
 	for _, f := range []string{".env", "../.env"} {
@@ -58,6 +62,9 @@ func Load() (Config, error) {
 		PortalAPIURL:           strings.TrimRight(get("PORTAL_API_URL", ""), "/"),
 		PortalURL:              strings.TrimRight(get("PORTAL_URL", ""), "/"),
 		AlwaysAdminEmails:      parseEmails(os.Getenv("ALWAYS_ADMIN_EMAILS")),
+		MemberPortalURL:        strings.TrimRight(get("MEMBER_PORTAL_URL", ""), "/"),
+		SlackBotToken:          get("SLACK_BOT_TOKEN", ""),
+		SlackFinanceChannelID:  get("SLACK_FINANCE_CHANNEL_ID", ""),
 	}
 	return cfg, cfg.validate()
 }
@@ -66,8 +73,11 @@ func (c Config) validate() error {
 	if c.TestMode && c.IsProduction() {
 		return errors.New("TEST_MODE must not be enabled when APP_ENV=production")
 	}
-	if c.DatabaseURL == "" && !c.TestMode {
-		return errors.New("DATABASE_URL is required (or set TEST_MODE=true to run a local Postgres)")
+	if c.DatabaseURL == "" && c.IsProduction() {
+		return errors.New("DATABASE_URL is required when APP_ENV=production")
+	}
+	if c.TestMode {
+		return nil
 	}
 	var missing []string
 	for _, required := range []struct{ name, value string }{
@@ -81,7 +91,7 @@ func (c Config) validate() error {
 		}
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("missing required environment variables: %s", strings.Join(missing, ", "))
+		return fmt.Errorf("missing environment variables for portal sign-in (or set TEST_MODE=true to skip it): %s", strings.Join(missing, ", "))
 	}
 	return nil
 }

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { twMerge } from 'tailwind-merge'
 import { useAuth } from '../useAuth'
-import { ArrowRightIcon, CloudSunIcon, ExternalIcon, MoonIcon, PencilIcon, SunIcon } from '../icons'
+import { ArrowRightIcon, CloudSunIcon, ExternalIcon, MoonIcon, PencilIcon, PlusIcon, SunIcon } from '../icons'
+import { canRequestFunds } from '../capabilities'
 import { buttonClassName } from '../ui/buttonClassName'
 import { Card } from '../ui/Card'
 import { SectionHeading } from '../ui/Heading'
@@ -40,6 +41,18 @@ export function Home() {
         <Card>
           <SectionHeading>Quick actions</SectionHeading>
           <div className="flex flex-col gap-2">
+            {canRequestFunds(user) && (
+              <>
+                <Link to="/requests/new/order" className={quickActionClassName}>
+                  <PlusIcon width={16} height={16} />
+                  Request an order
+                </Link>
+                <Link to="/requests/new/reimbursement" className={quickActionClassName}>
+                  <PlusIcon width={16} height={16} />
+                  Request a reimbursement
+                </Link>
+              </>
+            )}
             <Link to="/profile" className={quickActionClassName}>
               <PencilIcon width={16} height={16} />
               Set preferred name
@@ -52,6 +65,12 @@ export function Home() {
         </Card>
 
         <div className="flex flex-col gap-2">
+          {canRequestFunds(user) && (
+            <Link to="/requests" className={bigActionClassName}>
+              My requests
+              <ArrowRightIcon />
+            </Link>
+          )}
           <Link to="/profile" className={bigActionClassName}>
             View profile
             <ArrowRightIcon />

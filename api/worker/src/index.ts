@@ -3,11 +3,13 @@ import { Container, getRandom } from "@cloudflare/containers";
 // Keep at or below max_instances in wrangler.jsonc.
 const INSTANCES = 1;
 
-export class ApiContainer extends Container<Env> {
+type EnvWithOptionalSecrets = Env & { SLACK_BOT_TOKEN?: string };
+
+export class ApiContainer extends Container<EnvWithOptionalSecrets> {
   defaultPort = 8080;
   sleepAfter = "15m";
 
-  constructor(ctx: DurableObjectState<{}>, env: Env) {
+  constructor(ctx: DurableObjectState<{}>, env: EnvWithOptionalSecrets) {
     super(ctx, env);
     this.envVars = {
       PORT: String(this.defaultPort),
@@ -18,6 +20,9 @@ export class ApiContainer extends Container<Env> {
       PORTAL_API_URL: env.PORTAL_API_URL,
       PORTAL_URL: env.PORTAL_URL,
       ALWAYS_ADMIN_EMAILS: env.ALWAYS_ADMIN_EMAILS,
+      MEMBER_PORTAL_URL: env.MEMBER_PORTAL_URL,
+      SLACK_FINANCE_CHANNEL_ID: env.SLACK_FINANCE_CHANNEL_ID,
+      SLACK_BOT_TOKEN: env.SLACK_BOT_TOKEN ?? "",
     };
   }
 }

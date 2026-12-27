@@ -5,13 +5,14 @@ import { useAuth } from './useAuth'
 import { Avatar } from './Avatar'
 import { Brand } from './Brand'
 import { currentUserDisplayName } from './names'
+import { canRequestFunds, canViewFinance } from './capabilities'
 import { usePopover } from './hooks/usePopover'
 import { Spinner } from './Skeleton'
-import { ChevronIcon, HomeIcon, LogOutIcon, UserIcon, UsersIcon } from './icons'
+import { ChevronIcon, HomeIcon, LandmarkIcon, LogOutIcon, ReceiptIcon, UserIcon, UsersIcon } from './icons'
 import { Chip } from './ui/Chip'
 
 const revealWhenExpanded =
-  'whitespace-nowrap md:opacity-0 md:transition-opacity md:duration-200 md:group-hover/sidebar:opacity-100 md:group-has-focus-visible/sidebar:opacity-100 md:group-data-open/sidebar:opacity-100'
+  'max-md:sr-only whitespace-nowrap md:opacity-0 md:transition-opacity md:duration-200 md:group-hover/sidebar:opacity-100 md:group-has-focus-visible/sidebar:opacity-100 md:group-data-open/sidebar:opacity-100'
 
 const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
   twMerge(
@@ -41,7 +42,7 @@ export function Sidebar() {
   return (
     <aside
       data-open={menuOpen || undefined}
-      className="group/sidebar sticky top-0 z-20 flex items-center gap-4 border-b border-ink bg-white px-4 py-2 md:fixed md:inset-y-0 md:left-0 md:w-18.25 md:flex-col md:items-stretch md:gap-6 md:overflow-hidden md:border-r md:border-b-0 md:p-4 md:transition-[width] md:duration-200 md:hover:w-64 md:has-focus-visible:w-64 md:data-open:w-64"
+      className="group/sidebar print:hidden sticky top-0 z-20 flex items-center gap-4 border-b border-ink bg-white px-4 py-2 md:fixed md:inset-y-0 md:left-0 md:w-18.25 md:flex-col md:items-stretch md:gap-6 md:overflow-hidden md:border-r md:border-b-0 md:p-4 md:transition-[width] md:duration-200 md:hover:w-64 md:has-focus-visible:w-64 md:data-open:w-64"
     >
       <Link to="/" className="block p-1" aria-label="Generate Member Portal, home">
         <Brand nameClassName={twMerge('hidden md:inline', revealWhenExpanded)} />
@@ -52,6 +53,18 @@ export function Sidebar() {
           <HomeIcon />
           <span className={revealWhenExpanded}>Home</span>
         </NavLink>
+        {canRequestFunds(user) && (
+          <NavLink to="/requests" title="Requests" className={navLinkClassName}>
+            <ReceiptIcon />
+            <span className={revealWhenExpanded}>Requests</span>
+          </NavLink>
+        )}
+        {canViewFinance(user) && (
+          <NavLink to="/finance" title="Finance" className={navLinkClassName}>
+            <LandmarkIcon />
+            <span className={revealWhenExpanded}>Finance</span>
+          </NavLink>
+        )}
         {!user.expired && (
           <NavLink to="/members" title="Members" className={navLinkClassName}>
             <UsersIcon />
