@@ -62,7 +62,7 @@ export const setPreferredName = <ThrowOnError extends boolean = false>(options: 
 /**
  * Every team, newest semester first, then by name
  *
- * Needs a capability that edits members, or a role of chief or above.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.
  */
 export const listTeams = <ThrowOnError extends boolean = false>(options?: Options<ListTeamsData, ThrowOnError>): RequestResult<ListTeamsResponses, ListTeamsErrors, ThrowOnError> => (options?.client ?? client).get<ListTeamsResponses, ListTeamsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -73,7 +73,7 @@ export const listTeams = <ThrowOnError extends boolean = false>(options?: Option
 /**
  * Create a team
  *
- * Names are unique within a semester, ignoring case.
+ * Names are unique within a branch and semester, ignoring case. Without access_admin or edit_all_branches, you can only create teams in your own branch.
  *
  * Requires the access_admin capability or the manage_teams capability.
  */
@@ -90,7 +90,9 @@ export const createTeam = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Users who have signed in, with their grants, a page at a time
  *
- * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs a capability that edits members, or a role of chief or above.
+ * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.
+ *
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.
  */
 export const listUsers = <ThrowOnError extends boolean = false>(options?: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -101,7 +103,7 @@ export const listUsers = <ThrowOnError extends boolean = false>(options?: Option
 /**
  * One user, with their grants and what they hold
  *
- * Needs a capability that edits members, or a role of chief or above.
+ * Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.
  */
 export const getUser = <ThrowOnError extends boolean = false>(options: Options<GetUserData, ThrowOnError>): RequestResult<GetUserResponses, GetUserErrors, ThrowOnError> => (options.client ?? client).get<GetUserResponses, GetUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -112,7 +114,7 @@ export const getUser = <ThrowOnError extends boolean = false>(options: Options<G
 /**
  * Set or clear a user's branch
  *
- * Holders of access_admin, which includes executive directors, can put anyone in any branch. With edit_all_branches you can do the same for anyone who doesn't rank above you, yourself included. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them.
+ * Changing it also takes them off their team, since a team belongs to one branch. Holders of access_admin, which includes executive directors, can put anyone in any branch. With edit_all_branches you can do the same for anyone who doesn't rank above you, yourself included. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them.
  *
  * Requires the access_admin capability or the manage_branches capability.
  */
@@ -221,7 +223,7 @@ export const setRole = <ThrowOnError extends boolean = false>(options: Options<S
 });
 
 /**
- * Assign a user to a team, or remove them from it
+ * Assign a user to a team of their branch, or remove them from it
  *
  * Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch.
  *

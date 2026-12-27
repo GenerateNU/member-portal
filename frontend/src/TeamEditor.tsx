@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { createTeamMutation, listTeamsOptions, listTeamsQueryKey, setTeamMutation, type User } from './api/client'
+import { BRANCH_LABELS, type Branch } from './branches'
 import { useRefetchMember } from './hooks/useRefetchMember'
 import { PlusIcon } from './icons'
 import { Select } from './Select'
@@ -12,7 +13,9 @@ import { Modal } from './ui/Modal'
 
 const NO_TEAM = ''
 
-export function TeamEditor({ user, onSaved }: { user: Pick<User, 'id' | 'team'>; onSaved?: (user: User) => void }) {
+type Props = { user: Pick<User, 'id' | 'branch' | 'team'>; onSaved?: (user: User) => void }
+
+export function TeamEditor({ user, onSaved }: Props) {
   const refetchMember = useRefetchMember(user.id)
   const teams = useQuery(listTeamsOptions())
   const setTeam = useMutation({
@@ -23,8 +26,10 @@ export function TeamEditor({ user, onSaved }: { user: Pick<User, 'id' | 'team'>;
     },
   })
   const shownTeamId = setTeam.isPending ? setTeam.variables.body.teamId : user.team?.id
-  const knownTeams = teams.data ?? (user.team ? [user.team] : [])
+  const branchTeams = teams.data?.filter((t) => t.branch === user.branch) ?? (user.team ? [user.team] : [])
   const assign = (teamId?: number) => setTeam.mutate({ path: { userId: user.id }, body: { teamId } })
+
+  if (!user.branch) return <span className="text-muted">Needs a branch first</span>
 
   return (
     <div className="flex max-w-md flex-col items-start gap-2">
@@ -35,18 +40,20 @@ export function TeamEditor({ user, onSaved }: { user: Pick<User, 'id' | 'team'>;
         pending={teams.isPending || setTeam.isPending}
         options={[
           { value: NO_TEAM, label: 'None' },
-          ...knownTeams.map((t) => ({ value: t.id.toString(), label: teamLabel(t) })),
+          ...branchTeams.map((t) => ({ value: t.id.toString(), label: teamLabel(t) })),
         ]}
         onChange={(id) => assign(id === NO_TEAM ? undefined : Number(id))}
       />
       <ErrorMessage role="alert" error={teams.error} fallback="Could not load the teams" />
       <ErrorMessage role="alert" error={setTeam.error} />
-      <CreateTeam onCreated={assign} />
+      <CreateTeam branch={user.branch} onCreated={assign} />
     </div>
   )
 }
 
-function CreateTeam({ onCreated }: { onCreated: (teamId: number) => void }) {
+type CreateTeamProps = { branch: Branch; onCreated: (teamId: number) => void }
+
+function CreateTeam({ branch, onCreated }: CreateTeamProps) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -59,7 +66,7 @@ function CreateTeam({ onCreated }: { onCreated: (teamId: number) => void }) {
         <PlusIcon width={16} height={16} />
         Create a team
       </Button>
-      {open && <CreateTeamModal onCreated={onCreated} onClose={() => setOpen(false)} />}
+      {open && <CreateTeamModal branch={branch} onCreated={onCreated} onClose={() => setOpen(false)} />}
     </>
   )
 }
@@ -67,7 +74,7 @@ function CreateTeam({ onCreated }: { onCreated: (teamId: number) => void }) {
 const fieldClassName = 'flex min-w-0 flex-col gap-1'
 const fieldLabelClassName = 'text-sm font-medium'
 
-function CreateTeamModal({ onCreated, onClose }: { onCreated: (teamId: number) => void; onClose: () => void }) {
+function CreateTeamModal({ branch, onCreated, onClose }: CreateTeamProps & { onClose: () => void }) {
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
   const [semester, setSemester] = useState(() => semesterOf(new Date()))
@@ -84,11 +91,11 @@ function CreateTeamModal({ onCreated, onClose }: { onCreated: (teamId: number) =
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (name.trim() && !busy) createTeam.mutate({ body: { name: name.trim(), semester, year: Number(year) } })
+    if (name.trim() && !busy) createTeam.mutate({ body: { name: name.trim(), branch, semester, year: Number(year) } })
   }
 
   return (
-    <Modal title="Create a team" onClose={onClose} locked={busy}>
+    <Modal title={`Create a ${BRANCH_LABELS[branch]} team`} onClose={onClose} locked={busy}>
       <form className="mt-4 flex flex-col gap-4" onSubmit={submit}>
         <label className={fieldClassName}>
           <span className={fieldLabelClassName}>Name</span>

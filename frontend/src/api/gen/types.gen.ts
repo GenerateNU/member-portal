@@ -85,6 +85,7 @@ export type CreateTeamInputBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    branch: 'hardware' | 'software' | 'data' | 'games' | 'management';
     name: string;
     semester: 'spring' | 'fall';
     year: number;
@@ -315,6 +316,7 @@ export type Team = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    branch: 'hardware' | 'software' | 'data' | 'games' | 'management';
     id: number;
     name: string;
     semester: 'spring' | 'fall';
@@ -459,6 +461,7 @@ export type CapabilityHistoryPageWritable = {
 };
 
 export type CreateTeamInputBodyWritable = {
+    branch: 'hardware' | 'software' | 'data' | 'games' | 'management';
     name: string;
     semester: 'spring' | 'fall';
     year: number;
@@ -594,6 +597,7 @@ export type SetTeamInputBodyWritable = {
 };
 
 export type TeamWritable = {
+    branch: 'hardware' | 'software' | 'data' | 'games' | 'management';
     id: number;
     name: string;
     semester: 'spring' | 'fall';

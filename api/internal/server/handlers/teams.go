@@ -8,6 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/semester"
 	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
@@ -17,22 +18,20 @@ import (
 var teamManagers = []capability.Requirement{capability.AccessAdmin, capability.ManageTeams}
 
 func (h *handlers) registerTeams(api huma.API) {
-	huma.Register(api, middleware.WithAuth(huma.Operation{
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "list-teams",
 		Method:      http.MethodGet,
 		Path:        "/api/teams",
 		Summary:     "Every team, newest semester first, then by name",
 		Tags:        []string{"Teams"},
-		Description: memberViewersNote,
-		Errors:      []int{http.StatusForbidden},
-	}), h.listTeams)
+	}, memberViewers...), h.listTeams)
 
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID:   "create-team",
 		Method:        http.MethodPost,
 		Path:          "/api/teams",
 		Summary:       "Create a team",
-		Description:   "Names are unique within a semester, ignoring case.",
+		Description:   "Names are unique within a branch and semester, ignoring case. Without access_admin or edit_all_branches, you can only create teams in your own branch.",
 		Tags:          []string{"Teams"},
 		DefaultStatus: http.StatusCreated,
 		Errors:        []int{http.StatusConflict, http.StatusUnprocessableEntity},
@@ -42,7 +41,7 @@ func (h *handlers) registerTeams(api huma.API) {
 		OperationID: "set-team",
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/team",
-		Summary:     "Assign a user to a team, or remove them from it",
+		Summary:     "Assign a user to a team of their branch, or remove them from it",
 		Description: whoCanBeEditedNote,
 		Tags:        []string{"Teams"},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
@@ -54,9 +53,6 @@ type TeamsOutput struct {
 }
 
 func (h *handlers) listTeams(ctx context.Context, _ *struct{}) (*TeamsOutput, error) {
-	if err := h.requireCanViewMembers(ctx); err != nil {
-		return nil, err
-	}
 	teams, err := h.deps.Store.ListTeams(ctx)
 	if err != nil {
 		return nil, err
@@ -67,6 +63,7 @@ func (h *handlers) listTeams(ctx context.Context, _ *struct{}) (*TeamsOutput, er
 type CreateTeamInput struct {
 	Body struct {
 		Name     string            `json:"name" minLength:"1" maxLength:"100"`
+		Branch   branch.Branch     `json:"branch"`
 		Semester semester.Semester `json:"semester"`
 		Year     int               `json:"year" minimum:"2000" maximum:"2100"`
 	}
@@ -79,7 +76,14 @@ func (h *handlers) createTeam(ctx context.Context, in *CreateTeamInput) (*TeamOu
 	if name == "" {
 		return nil, huma.Error422UnprocessableEntity("a team needs a name")
 	}
-	team, err := h.deps.Store.CreateTeam(ctx, name, in.Body.Semester, in.Body.Year)
+	scope, err := h.callerEditScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !scope.everyBranch && !scope.isOwnBranch(&in.Body.Branch) {
+		return nil, huma.Error403Forbidden("you can only create teams in your own branch")
+	}
+	team, err := h.deps.Store.CreateTeam(ctx, name, in.Body.Branch, in.Body.Semester, in.Body.Year)
 	if errors.Is(err, store.ErrTeamNameTaken) {
 		return nil, huma.Error409Conflict(err.Error())
 	}
@@ -101,7 +105,7 @@ func (h *handlers) setTeam(ctx context.Context, in *SetTeamInput) (*UserOutput, 
 		return nil, err
 	}
 	ok, err := h.deps.Store.SetTeam(ctx, in.UserID, in.Body.TeamID)
-	if errors.Is(err, store.ErrTeamNotFound) {
+	if errors.Is(err, store.ErrTeamNotInBranch) {
 		return nil, huma.Error422UnprocessableEntity(err.Error())
 	}
 	return h.updatedUser(ctx, in.UserID, ok, err)

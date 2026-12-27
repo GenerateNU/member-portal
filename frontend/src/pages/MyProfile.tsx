@@ -90,7 +90,7 @@ export function MyProfile() {
               <BranchSelect
                 user={user}
                 branches={BRANCHES}
-                onSaved={({ branch }) => patchCurrentUserLocally({ branch })}
+                onSaved={({ branch, team }) => patchCurrentUserLocally({ branch, team })}
               />
             ) : (
               <BranchLabel branch={user.branch} />

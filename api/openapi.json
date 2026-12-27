@@ -206,6 +206,16 @@
             "readOnly": true,
             "type": "string"
           },
+          "branch": {
+            "enum": [
+              "hardware",
+              "software",
+              "data",
+              "games",
+              "management"
+            ],
+            "type": "string"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
@@ -227,6 +237,7 @@
         },
         "required": [
           "name",
+          "branch",
           "semester",
           "year"
         ],
@@ -804,6 +815,16 @@
             "readOnly": true,
             "type": "string"
           },
+          "branch": {
+            "enum": [
+              "hardware",
+              "software",
+              "data",
+              "games",
+              "management"
+            ],
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -826,6 +847,7 @@
         "required": [
           "id",
           "name",
+          "branch",
           "semester",
           "year"
         ],
@@ -1291,7 +1313,7 @@
     },
     "/api/teams": {
       "get": {
-        "description": "Needs a capability that edits members, or a role of chief or above.",
+        "description": "Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
         "operationId": "list-teams",
         "responses": {
           "200": {
@@ -1349,7 +1371,7 @@
         ]
       },
       "post": {
-        "description": "Names are unique within a semester, ignoring case.\n\nRequires the access_admin capability or the manage_teams capability.",
+        "description": "Names are unique within a branch and semester, ignoring case. Without access_admin or edit_all_branches, you can only create teams in your own branch.\n\nRequires the access_admin capability or the manage_teams capability.",
         "operationId": "create-team",
         "requestBody": {
           "content": {
@@ -1436,7 +1458,7 @@
     },
     "/api/users": {
       "get": {
-        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs a capability that edits members, or a role of chief or above.",
+        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.\n\nRequires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
         "operationId": "list-users",
         "parameters": [
           {
@@ -1543,7 +1565,7 @@
     },
     "/api/users/{userId}": {
       "get": {
-        "description": "Needs a capability that edits members, or a role of chief or above.",
+        "description": "Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
         "operationId": "get-user",
         "parameters": [
           {
@@ -1632,7 +1654,7 @@
     },
     "/api/users/{userId}/branch": {
       "put": {
-        "description": "Holders of access_admin, which includes executive directors, can put anyone in any branch. With edit_all_branches you can do the same for anyone who doesn't rank above you, yourself included. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them.\n\nRequires the access_admin capability or the manage_branches capability.",
+        "description": "Changing it also takes them off their team, since a team belongs to one branch. Holders of access_admin, which includes executive directors, can put anyone in any branch. With edit_all_branches you can do the same for anyone who doesn't rank above you, yourself included. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them.\n\nRequires the access_admin capability or the manage_branches capability.",
         "operationId": "set-branch",
         "parameters": [
           {
@@ -2464,7 +2486,7 @@
             "bearer": []
           }
         ],
-        "summary": "Assign a user to a team, or remove them from it",
+        "summary": "Assign a user to a team of their branch, or remove them from it",
         "tags": [
           "Teams"
         ]
