@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useParams } from 'react-router'
-import { errorMessage, getUserOptions } from '../api/client'
+import { getUserOptions } from '../api/client'
 import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList, capabilityListClassName, capabilityRowClassName } from '../CapabilityList'
 import { useAuth } from '../useAuth'
@@ -15,9 +15,8 @@ import { memberDisplayName } from '../names'
 import { BackButton } from '../ui/BackButton'
 import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
-import { ErrorText } from '../ui/ErrorText'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { PageHeading, SectionHeading } from '../ui/Heading'
-import { MutedText } from '../ui/MutedText'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
 import { fadeInClassName, textLinkClassName } from '../ui/sharedClassNames'
@@ -39,7 +38,7 @@ export function MemberProfile() {
       <Page>
         <Card>
           <PageHeading>Can't load this profile</PageHeading>
-          <ErrorText>{errorMessage(query.error)}</ErrorText>
+          <ErrorMessage error={query.error} />
           <p>
             <Link to="/members" className={textLinkClassName}>
               Back to members
@@ -75,7 +74,9 @@ export function MemberProfile() {
 
       <Card className={fadeInClassName}>
         <SectionHeading>Membership</SectionHeading>
-        {outranksMe && <MutedText small>You can't edit this member because their role ranks above yours.</MutedText>}
+        {outranksMe && (
+          <p className="text-sm text-muted">You can't edit this member because their role ranks above yours.</p>
+        )}
         <DetailList className="items-baseline gap-y-3">
           <Detail term="Role">
             {canEditRole ? <RoleSelect user={user} roles={editableRoles} /> : ROLE_LABELS[user.role]}
