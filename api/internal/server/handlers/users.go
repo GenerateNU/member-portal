@@ -228,7 +228,7 @@ func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, err
 	return h.updatedUser(ctx, in.UserID, ok, err)
 }
 
-const branchScopeNote = "Holders of access_admin, which includes executive directors, can put anyone in any branch. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them."
+const branchScopeNote = "Holders of access_admin, which includes executive directors, can put anyone in any branch. With edit_all_branches you can do the same for anyone who doesn't rank above you, yourself included. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them."
 
 type BranchInput struct {
 	UserIDInput
@@ -249,7 +249,7 @@ func (h *handlers) setBranch(ctx context.Context, in *BranchInput) (*UserOutput,
 	if !scope.everyBranch {
 		switch {
 		case target.ID == scope.callerID:
-			return nil, huma.Error403Forbidden("you can't change your own branch; ask an executive director or admin")
+			return nil, huma.Error403Forbidden("you need access_admin or edit_all_branches to change your own branch")
 		case target.Branch != nil && !scope.isOwnBranch(target.Branch):
 			return nil, huma.Error403Forbidden("you can only edit people in your own branch")
 		case in.Body.Branch != nil && !scope.isOwnBranch(in.Body.Branch):

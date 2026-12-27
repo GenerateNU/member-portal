@@ -4,7 +4,7 @@ import { setPreferredNameMutation } from '../api/client'
 import { BRANCHES } from '../branches'
 import { BranchLabel } from '../BranchLabel'
 import { CapabilityList } from '../CapabilityList'
-import { canManageTeams } from '../capabilities'
+import { canManageBranches, canManageTeams } from '../capabilities'
 import { useAuth } from '../useAuth'
 import { formatDate } from '../dates'
 import { canEditEveryBranch } from '../memberEditing'
@@ -39,7 +39,7 @@ export function MyProfile() {
   const { user, config, avatarUrl } = state
   const profile = user.profile
   const name = currentUserDisplayName(user)
-  const canEditBranch = canEditEveryBranch(user)
+  const canEditBranch = canManageBranches(user) && canEditEveryBranch(user)
   const canEditTeam = canManageTeams(user)
   const preferred = draft ?? user.preferredName ?? ''
 
@@ -107,7 +107,9 @@ export function MyProfile() {
           </Detail>
         </DetailList>
         {!canEditBranch && (
-          <p className="text-sm text-muted">Only an executive director or admin can change your branch.</p>
+          <p className="text-sm text-muted">
+            You need the “Manage branches” and “Edit all branches” capabilities to change your own branch.
+          </p>
         )}
         {!canEditTeam && <p className="text-sm text-muted">You need the “Manage teams” capability to change teams.</p>}
       </Card>

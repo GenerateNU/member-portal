@@ -18,6 +18,7 @@ const (
 	GrantAnyCapability Capability = "grant_any_capability"
 	EditAccountExpiry  Capability = "edit_account_expiry"
 	EditRoles          Capability = "edit_roles"
+	EditAllBranches    Capability = "edit_all_branches"
 	ManageBranches     Capability = "manage_branches"
 	ManageTeams        Capability = "manage_teams"
 
@@ -61,6 +62,11 @@ var List = []Definition{
 	{
 		Name:        EditRoles,
 		Description: "See members and set their role from their profile.",
+		Modifiers:   []ModifierDefinition{},
+	},
+	{
+		Name:        EditAllBranches,
+		Description: "Edit members of every branch, not just your own. What you can change depends on your other capabilities.",
 		Modifiers:   []ModifierDefinition{},
 	},
 	{

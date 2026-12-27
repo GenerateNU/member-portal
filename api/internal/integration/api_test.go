@@ -452,6 +452,26 @@ func TestOnlyExecutiveDirectorsEditOutsideTheirBranch(t *testing.T) {
 	}
 }
 
+func TestEditAllBranchesOnlyLiftsTheBranchLimit(t *testing.T) {
+	const email = "all-branches@generatenu.test"
+	id := signIn(t, email).ID
+	targetID := signIn(t, "all-branches-target@generatenu.test").ID
+	setRoleAndBranch(t, id, "chief", "data")
+	setRoleAndBranch(t, targetID, "member", "games")
+	edit := func(want int) {
+		t.Helper()
+		request(t, email, http.MethodPut, userPath(targetID, "/team"), `{}`, want, nil)
+		request(t, email, http.MethodPut, userPath(targetID, "/branch"), `{"branch":"software"}`, want, nil)
+	}
+	edit(http.StatusForbidden)
+	request(t, adminEmail, http.MethodPut, userPath(id, "/grants"), `{"capability":"edit_all_branches"}`, http.StatusOK, nil)
+	edit(http.StatusOK)
+	request(t, email, http.MethodPut, userPath(targetID, "/role"), `{"role":"lead"}`, http.StatusForbidden, nil) // Needs edit_roles too.
+
+	setRoleAndBranch(t, targetID, "director", "games")
+	edit(http.StatusForbidden)
+}
+
 func TestChiefsAndDirectorsOnlyAssignTheirOwnBranch(t *testing.T) {
 	const ok, forbidden = http.StatusOK, http.StatusForbidden
 	targetID := signIn(t, "branch-target@generatenu.test").ID
