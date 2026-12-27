@@ -4,13 +4,14 @@ import { setPreferredNameMutation } from '../api/client'
 import { BRANCHES } from '../branches'
 import { BranchLabel } from '../BranchLabel'
 import { CapabilityList } from '../CapabilityList'
+import { canManageTeams } from '../capabilities'
 import { useAuth } from '../useAuth'
 import { formatDate } from '../dates'
 import { canEditEveryBranch } from '../memberEditing'
 import { BranchSelect } from '../Membership'
 import { currentUserDisplayName } from '../names'
 import { ProfileHeader } from '../ProfileHeader'
-import { isChiefOrAbove, ROLE_LABELS } from '../roles'
+import { ROLE_LABELS } from '../roles'
 import { TeamEditor } from '../TeamEditor'
 import { teamLabel } from '../teams'
 import { Button } from '../ui/Button'
@@ -39,7 +40,7 @@ export function MyProfile() {
   const profile = user.profile
   const name = currentUserDisplayName(user)
   const canEditBranch = canEditEveryBranch(user)
-  const canEditTeam = isChiefOrAbove(user)
+  const canEditTeam = canManageTeams(user)
   const preferred = draft ?? user.preferredName ?? ''
 
   function submit(e: FormEvent) {
@@ -106,12 +107,9 @@ export function MyProfile() {
           </Detail>
         </DetailList>
         {!canEditBranch && (
-          <p className="text-sm text-muted">
-            {canEditTeam
-              ? 'Only an executive director or admin can change your branch.'
-              : 'Only chiefs and above can change branches and teams.'}
-          </p>
+          <p className="text-sm text-muted">Only an executive director or admin can change your branch.</p>
         )}
+        {!canEditTeam && <p className="text-sm text-muted">You need the “Manage teams” capability to change teams.</p>}
       </Card>
 
       <Card>

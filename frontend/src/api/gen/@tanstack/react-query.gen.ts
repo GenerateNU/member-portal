@@ -151,7 +151,9 @@ export const listTeamsOptions = (options?: Options<ListTeamsData>) => queryOptio
 /**
  * Create a team
  *
- * Names are unique within a semester, ignoring case. Only chiefs and above, or holders of access_admin, can do this.
+ * Names are unique within a semester, ignoring case.
+ *
+ * Requires the access_admin capability or the manage_teams capability.
  */
 export const createTeamMutation = (options?: Partial<Options<CreateTeamData>>): UseMutationOptions<CreateTeamResponse, CreateTeamError, Options<CreateTeamData>> => {
     const mutationOptions: UseMutationOptions<CreateTeamResponse, CreateTeamError, Options<CreateTeamData>> = {
@@ -451,7 +453,9 @@ export const setRoleMutation = (options?: Partial<Options<SetRoleData>>): UseMut
 /**
  * Assign a user to a team, or remove them from it
  *
- * Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch. Only chiefs and above, or holders of access_admin, can do this.
+ * Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch.
+ *
+ * Requires the access_admin capability or the manage_teams capability.
  */
 export const setTeamMutation = (options?: Partial<Options<SetTeamData>>): UseMutationOptions<SetTeamResponse, SetTeamError, Options<SetTeamData>> => {
     const mutationOptions: UseMutationOptions<SetTeamResponse, SetTeamError, Options<SetTeamData>> = {

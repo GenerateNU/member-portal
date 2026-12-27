@@ -73,7 +73,9 @@ export const listTeams = <ThrowOnError extends boolean = false>(options?: Option
 /**
  * Create a team
  *
- * Names are unique within a semester, ignoring case. Only chiefs and above, or holders of access_admin, can do this.
+ * Names are unique within a semester, ignoring case.
+ *
+ * Requires the access_admin capability or the manage_teams capability.
  */
 export const createTeam = <ThrowOnError extends boolean = false>(options: Options<CreateTeamData, ThrowOnError>): RequestResult<CreateTeamResponses, CreateTeamErrors, ThrowOnError> => (options.client ?? client).post<CreateTeamResponses, CreateTeamErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -219,7 +221,9 @@ export const setRole = <ThrowOnError extends boolean = false>(options: Options<S
 /**
  * Assign a user to a team, or remove them from it
  *
- * Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch. Only chiefs and above, or holders of access_admin, can do this.
+ * Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours, or anyone else outside your branch.
+ *
+ * Requires the access_admin capability or the manage_teams capability.
  */
 export const setTeam = <ThrowOnError extends boolean = false>(options: Options<SetTeamData, ThrowOnError>): RequestResult<SetTeamResponses, SetTeamErrors, ThrowOnError> => (options.client ?? client).put<SetTeamResponses, SetTeamErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
