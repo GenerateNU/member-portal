@@ -13,6 +13,7 @@ import { ProfileHeader } from '../ProfileHeader'
 import { isChiefOrAbove, ROLE_LABELS, rolesEditableBy } from '../roles'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
 import { TeamEditor } from '../TeamEditor'
+import { teamLabel } from '../teams'
 import { memberDisplayName } from '../names'
 import { BackButton } from '../ui/BackButton'
 import { Card } from '../ui/Card'
@@ -87,7 +88,9 @@ export function MemberProfile() {
           <Detail term="Branch">
             {canEditBranchAndTeam ? <BranchSelect user={user} /> : <BranchLabel branch={user.branch} />}
           </Detail>
-          <Detail term="Team">{canEditBranchAndTeam ? <TeamEditor user={user} /> : (user.team?.name ?? 'None')}</Detail>
+          <Detail term="Team">
+            {canEditBranchAndTeam ? <TeamEditor user={user} /> : user.team ? teamLabel(user.team) : 'None'}
+          </Detail>
           <Detail term="Expiry">{canEditExpiry ? <AccountExpiryEditor user={user} /> : describeExpiry(user)}</Detail>
         </DetailList>
       </Card>
