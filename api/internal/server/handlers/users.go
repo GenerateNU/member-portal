@@ -100,7 +100,7 @@ func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOut
 		return nil, err
 	}
 	if in.IncludeExpired && !managesMembers {
-		return nil, huma.Error403Forbidden("you need " + middleware.DescribeRequirements(memberEditors) + " to list expired accounts")
+		return nil, missingCapability("to list expired accounts", memberEditors...)
 	}
 	users, more, err := h.deps.Store.ListUsers(ctx, store.ListUsersParams{
 		Query: in.Q, Offset: in.Offset, Limit: in.Limit,
@@ -281,7 +281,7 @@ func (h *handlers) setBranch(ctx context.Context, in *BranchInput) (*UserOutput,
 	if !scope.everyBranch {
 		switch {
 		case target.ID == scope.callerID:
-			return nil, huma.Error403Forbidden("you need access_admin or edit_all_branches to change your own branch")
+			return nil, missingCapability("to change your own branch", capability.AccessAdmin, capability.EditAllBranches)
 		case target.Branch != nil && !scope.isOwnBranch(target.Branch):
 			return nil, huma.Error403Forbidden("you can only edit people in your own branch")
 		case in.Body.Branch != nil && !scope.isOwnBranch(in.Body.Branch):

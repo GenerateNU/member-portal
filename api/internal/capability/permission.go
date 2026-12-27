@@ -1,6 +1,9 @@
 package capability
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // Permission is a capability, or one of its modifiers when Modifier is set.
 type Permission struct {
@@ -24,4 +27,17 @@ func (p Permission) String() string {
 		return fmt.Sprintf("the %s capability", p.Capability)
 	}
 	return fmt.Sprintf("the %s capability with %s", p.Capability, p.Modifier)
+}
+
+// Label is how the portal shows it, for example "Finance dashboard: Manage claims".
+func (p Permission) Label() string {
+	if p.Modifier == "" {
+		return humanize(string(p.Capability))
+	}
+	return humanize(string(p.Capability)) + ": " + humanize(string(p.Modifier))
+}
+
+func humanize(name string) string {
+	words := strings.ReplaceAll(name, "_", " ")
+	return strings.ToUpper(words[:1]) + words[1:]
 }

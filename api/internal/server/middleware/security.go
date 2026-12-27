@@ -65,6 +65,22 @@ func DescribeRequirements(reqs []capability.Requirement) string {
 	return strings.Join(parts, " or ")
 }
 
+// MissingCapability describes the 403 for a caller who holds none of reqs. It lists them as separate details, so that the
+// portal can show them as a list. purpose completes "you need one of these capabilities", and can be empty.
+func MissingCapability(purpose string, reqs ...capability.Requirement) (message string, details []error) {
+	message = "you need one of these capabilities"
+	if len(reqs) == 1 {
+		message = "you need this capability"
+	}
+	if purpose != "" {
+		message += " " + purpose
+	}
+	for _, r := range reqs {
+		details = append(details, &huma.ErrorDetail{Message: r.Permission().Label()})
+	}
+	return message, details
+}
+
 func appendUnique(codes []int, code int) []int {
 	if slices.Contains(codes, code) {
 		return codes
