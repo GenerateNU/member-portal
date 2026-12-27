@@ -17,7 +17,6 @@ import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { PageHeading, SectionHeading } from '../ui/Heading'
-import { MutedText } from '../ui/MutedText'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
 import { fadeInClassName, textLinkClassName } from '../ui/sharedClassNames'
@@ -75,7 +74,9 @@ export function MemberProfile() {
 
       <Card className={fadeInClassName}>
         <SectionHeading>Membership</SectionHeading>
-        {outranksMe && <MutedText small>You can't edit this member because their role ranks above yours.</MutedText>}
+        {outranksMe && (
+          <p className="text-sm text-muted">You can't edit this member because their role ranks above yours.</p>
+        )}
         <DetailList className="items-baseline gap-y-3">
           <Detail term="Role">
             {canEditRole ? <RoleSelect user={user} roles={editableRoles} /> : ROLE_LABELS[user.role]}
