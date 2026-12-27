@@ -112,7 +112,9 @@ export const getUser = <ThrowOnError extends boolean = false>(options: Options<G
 /**
  * Set or clear a user's branch
  *
- * Holders of access_admin, which includes executive directors, can put anyone in any branch. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them. Only chiefs and above, or holders of access_admin, can do this.
+ * Holders of access_admin, which includes executive directors, can put anyone in any branch. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them.
+ *
+ * Requires the access_admin capability or the manage_branches capability.
  */
 export const setBranch = <ThrowOnError extends boolean = false>(options: Options<SetBranchData, ThrowOnError>): RequestResult<SetBranchResponses, SetBranchErrors, ThrowOnError> => (options.client ?? client).put<SetBranchResponses, SetBranchErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

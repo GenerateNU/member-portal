@@ -20,7 +20,7 @@ import (
 // memberEditors can each change something about a member.
 var memberEditors = []capability.Requirement{
 	capability.AccessAdmin, capability.GrantAnyCapability, capability.EditAccountExpiry, capability.EditRoles,
-	capability.ManageTeams,
+	capability.ManageBranches, capability.ManageTeams,
 }
 
 func (h *handlers) registerUsers(api huma.API) {
@@ -64,15 +64,15 @@ func (h *handlers) registerUsers(api huma.API) {
 		Errors:      []int{http.StatusNotFound},
 	}, capability.AccessAdmin, capability.EditRoles), h.setRole)
 
-	huma.Register(api, middleware.WithAuth(huma.Operation{
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "set-branch",
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/branch",
 		Summary:     "Set or clear a user's branch",
-		Description: branchScopeNote + " " + chiefsOnlyNote,
+		Description: branchScopeNote,
 		Tags:        []string{"Access"},
-		Errors:      []int{http.StatusForbidden, http.StatusNotFound},
-	}), h.setBranch)
+		Errors:      []int{http.StatusNotFound},
+	}, capability.AccessAdmin, capability.ManageBranches), h.setBranch)
 }
 
 type ListUsersInput struct {
@@ -268,9 +268,6 @@ type BranchInput struct {
 }
 
 func (h *handlers) setBranch(ctx context.Context, in *BranchInput) (*UserOutput, error) {
-	if err := h.requireChiefOrAbove(ctx); err != nil {
-		return nil, err
-	}
 	target, err := h.userNotOutrankingCaller(ctx, in.UserID)
 	if err != nil {
 		return nil, err
