@@ -95,6 +95,7 @@
               "grant_any_capability",
               "edit_account_expiry",
               "edit_roles",
+              "manage_branches",
               "manage_teams",
               "finance_dashboard"
             ],
@@ -442,6 +443,7 @@
               "grant_any_capability",
               "edit_account_expiry",
               "edit_roles",
+              "manage_branches",
               "manage_teams",
               "finance_dashboard"
             ],
@@ -498,6 +500,7 @@
               "grant_any_capability",
               "edit_account_expiry",
               "edit_roles",
+              "manage_branches",
               "manage_teams",
               "finance_dashboard"
             ],
@@ -563,6 +566,7 @@
               "grant_any_capability",
               "edit_account_expiry",
               "edit_roles",
+              "manage_branches",
               "manage_teams",
               "finance_dashboard"
             ],
@@ -1624,7 +1628,7 @@
     },
     "/api/users/{userId}/branch": {
       "put": {
-        "description": "Holders of access_admin, which includes executive directors, can put anyone in any branch. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them. Only chiefs and above, or holders of access_admin, can do this.",
+        "description": "Holders of access_admin, which includes executive directors, can put anyone in any branch. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them.\n\nRequires the access_admin capability or the manage_branches capability.",
         "operationId": "set-branch",
         "parameters": [
           {
@@ -1746,6 +1750,7 @@
                 "grant_any_capability",
                 "edit_account_expiry",
                 "edit_roles",
+                "manage_branches",
                 "manage_teams",
                 "finance_dashboard"
               ],
@@ -2076,6 +2081,7 @@
                 "grant_any_capability",
                 "edit_account_expiry",
                 "edit_roles",
+                "manage_branches",
                 "manage_teams",
                 "finance_dashboard"
               ],

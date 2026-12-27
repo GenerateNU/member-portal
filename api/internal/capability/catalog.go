@@ -18,6 +18,7 @@ const (
 	GrantAnyCapability Capability = "grant_any_capability"
 	EditAccountExpiry  Capability = "edit_account_expiry"
 	EditRoles          Capability = "edit_roles"
+	ManageBranches     Capability = "manage_branches"
 	ManageTeams        Capability = "manage_teams"
 
 	// Example only; nothing checks it yet.
@@ -63,6 +64,12 @@ var List = []Definition{
 		Modifiers:   []ModifierDefinition{},
 	},
 	{
+		Name:            ManageBranches,
+		Description:     "See members, and set which branch they are in.",
+		Modifiers:       []ModifierDefinition{},
+		GrantedFromRole: role.Chief,
+	},
+	{
 		Name:            ManageTeams,
 		Description:     "See members, create teams, and set which team members are on.",
 		Modifiers:       []ModifierDefinition{},
@@ -79,7 +86,7 @@ var List = []Definition{
 }
 
 // GrantedWithRole lists what a member is granted for having a role. Accounts that already hold a role are not backfilled:
-// as of 2026-12-27, when manage_teams was added, nothing had been deployed.
+// as of 2026-12-27, when manage_branches and manage_teams were added, nothing had been deployed.
 func GrantedWithRole(r role.Role) []Permission {
 	var out []Permission
 	for _, d := range List {

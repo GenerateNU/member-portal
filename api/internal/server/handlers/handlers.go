@@ -103,12 +103,6 @@ func (h *handlers) callerEditScope(ctx context.Context) (editScope, error) {
 	}, nil
 }
 
-const chiefsOnlyNote = "Only chiefs and above, or holders of access_admin, can do this."
-
-func (h *handlers) requireChiefOrAbove(ctx context.Context) error {
-	return h.requireRole(ctx, role.Chief, "you need to be a chief or above")
-}
-
 const memberViewersNote = "Needs a capability that edits members, or a role of chief or above."
 
 func (h *handlers) requireCanViewMembers(ctx context.Context) error {

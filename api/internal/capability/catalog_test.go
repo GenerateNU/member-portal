@@ -8,10 +8,10 @@ import (
 )
 
 func TestGrantedWithRole(t *testing.T) {
-	manageTeams := []Permission{{Capability: ManageTeams}}
+	fromChief := []Permission{{Capability: ManageBranches}, {Capability: ManageTeams}}
 	for r, want := range map[role.Role][]Permission{
 		role.Member: nil, role.Lead: nil,
-		role.Chief: manageTeams, role.Director: manageTeams, role.ExecutiveDirector: manageTeams,
+		role.Chief: fromChief, role.Director: fromChief, role.ExecutiveDirector: fromChief,
 	} {
 		if got := GrantedWithRole(r); !reflect.DeepEqual(got, want) {
 			t.Errorf("GrantedWithRole(%s) = %+v, want %+v", r, got, want)

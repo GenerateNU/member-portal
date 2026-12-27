@@ -1,7 +1,7 @@
 import type { CurrentUser, User } from './api/client'
 import { BRANCHES, type Branch } from './branches'
-import { holdsAnyCapability } from './capabilities'
-import { isChiefOrAbove, rolesEditableBy } from './roles'
+import { canManageBranches, holdsAnyCapability } from './capabilities'
+import { rolesEditableBy } from './roles'
 
 /** Admins, which includes executive directors. Everyone else can only edit members of their own branch. */
 export function canEditEveryBranch(me: CurrentUser) {
@@ -16,13 +16,13 @@ export function whyCannotEdit(me: CurrentUser, user: User): string | undefined {
     return "You can't edit this member because their role ranks above yours."
   if (canEditEveryBranch(me) || isInMyBranch(me, user)) return undefined
   if (!me.branch) return "You can't edit members until an executive director or admin gives you a branch."
-  if (!user.branch && isChiefOrAbove(me)) return 'This member has no branch. Add them to yours to edit them.'
+  if (!user.branch && canManageBranches(me)) return 'This member has no branch. Add them to yours to edit them.'
   return 'You can only edit members of your own branch.'
 }
 
 /** The branches someone may put another member in. Empty if they can't change that member's branch. */
 export function assignableBranches(me: CurrentUser, user: User): Branch[] {
-  if (!isChiefOrAbove(me) || !rolesEditableBy(me).includes(user.role)) return []
+  if (!canManageBranches(me) || !rolesEditableBy(me).includes(user.role)) return []
   if (canEditEveryBranch(me)) return BRANCHES
   return me.branch && (!user.branch || isInMyBranch(me, user)) ? [me.branch] : []
 }
