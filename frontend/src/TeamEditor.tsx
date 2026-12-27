@@ -11,6 +11,7 @@ import { ErrorMessage } from './ui/ErrorMessage'
 import { Input } from './ui/FormControls'
 import { Modal } from './ui/Modal'
 import { closeModal } from './ui/closeModal'
+import { useToast } from './useToast'
 
 const NO_TEAM = ''
 
@@ -19,11 +20,13 @@ type Props = { user: Pick<User, 'id' | 'branch' | 'team'>; onSaved?: (user: User
 export function TeamEditor({ user, onSaved }: Props) {
   const refetchMember = useRefetchMember(user.id)
   const teams = useQuery(listTeamsOptions())
+  const showToast = useToast()
   const setTeam = useMutation({
     ...setTeamMutation(),
     onSuccess: async (saved) => {
       onSaved?.(saved)
       await refetchMember()
+      showToast(saved.team ? `Team changed to ${teamLabel(saved.team)}.` : 'Team removed.')
     },
   })
   const shownTeamId = setTeam.isPending ? setTeam.variables.body.teamId : user.team?.id
@@ -79,11 +82,13 @@ function CreateTeamModal({ branch, onCreated, onClose }: CreateTeamProps & { onC
   const [name, setName] = useState('')
   const [semester, setSemester] = useState(() => semesterOf(new Date()))
   const [year, setYear] = useState(() => new Date().getFullYear().toString())
+  const showToast = useToast()
   const createTeam = useMutation({
     ...createTeamMutation(),
     onSuccess: async (team) => {
       await queryClient.invalidateQueries({ queryKey: listTeamsQueryKey() })
       await closeModal(modal.current)
+      showToast(`Created ${teamLabel(team)}.`)
       onCreated(team.id)
     },
   })

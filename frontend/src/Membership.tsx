@@ -26,14 +26,16 @@ const membershipFieldClassName = 'flex max-w-md flex-col gap-2'
 export function RoleSelect({ user, roles }: { user: User; roles: Role[] }) {
   const refetchMember = useRefetchMember(user.id)
   const queryClient = useQueryClient()
+  const showToast = useToast()
   const setRole = useMutation({
     ...setRoleMutation(),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       // A role can bring or remove capabilities.
       void queryClient.invalidateQueries({
         queryKey: listCapabilityHistoryInfiniteQueryKey({ path: { userId: user.id } }),
       })
       await refetchMember()
+      showToast(`Role changed to ${ROLE_LABELS[saved.role]}.`)
     },
   })
   const shownRole = setRole.isPending ? setRole.variables.body.role : user.role
@@ -63,11 +65,14 @@ export function BranchSelect({
 }) {
   const refetchMember = useRefetchMember(user.id)
   const branches = useBranches()
+  const showToast = useToast()
   const setBranch = useMutation({
     ...setBranchMutation(),
     onSuccess: async (saved) => {
       onSaved?.(saved)
       await refetchMember()
+      const branchName = branches.data?.find((b) => b.id === saved.branch)?.name ?? saved.branch
+      showToast(branchName ? `Branch changed to ${branchName}.` : 'Branch removed.')
     },
   })
   const shownBranch = setBranch.isPending ? setBranch.variables.body.branch : user.branch
