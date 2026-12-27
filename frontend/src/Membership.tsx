@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import {
   listCapabilityHistoryInfiniteQueryKey,
   setAccountExpiryMutation,
@@ -9,13 +9,17 @@ import {
 } from './api/client'
 import { BranchSquare } from './BranchLabel'
 import { useBranches } from './branches'
-import { dateInputValue, startOfLocalDay } from './dates'
+import { dateInputValue, formatDate, startOfLocalDay } from './dates'
 import { useRefetchMember } from './hooks/useRefetchMember'
+import { memberDisplayName } from './names'
 import { ROLE_LABELS, type Role } from './roles'
 import { Select } from './Select'
 import { Button } from './ui/Button'
 import { ErrorMessage } from './ui/ErrorMessage'
 import { Input } from './ui/FormControls'
+import { closeModal } from './ui/closeModal'
+import { Modal } from './ui/Modal'
+import { useToast } from './useToast'
 
 const membershipFieldClassName = 'flex max-w-md flex-col gap-2'
 
@@ -91,14 +95,26 @@ export function BranchSelect({
 const EARLIEST_EXPIRY_DATE = '2000-01-01'
 const LATEST_EXPIRY_DATE = '9999-12-31'
 
+function describeSavedExpiry(user: User) {
+  const account = `${memberDisplayName(user)}’s account`
+  if (user.expired) return `${account} has expired.`
+  return user.expiresAt ? `${account} now expires on ${formatDate(user.expiresAt)}.` : `${account} no longer expires.`
+}
+
 export function AccountExpiryEditor({ user }: { user: User }) {
   const refetchMember = useRefetchMember(user.id)
+  const showToast = useToast()
   const [draft, setDraft] = useState<string | null>(null)
+  /** The date waiting to be confirmed, because it would expire the account now. */
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const modal = useRef<HTMLDialogElement>(null)
   const setExpiry = useMutation({
     ...setAccountExpiryMutation(),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       await refetchMember()
       setDraft(null)
+      await closeModal(modal.current)
+      showToast(describeSavedExpiry(saved))
     },
   })
   const savedDate = user.expiresAt ? dateInputValue(user.expiresAt) : ''
@@ -109,13 +125,12 @@ export function AccountExpiryEditor({ user }: { user: User }) {
     e.preventDefault()
     if (!date) return
     const expiresAt = startOfLocalDay(date)
-    const expiresNow = new Date(expiresAt) <= new Date()
-    if (
-      expiresNow &&
-      !window.confirm('This date is not in the future, so the account will lose all its access now. Expire it?')
-    )
+    if (new Date(expiresAt) > new Date()) {
+      save(expiresAt)
       return
-    save(expiresAt)
+    }
+    setExpiry.reset()
+    setConfirming(expiresAt)
   }
 
   return (
@@ -149,7 +164,31 @@ export function AccountExpiryEditor({ user }: { user: User }) {
           </Button>
         )}
       </form>
-      <ErrorMessage role="alert" error={setExpiry.error} />
+      {!confirming && <ErrorMessage role="alert" error={setExpiry.error} />}
+      {confirming && (
+        <Modal
+          ref={modal}
+          title={`Expire ${memberDisplayName(user)}’s account?`}
+          locked={setExpiry.isPending}
+          onClose={() => {
+            setConfirming(null)
+            if (setExpiry.isError) setExpiry.reset()
+          }}
+        >
+          <div className="mt-4 flex flex-col gap-4">
+            <p>The date you chose isn’t in the future, so they will lose all their access now.</p>
+            <ErrorMessage role="alert" error={setExpiry.error} />
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" disabled={setExpiry.isPending} onClick={() => void closeModal(modal.current)}>
+                Cancel
+              </Button>
+              <Button busy={setExpiry.isPending} onClick={() => save(confirming)}>
+                Expire account
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

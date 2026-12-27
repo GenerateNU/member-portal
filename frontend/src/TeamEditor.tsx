@@ -1,6 +1,6 @@
 import { PlusIcon } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { createTeamMutation, listTeamsOptions, listTeamsQueryKey, setTeamMutation, type User } from './api/client'
 import { useBranches } from './branches'
 import { useRefetchMember } from './hooks/useRefetchMember'
@@ -10,6 +10,7 @@ import { Button } from './ui/Button'
 import { ErrorMessage } from './ui/ErrorMessage'
 import { Input } from './ui/FormControls'
 import { Modal } from './ui/Modal'
+import { closeModal } from './ui/closeModal'
 
 const NO_TEAM = ''
 
@@ -74,6 +75,7 @@ const fieldLabelClassName = 'text-sm font-medium'
 function CreateTeamModal({ branch, onCreated, onClose }: CreateTeamProps & { onClose: () => void }) {
   const queryClient = useQueryClient()
   const branchName = useBranches().data?.find((b) => b.id === branch)?.name ?? branch
+  const modal = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState('')
   const [semester, setSemester] = useState(() => semesterOf(new Date()))
   const [year, setYear] = useState(() => new Date().getFullYear().toString())
@@ -81,7 +83,7 @@ function CreateTeamModal({ branch, onCreated, onClose }: CreateTeamProps & { onC
     ...createTeamMutation(),
     onSuccess: async (team) => {
       await queryClient.invalidateQueries({ queryKey: listTeamsQueryKey() })
-      onClose()
+      await closeModal(modal.current)
       onCreated(team.id)
     },
   })
@@ -93,7 +95,7 @@ function CreateTeamModal({ branch, onCreated, onClose }: CreateTeamProps & { onC
   }
 
   return (
-    <Modal title={`Create a team in ${branchName}`} onClose={onClose} locked={busy}>
+    <Modal ref={modal} title={`Create a team in ${branchName}`} onClose={onClose} locked={busy}>
       <form className="mt-4 flex flex-col gap-4" onSubmit={submit}>
         <label className={fieldClassName}>
           <span className={fieldLabelClassName}>Name</span>
@@ -134,7 +136,7 @@ function CreateTeamModal({ branch, onCreated, onClose }: CreateTeamProps & { onC
         </div>
         <ErrorMessage role="alert" error={createTeam.error} />
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" disabled={busy} onClick={onClose}>
+          <Button variant="secondary" disabled={busy} onClick={() => void closeModal(modal.current)}>
             Cancel
           </Button>
           <Button type="submit" busy={busy} disabled={!name.trim()}>
