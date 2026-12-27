@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { setPreferredNameMutation } from '../api/client'
 import { BranchLabel } from '../BranchLabel'
 import { CapabilityList } from '../CapabilityList'
+import { canManageTeams } from '../capabilities'
 import { useAuth } from '../useAuth'
 import { formatDate } from '../dates'
 import { BranchSelect } from '../Membership'
@@ -36,7 +37,8 @@ export function MyProfile() {
   const { user, config, avatarUrl } = state
   const profile = user.profile
   const name = currentUserDisplayName(user)
-  const canEditBranchAndTeam = isChiefOrAbove(user)
+  const canEditBranch = isChiefOrAbove(user)
+  const canEditTeam = canManageTeams(user)
   const preferred = draft ?? user.preferredName ?? ''
 
   function submit(e: FormEvent) {
@@ -82,14 +84,14 @@ export function MyProfile() {
         <DetailList className="items-baseline gap-y-3">
           <Detail term="Role">{ROLE_LABELS[user.role]}</Detail>
           <Detail term="Branch">
-            {canEditBranchAndTeam ? (
+            {canEditBranch ? (
               <BranchSelect user={user} onSaved={({ branch }) => patchCurrentUserLocally({ branch })} />
             ) : (
               <BranchLabel branch={user.branch} />
             )}
           </Detail>
           <Detail term="Team">
-            {canEditBranchAndTeam ? (
+            {canEditTeam ? (
               <TeamEditor user={user} onSaved={({ team }) => patchCurrentUserLocally({ team })} />
             ) : user.team ? (
               teamLabel(user.team)
@@ -98,9 +100,8 @@ export function MyProfile() {
             )}
           </Detail>
         </DetailList>
-        {!canEditBranchAndTeam && (
-          <p className="text-sm text-muted">Only chiefs and above can change branches and teams.</p>
-        )}
+        {!canEditBranch && <p className="text-sm text-muted">Only chiefs and above can change branches.</p>}
+        {!canEditTeam && <p className="text-sm text-muted">You need the “Manage teams” capability to change teams.</p>}
       </Card>
 
       <Card>

@@ -1,6 +1,12 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { setAccountExpiryMutation, setBranchMutation, setRoleMutation, type User } from './api/client'
+import {
+  listCapabilityHistoryInfiniteQueryKey,
+  setAccountExpiryMutation,
+  setBranchMutation,
+  setRoleMutation,
+  type User,
+} from './api/client'
 import { BranchSquare } from './BranchLabel'
 import { BRANCH_LABELS, BRANCHES, type Branch } from './branches'
 import { dateInputValue, startOfLocalDay } from './dates'
@@ -15,7 +21,17 @@ const membershipFieldClassName = 'flex max-w-md flex-col gap-2'
 
 export function RoleSelect({ user, roles }: { user: User; roles: Role[] }) {
   const refetchMember = useRefetchMember(user.id)
-  const setRole = useMutation({ ...setRoleMutation(), onSuccess: refetchMember })
+  const queryClient = useQueryClient()
+  const setRole = useMutation({
+    ...setRoleMutation(),
+    onSuccess: async () => {
+      // A role can bring or remove capabilities.
+      void queryClient.invalidateQueries({
+        queryKey: listCapabilityHistoryInfiniteQueryKey({ path: { userId: user.id } }),
+      })
+      await refetchMember()
+    },
+  })
   const shownRole = setRole.isPending ? setRole.variables.body.role : user.role
 
   return (

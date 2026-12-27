@@ -8,10 +8,13 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/semester"
 	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
+
+var teamManagers = []capability.Requirement{capability.AccessAdmin, capability.ManageTeams}
 
 func (h *handlers) registerTeams(api huma.API) {
 	huma.Register(api, middleware.WithAuth(huma.Operation{
@@ -24,26 +27,26 @@ func (h *handlers) registerTeams(api huma.API) {
 		Errors:      []int{http.StatusForbidden},
 	}), h.listTeams)
 
-	huma.Register(api, middleware.WithAuth(huma.Operation{
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID:   "create-team",
 		Method:        http.MethodPost,
 		Path:          "/api/teams",
 		Summary:       "Create a team",
-		Description:   "Names are unique within a semester, ignoring case. " + chiefsOnlyNote,
+		Description:   "Names are unique within a semester, ignoring case.",
 		Tags:          []string{"Teams"},
 		DefaultStatus: http.StatusCreated,
-		Errors:        []int{http.StatusForbidden, http.StatusConflict, http.StatusUnprocessableEntity},
-	}), h.createTeam)
+		Errors:        []int{http.StatusConflict, http.StatusUnprocessableEntity},
+	}, teamManagers...), h.createTeam)
 
-	huma.Register(api, middleware.WithAuth(huma.Operation{
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "set-team",
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/team",
 		Summary:     "Assign a user to a team, or remove them from it",
-		Description: outrankedNote + " " + chiefsOnlyNote,
+		Description: outrankedNote,
 		Tags:        []string{"Teams"},
-		Errors:      []int{http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity},
-	}), h.setTeam)
+		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
+	}, teamManagers...), h.setTeam)
 }
 
 type TeamsOutput struct {
@@ -72,9 +75,6 @@ type CreateTeamInput struct {
 type TeamOutput struct{ Body store.Team }
 
 func (h *handlers) createTeam(ctx context.Context, in *CreateTeamInput) (*TeamOutput, error) {
-	if err := h.requireChiefOrAbove(ctx); err != nil {
-		return nil, err
-	}
 	name := strings.TrimSpace(in.Body.Name)
 	if name == "" {
 		return nil, huma.Error422UnprocessableEntity("a team needs a name")
@@ -97,9 +97,6 @@ type SetTeamInput struct {
 }
 
 func (h *handlers) setTeam(ctx context.Context, in *SetTeamInput) (*UserOutput, error) {
-	if err := h.requireChiefOrAbove(ctx); err != nil {
-		return nil, err
-	}
 	if err := h.requireCanEdit(ctx, in.UserID); err != nil {
 		return nil, err
 	}

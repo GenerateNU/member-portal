@@ -6,7 +6,7 @@ import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList, capabilityListClassName, capabilityRowClassName } from '../CapabilityList'
 import { useAuth } from '../useAuth'
 import { describeExpiry } from '../accountExpiry'
-import { canGrantCapabilities, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
+import { canGrantCapabilities, canManageTeams, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
 import { formatDate } from '../dates'
 import { AccountExpiryEditor, BranchSelect, RoleSelect } from '../Membership'
 import { ProfileHeader } from '../ProfileHeader'
@@ -58,7 +58,8 @@ export function MemberProfile() {
   const outranksMe = !editableRoles.includes(user.role)
   const canGrant = canGrantCapabilities(me)
   const canEditRole = !outranksMe && holdsAnyCapability(me, 'access_admin', 'edit_roles')
-  const canEditBranchAndTeam = !outranksMe && isChiefOrAbove(me)
+  const canEditBranch = !outranksMe && isChiefOrAbove(me)
+  const canEditTeam = !outranksMe && canManageTeams(me)
   const canEditExpiry =
     !outranksMe && holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !user.alwaysAdmin
   // Once an account expires it holds nothing, but its grants are kept: show those, so they can still be edited.
@@ -86,10 +87,10 @@ export function MemberProfile() {
             {canEditRole ? <RoleSelect user={user} roles={editableRoles} /> : ROLE_LABELS[user.role]}
           </Detail>
           <Detail term="Branch">
-            {canEditBranchAndTeam ? <BranchSelect user={user} /> : <BranchLabel branch={user.branch} />}
+            {canEditBranch ? <BranchSelect user={user} /> : <BranchLabel branch={user.branch} />}
           </Detail>
           <Detail term="Team">
-            {canEditBranchAndTeam ? <TeamEditor user={user} /> : user.team ? teamLabel(user.team) : 'None'}
+            {canEditTeam ? <TeamEditor user={user} /> : user.team ? teamLabel(user.team) : 'None'}
           </Detail>
           <Detail term="Expiry">{canEditExpiry ? <AccountExpiryEditor user={user} /> : describeExpiry(user)}</Detail>
         </DetailList>

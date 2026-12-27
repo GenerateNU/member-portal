@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -60,9 +61,62 @@ func (s *Store) SetExpiry(ctx context.Context, id int64, expiresAt *time.Time) (
 	return tag.RowsAffected() == 1, err
 }
 
+// SetRole also grants what the new role brings and the old one didn't, and removes what only the old one brought. It leaves
+// alone what both bring, so a revoked grant stays revoked, and anything a member granted by hand.
 func (s *Store) SetRole(ctx context.Context, id int64, r role.Role) (bool, error) {
-	tag, err := s.pool.Exec(ctx, `UPDATE users SET role = $2 WHERE id = $1`, id, r)
-	return tag.RowsAffected() == 1, err
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	var old role.Role
+	err = tx.QueryRow(ctx, `SELECT role FROM users WHERE id = $1 FOR UPDATE`, id).Scan(&old)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE users SET role = $2 WHERE id = $1`, id, r); err != nil {
+		return false, err
+	}
+
+	before, after := capability.GrantedWithRole(old), capability.GrantedWithRole(r)
+	kind, memberID := ChangedBySystem.kind(), ChangedBySystem.memberIDOrNil()
+	if _, err := tx.Exec(ctx,
+		`WITH added AS (
+			INSERT INTO capability_grants (user_id, capability, modifier, granted_by_kind, granted_by)
+			SELECT $1, c, '', $3, $4 FROM unnest($2::text[]) AS c
+			ON CONFLICT DO NOTHING
+			RETURNING user_id, capability, modifier, granted_by_kind, granted_by
+		)
+		`+logGranted,
+		id, capabilityNamesMissingFrom(before, after), kind, memberID); err != nil {
+		return false, err
+	}
+	if _, err := tx.Exec(ctx,
+		`WITH removed AS (
+			DELETE FROM capability_grants
+			WHERE user_id = $1 AND capability = ANY($2) AND granted_by_kind = $3
+			RETURNING user_id, capability, modifier
+		)
+		`+logRevoked,
+		id, capabilityNamesMissingFrom(after, before), ActorKindSystem, kind, memberID); err != nil {
+		return false, err
+	}
+	return true, tx.Commit(ctx)
+}
+
+// capabilityNamesMissingFrom names the capabilities in ps that others lacks.
+func capabilityNamesMissingFrom(others, ps []capability.Permission) []string {
+	names := []string{}
+	for _, p := range ps {
+		if !slices.Contains(others, p) {
+			names = append(names, string(p.Capability))
+		}
+	}
+	return names
 }
 
 func (s *Store) SetBranch(ctx context.Context, id int64, b *branch.Branch) (bool, error) {
@@ -370,7 +424,7 @@ func (s *Store) SeedTestUsers(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		for _, g := range u.grants {
+		for _, g := range slices.Concat(capability.GrantedWithRole(u.role), u.grants) {
 			if _, err := s.AddGrant(ctx, id, g.Capability, g.Modifier, ChangedBySystem); err != nil {
 				return err
 			}
