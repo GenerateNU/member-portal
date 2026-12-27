@@ -9,9 +9,8 @@ import { MyProfile } from './pages/MyProfile'
 import { MemberProfile } from './pages/MemberProfile'
 import { Sidebar } from './Sidebar'
 import { Card } from './ui/Card'
-import { ErrorText } from './ui/ErrorText'
+import { ErrorMessage } from './ui/ErrorMessage'
 import { PageHeading } from './ui/Heading'
-import { MutedText } from './ui/MutedText'
 import { darkDotGridClassName } from './ui/sharedClassNames'
 
 export default function App() {
@@ -122,10 +121,10 @@ function LoadError({ message }: { message: string }) {
       <Card className="max-w-176">
         <Brand />
         <PageHeading>Can't load the portal</PageHeading>
-        <ErrorText>{message}</ErrorText>
-        <MutedText>
+        <ErrorMessage error={message} />
+        <p className="text-muted">
           Is the API running? Start everything with <code className="font-mono text-sm">bun run dev</code>.
-        </MutedText>
+        </p>
       </Card>
     </FullPage>
   )

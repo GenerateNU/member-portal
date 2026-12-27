@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { errorMessage, setAccountExpiryMutation, setBranchMutation, setRoleMutation, type User } from './api/client'
+import { setAccountExpiryMutation, setBranchMutation, setRoleMutation, type User } from './api/client'
 import { BranchSquare } from './BranchLabel'
 import { BRANCH_LABELS, BRANCHES, type Branch } from './branches'
 import { dateInputValue, startOfLocalDay } from './dates'
@@ -8,7 +8,7 @@ import { useRefetchMember } from './hooks/useRefetchMember'
 import { ROLE_LABELS, type Role } from './roles'
 import { Select } from './Select'
 import { Button } from './ui/Button'
-import { ErrorText } from './ui/ErrorText'
+import { ErrorMessage } from './ui/ErrorMessage'
 import { Input } from './ui/FormControls'
 
 const membershipFieldClassName = 'flex max-w-md flex-col gap-2'
@@ -27,7 +27,7 @@ export function RoleSelect({ user, roles }: { user: User; roles: Role[] }) {
         options={roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
         onChange={(role) => setRole.mutate({ path: { userId: user.id }, body: { role } })}
       />
-      {setRole.error && <ErrorText role="alert">{errorMessage(setRole.error)}</ErrorText>}
+      <ErrorMessage role="alert" error={setRole.error} />
     </div>
   )
 }
@@ -55,7 +55,7 @@ export function BranchSelect({ user, onSaved }: { user: Pick<User, 'id' | 'branc
         ]}
         onChange={(branch) => setBranch.mutate({ path: { userId: user.id }, body: { branch: branch || undefined } })}
       />
-      {setBranch.error && <ErrorText role="alert">{errorMessage(setBranch.error)}</ErrorText>}
+      <ErrorMessage role="alert" error={setBranch.error} />
     </div>
   )
 }
@@ -121,7 +121,7 @@ export function AccountExpiryEditor({ user }: { user: User }) {
           </Button>
         )}
       </form>
-      {setExpiry.error && <ErrorText role="alert">{errorMessage(setExpiry.error)}</ErrorText>}
+      <ErrorMessage role="alert" error={setExpiry.error} />
     </div>
   )
 }

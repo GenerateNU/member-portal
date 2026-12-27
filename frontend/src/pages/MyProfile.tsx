@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { errorMessage, setPreferredNameMutation } from '../api/client'
+import { setPreferredNameMutation } from '../api/client'
 import { BranchLabel } from '../BranchLabel'
 import { CapabilityList } from '../CapabilityList'
 import { useAuth } from '../useAuth'
@@ -13,12 +13,11 @@ import { TeamEditor } from '../TeamEditor'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
-import { ErrorText } from '../ui/ErrorText'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { Input } from '../ui/FormControls'
 import { SectionHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
-import { MutedText } from '../ui/MutedText'
 import { TextLink } from '../ui/TextLink'
 
 export function MyProfile() {
@@ -70,10 +69,10 @@ export function MyProfile() {
         )}
 
         {profile && (
-          <MutedText small>
+          <p className="text-sm text-muted">
             To change these details, edit your profile on{' '}
             <TextLink href={config.portalUrl}>the Generate portal</TextLink>.
-          </MutedText>
+          </p>
         )}
       </Card>
 
@@ -96,7 +95,9 @@ export function MyProfile() {
             )}
           </Detail>
         </DetailList>
-        {!canEditBranchAndTeam && <MutedText small>Only chiefs and above can change branches and teams.</MutedText>}
+        {!canEditBranchAndTeam && (
+          <p className="text-sm text-muted">Only chiefs and above can change branches and teams.</p>
+        )}
       </Card>
 
       <Card>
@@ -114,7 +115,7 @@ export function MyProfile() {
             Save
           </Button>
         </form>
-        {save.error && <ErrorText>{errorMessage(save.error)}</ErrorText>}
+        <ErrorMessage error={save.error} />
       </Card>
 
       <Card>
@@ -124,7 +125,7 @@ export function MyProfile() {
             Your account expired on {formatDate(user.expiresAt!)}, so it has no access. Ask an admin to renew it.
           </Notice>
         ) : (
-          user.expiresAt && <MutedText small>Your account expires on {formatDate(user.expiresAt)}.</MutedText>
+          user.expiresAt && <p className="text-sm text-muted">Your account expires on {formatDate(user.expiresAt)}.</p>
         )}
         {(!user.expired || user.capabilities.length > 0) && <CapabilityList held={user.capabilities} />}
       </Card>
