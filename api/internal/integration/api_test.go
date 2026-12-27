@@ -445,7 +445,7 @@ func TestEveryBranchIsAllowedByTheDatabase(t *testing.T) {
 func createTeam(t *testing.T, name string) store.Team {
 	t.Helper()
 	var team store.Team
-	request(t, adminEmail, http.MethodPost, "/api/teams", fmt.Sprintf(`{"name":%q}`, name), http.StatusCreated, &team)
+	request(t, adminEmail, http.MethodPost, "/api/teams", fmt.Sprintf(`{"name":%q,"semester":"fall","year":2026}`, name), http.StatusCreated, &team)
 	return team
 }
 
@@ -453,16 +453,38 @@ func setTeamBody(team store.Team) string { return fmt.Sprintf(`{"teamId":%d}`, t
 
 func TestCreateTeam(t *testing.T) {
 	team := createTeam(t, " Create Team ")
-	if team.Name != "Create Team" {
-		t.Errorf("name = %q, want it trimmed", team.Name)
+	if team.Name != "Create Team" || team.Semester != "fall" || team.Year != 2026 {
+		t.Errorf("team = %+v, want Create Team, fall 2026", team)
 	}
-	request(t, adminEmail, http.MethodPost, "/api/teams", `{"name":"create team"}`, http.StatusConflict, nil)
-	request(t, adminEmail, http.MethodPost, "/api/teams", `{"name":"  "}`, http.StatusUnprocessableEntity, nil)
+	for _, c := range []struct {
+		body string
+		want int
+	}{
+		{`{"name":"create team","semester":"fall","year":2026}`, http.StatusConflict},
+		{`{"name":"create team","semester":"spring","year":2026}`, http.StatusCreated},
+		{`{"name":"create team","semester":"fall","year":2027}`, http.StatusCreated},
+		{`{"name":"  ","semester":"fall","year":2026}`, http.StatusUnprocessableEntity},
+		{`{"name":"Bad semester","semester":"summer","year":2026}`, http.StatusUnprocessableEntity},
+		{`{"name":"Bad year","semester":"fall","year":26}`, http.StatusUnprocessableEntity},
+		{`{"name":"No semester","year":2026}`, http.StatusUnprocessableEntity},
+		{`{"name":"No year","semester":"fall"}`, http.StatusUnprocessableEntity},
+	} {
+		request(t, adminEmail, http.MethodPost, "/api/teams", c.body, c.want, nil)
+	}
 
 	var teams []store.Team
 	request(t, adminEmail, http.MethodGet, "/api/teams", "", http.StatusOK, &teams)
 	if !slices.Contains(teams, team) {
 		t.Errorf("teams = %+v, want %+v among them", teams, team)
+	}
+	var order []string
+	for _, listed := range teams {
+		if strings.EqualFold(listed.Name, "create team") {
+			order = append(order, fmt.Sprintf("%s %d", listed.Semester, listed.Year))
+		}
+	}
+	if got := strings.Join(order, ","); got != "fall 2027,fall 2026,spring 2026" {
+		t.Errorf("order = %s, want the newest semester first", got)
 	}
 }
 
@@ -513,7 +535,7 @@ func TestOnlyChiefsAndAboveManageBranchesAndTeams(t *testing.T) {
 		request(t, email, http.MethodPut, userPath(id, "/team"), setTeamBody(team), wantOK, nil)
 		request(t, email, http.MethodPut, userPath(managerID, "/branch"), `{"branch":"games"}`, wantAdmin, nil)
 		request(t, email, http.MethodPut, userPath(managerID, "/team"), setTeamBody(team), wantOK, nil)
-		request(t, email, http.MethodPost, "/api/teams", fmt.Sprintf(`{"name":"Created by %s"}`, role), wantCreated, nil)
+		request(t, email, http.MethodPost, "/api/teams", fmt.Sprintf(`{"name":"Created by %s","semester":"fall","year":2026}`, role), wantCreated, nil)
 		request(t, email, http.MethodGet, "/api/users?includeExpired=true", "", wantOK, nil)
 		request(t, email, http.MethodGet, "/api/teams", "", ok, nil)
 		request(t, email, http.MethodGet, "/api/users", "", ok, nil)

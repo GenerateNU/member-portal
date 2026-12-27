@@ -60,7 +60,7 @@ export const setPreferredName = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
- * Every team, by name
+ * Every team, newest semester first, then by name
  *
  * Needs view_members, a capability that edits members, or a role of chief or above.
  */
@@ -73,7 +73,7 @@ export const listTeams = <ThrowOnError extends boolean = false>(options?: Option
 /**
  * Create a team
  *
- * Names are unique, ignoring case. Only chiefs and above, or holders of access_admin, can do this.
+ * Names are unique within a semester, ignoring case. Only chiefs and above, or holders of access_admin, can do this.
  */
 export const createTeam = <ThrowOnError extends boolean = false>(options: Options<CreateTeamData, ThrowOnError>): RequestResult<CreateTeamResponses, CreateTeamErrors, ThrowOnError> => (options.client ?? client).post<CreateTeamResponses, CreateTeamErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

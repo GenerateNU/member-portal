@@ -12,6 +12,7 @@ import { currentUserDisplayName } from '../names'
 import { ProfileHeader } from '../ProfileHeader'
 import { isChiefOrAbove, ROLE_LABELS } from '../roles'
 import { TeamEditor } from '../TeamEditor'
+import { teamLabel } from '../teams'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
@@ -97,8 +98,10 @@ export function MyProfile() {
           <Detail term="Team">
             {canEditTeam ? (
               <TeamEditor user={user} onSaved={({ team }) => patchCurrentUserLocally({ team })} />
+            ) : user.team ? (
+              teamLabel(user.team)
             ) : (
-              (user.team?.name ?? 'None')
+              'None'
             )}
           </Detail>
         </DetailList>

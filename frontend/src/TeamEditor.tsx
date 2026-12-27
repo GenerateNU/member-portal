@@ -2,10 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { createTeamMutation, listTeamsOptions, listTeamsQueryKey, setTeamMutation, type User } from './api/client'
 import { useRefetchMember } from './hooks/useRefetchMember'
+import { PlusIcon } from './icons'
 import { Select } from './Select'
+import { SEMESTER_LABELS, SEMESTERS, semesterOf, teamLabel } from './teams'
 import { Button } from './ui/Button'
 import { ErrorMessage } from './ui/ErrorMessage'
 import { Input } from './ui/FormControls'
+import { Modal } from './ui/Modal'
 
 const NO_TEAM = ''
 
@@ -32,7 +35,7 @@ export function TeamEditor({ user, onSaved }: { user: Pick<User, 'id' | 'team'>;
         pending={teams.isPending || setTeam.isPending}
         options={[
           { value: NO_TEAM, label: 'None' },
-          ...knownTeams.map((t) => ({ value: t.id.toString(), label: t.name })),
+          ...knownTeams.map((t) => ({ value: t.id.toString(), label: teamLabel(t) })),
         ]}
         onChange={(id) => assign(id === NO_TEAM ? undefined : Number(id))}
       />
@@ -44,55 +47,96 @@ export function TeamEditor({ user, onSaved }: { user: Pick<User, 'id' | 'team'>;
 }
 
 function CreateTeam({ onCreated }: { onCreated: (teamId: number) => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button
+        variant="link"
+        className="inline-flex items-center gap-1"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <PlusIcon width={16} height={16} />
+        Create a team
+      </Button>
+      {open && <CreateTeamModal onCreated={onCreated} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+const fieldClassName = 'flex min-w-0 flex-col gap-1'
+const fieldLabelClassName = 'text-sm font-medium'
+
+function CreateTeamModal({ onCreated, onClose }: { onCreated: (teamId: number) => void; onClose: () => void }) {
   const queryClient = useQueryClient()
-  const [name, setName] = useState<string | null>(null)
+  const [name, setName] = useState('')
+  const [semester, setSemester] = useState(() => semesterOf(new Date()))
+  const [year, setYear] = useState(() => new Date().getFullYear().toString())
   const createTeam = useMutation({
     ...createTeamMutation(),
     onSuccess: async (team) => {
       await queryClient.invalidateQueries({ queryKey: listTeamsQueryKey() })
-      setName(null)
+      onClose()
       onCreated(team.id)
     },
   })
-
-  function close() {
-    setName(null)
-    createTeam.reset()
-  }
+  const busy = createTeam.isPending
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (name?.trim()) createTeam.mutate({ body: { name: name.trim() } })
+    if (name.trim() && !busy) createTeam.mutate({ body: { name: name.trim(), semester, year: Number(year) } })
   }
 
-  if (name === null) {
-    return (
-      <Button variant="link" onClick={() => setName('')}>
-        Create a team
-      </Button>
-    )
-  }
   return (
-    <>
-      <form className="flex w-full flex-wrap gap-2" onSubmit={submit}>
-        <Input
-          className="basis-full"
-          aria-label="New team name"
-          placeholder="New team name"
-          autoFocus
-          maxLength={100}
-          value={name}
-          disabled={createTeam.isPending}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <Button type="submit" busy={createTeam.isPending} disabled={!name.trim()}>
-          Create and assign
-        </Button>
-        <Button variant="secondary" disabled={createTeam.isPending} onClick={close}>
-          Cancel
-        </Button>
+    <Modal title="Create a team" onClose={onClose} locked={busy}>
+      <form className="mt-4 flex flex-col gap-4" onSubmit={submit}>
+        <label className={fieldClassName}>
+          <span className={fieldLabelClassName}>Name</span>
+          <Input
+            required
+            maxLength={100}
+            autoComplete="off"
+            value={name}
+            disabled={busy}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <div className="grid grid-cols-2 gap-4">
+          <div className={fieldClassName}>
+            <span className={fieldLabelClassName} aria-hidden="true">
+              Semester
+            </span>
+            <Select
+              label="Semester"
+              value={semester}
+              disabled={busy}
+              options={SEMESTERS.map((s) => ({ value: s, label: SEMESTER_LABELS[s] }))}
+              onChange={setSemester}
+            />
+          </div>
+          <label className={fieldClassName}>
+            <span className={fieldLabelClassName}>Year</span>
+            <Input
+              type="number"
+              required
+              min={2000}
+              max={2100}
+              value={year}
+              disabled={busy}
+              onChange={(e) => setYear(e.target.value)}
+            />
+          </label>
+        </div>
+        <ErrorMessage role="alert" error={createTeam.error} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" disabled={busy} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" busy={busy} disabled={!name.trim()}>
+            Create and assign
+          </Button>
+        </div>
       </form>
-      <ErrorMessage role="alert" error={createTeam.error} />
-    </>
+    </Modal>
   )
 }
