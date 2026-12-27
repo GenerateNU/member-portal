@@ -72,7 +72,7 @@ type CapabilityHistoryPage struct {
 type CapabilityHistoryOutput struct{ Body CapabilityHistoryPage }
 
 func (h *handlers) listCapabilityHistory(ctx context.Context, in *CapabilityHistoryInput) (*CapabilityHistoryOutput, error) {
-	if err := h.requireUserExists(ctx, in.UserID); err != nil {
+	if _, err := h.userVisibleToCaller(ctx, in.UserID); err != nil {
 		return nil, err
 	}
 	var before *int64

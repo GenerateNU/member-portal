@@ -145,12 +145,12 @@ func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapab
 	if err != nil {
 		return nil, err
 	}
+	if _, err := h.userVisibleToCaller(ctx, in.UserID); err != nil {
+		return nil, err
+	}
 	out, err := h.userWithCapabilities(ctx, in.UserID)
 	if err != nil {
 		return nil, err
-	}
-	if out.Body.Expired && !held.HasAny(allMemberViewers...) {
-		return nil, errUserNotFound()
 	}
 	if !held.HasAny(memberEditors...) {
 		out.Body.User = withoutManagerFields(out.Body.User)
@@ -173,6 +173,22 @@ func (h *handlers) userByID(ctx context.Context, id int64) (store.User, error) {
 		return store.User{}, err
 	}
 	return h.exemptAlwaysAdminFromExpiry(u), nil
+}
+
+// userVisibleToCaller is userByID, but treats an expired account as missing if the caller can't see those.
+func (h *handlers) userVisibleToCaller(ctx context.Context, id int64) (store.User, error) {
+	u, err := h.userByID(ctx, id)
+	if err != nil {
+		return store.User{}, err
+	}
+	held, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
+	if err != nil {
+		return store.User{}, err
+	}
+	if u.Expired && !held.HasAny(allMemberViewers...) {
+		return store.User{}, errUserNotFound()
+	}
+	return u, nil
 }
 
 func (h *handlers) exemptAlwaysAdminFromExpiry(u store.User) store.User {
@@ -296,14 +312,3 @@ func (h *handlers) setBranch(ctx context.Context, in *BranchInput) (*UserOutput,
 }
 
 func errUserNotFound() error { return huma.Error404NotFound("user not found") }
-
-func (h *handlers) requireUserExists(ctx context.Context, id int64) error {
-	ok, err := h.deps.Store.UserExists(ctx, id)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return errUserNotFound()
-	}
-	return nil
-}

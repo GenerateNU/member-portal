@@ -319,12 +319,6 @@ func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
-func (s *Store) UserExists(ctx context.Context, id int64) (bool, error) {
-	var ok bool
-	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, id).Scan(&ok)
-	return ok, err
-}
-
 const insertGrantEvents = `INSERT INTO capability_grant_events (user_id, capability, modifier, action, actor_kind, actor_id) `
 
 // logGranted records the rows of a CTE named added.

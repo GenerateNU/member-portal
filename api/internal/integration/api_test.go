@@ -280,6 +280,32 @@ func TestOnlyViewAllMembersShowsExpiredAccounts(t *testing.T) {
 	request(t, viewer, http.MethodGet, userPath(expiredID, ""), "", http.StatusOK, nil)
 }
 
+func TestEditorsCannotReachExpiredAccountsTheyCannotSee(t *testing.T) {
+	const editor = "expired-editor@generatenu.test"
+	editorID := signIn(t, editor).ID
+	targetID := signIn(t, "expired-edited@generatenu.test").ID
+	setRoleAndBranch(t, editorID, "member", "data")
+	setRoleAndBranch(t, targetID, "member", "data")
+	for _, c := range []string{"edit_roles", "edit_account_expiry", "grant_any_capability", "manage_branches", "manage_teams"} {
+		request(t, adminEmail, http.MethodPut, userPath(editorID, "/grants"), fmt.Sprintf(`{"capability":%q}`, c), http.StatusOK, nil)
+	}
+	reach := func(want, wantDeleted int) {
+		t.Helper()
+		request(t, editor, http.MethodGet, userPath(targetID, "/capability-history"), "", want, nil)
+		request(t, editor, http.MethodPut, userPath(targetID, "/role"), `{"role":"member"}`, want, nil)
+		request(t, editor, http.MethodPut, userPath(targetID, "/branch"), `{"branch":"data"}`, want, nil)
+		request(t, editor, http.MethodPut, userPath(targetID, "/team"), `{}`, want, nil)
+		request(t, editor, http.MethodPut, userPath(targetID, "/grants"), `{"capability":"finance_dashboard"}`, want, nil)
+		request(t, editor, http.MethodPut, userPath(targetID, "/capabilities/finance_dashboard"), `{"modifiers":[]}`, want, nil)
+		request(t, editor, http.MethodDelete, userPath(targetID, "/grants")+"?capability=finance_dashboard", "", wantDeleted, nil)
+		request(t, editor, http.MethodPut, userPath(targetID, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, want, nil)
+	}
+	reach(http.StatusOK, http.StatusNoContent) // The last edit expires them.
+	reach(http.StatusNotFound, http.StatusNotFound)
+	request(t, adminEmail, http.MethodPut, userPath(editorID, "/grants"), `{"capability":"view_all_members"}`, http.StatusOK, nil)
+	reach(http.StatusOK, http.StatusNoContent)
+}
+
 func TestViewAllMembersShowsExpiredAccountsButNotPrivateDetails(t *testing.T) {
 	const viewer = "all-members-viewer@generatenu.test"
 	viewerID := signIn(t, viewer).ID

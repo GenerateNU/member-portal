@@ -74,7 +74,7 @@ func (h *handlers) requireCanEdit(ctx context.Context, userID int64) error {
 }
 
 func (h *handlers) userNotOutrankingCaller(ctx context.Context, userID int64) (store.User, error) {
-	target, err := h.userByID(ctx, userID)
+	target, err := h.userVisibleToCaller(ctx, userID)
 	if err != nil {
 		return store.User{}, err
 	}
