@@ -1,12 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { twMerge } from 'tailwind-merge'
-import {
-  errorMessage,
-  listCapabilityHistory,
-  listCapabilityHistoryInfiniteQueryKey,
-  type CapabilityGrantEvent,
-} from './api/client'
+import { listCapabilityHistory, listCapabilityHistoryInfiniteQueryKey, type CapabilityGrantEvent } from './api/client'
 import { useAuth } from './useAuth'
 import { humanizeName } from './capabilities'
 import { formatDateTime } from './dates'
@@ -14,8 +9,7 @@ import { MemberLink } from './MemberLink'
 import { Skeleton } from './Skeleton'
 import { Button } from './ui/Button'
 import { Chip } from './ui/Chip'
-import { ErrorText } from './ui/ErrorText'
-import { MutedText } from './ui/MutedText'
+import { ErrorMessage } from './ui/ErrorMessage'
 import { textLinkClassName } from './ui/sharedClassNames'
 
 const PAGE_SIZE = 50
@@ -39,7 +33,7 @@ export function CapabilityHistory({ userId }: { userId: number }) {
       </summary>
       <div className="flex flex-col gap-3 pt-3">
         {history.isPending && <Skeleton height="2.5rem" />}
-        {history.isError && <ErrorText role="alert">{errorMessage(history.error)}</ErrorText>}
+        <ErrorMessage role="alert" error={history.error} />
         {history.isSuccess && <ChangeList changes={changes} />}
         {history.hasNextPage && (
           <Button
@@ -59,7 +53,7 @@ export function CapabilityHistory({ userId }: { userId: number }) {
 
 function ChangeList({ changes }: { changes: Change[] }) {
   if (changes.length === 0) {
-    return <MutedText small>No capabilities have been granted or revoked yet.</MutedText>
+    return <p className="text-sm text-muted">No capabilities have been granted or revoked yet.</p>
   }
   return (
     <ol className="border-t border-gray-200">
@@ -78,10 +72,10 @@ function ChangeItem({ change }: { change: Change }) {
           <GrantEventItem key={event.id} event={event} />
         ))}
       </ul>
-      <MutedText small>
+      <p className="text-sm text-muted">
         by <ActorName actor={change.actor} /> ·{' '}
         <time dateTime={change.occurredAt}>{formatDateTime(change.occurredAt)}</time>
-      </MutedText>
+      </p>
     </li>
   )
 }

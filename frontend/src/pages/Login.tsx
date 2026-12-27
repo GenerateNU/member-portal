@@ -3,11 +3,10 @@ import { useAuth } from '../useAuth'
 import { Brand } from '../Brand'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
-import { ErrorText } from '../ui/ErrorText'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { Input } from '../ui/FormControls'
 import { PageHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
-import { MutedText } from '../ui/MutedText'
 import { TextLink } from '../ui/TextLink'
 
 const fieldLabelClassName = 'flex flex-col gap-1 text-sm font-medium'
@@ -35,7 +34,7 @@ export function Login() {
         </span>
         <div>
           <PageHeading>Sign in</PageHeading>
-          <MutedText>Use your Generate portal account.</MutedText>
+          <p className="text-muted">Use your Generate portal account.</p>
         </div>
         {reason === 'expired' && !error && (
           <Notice role="status">Your session expired or is no longer valid. Sign in again to continue.</Notice>
@@ -49,14 +48,14 @@ export function Login() {
           Password
           <Input name="password" type="password" autoComplete="current-password" required />
         </label>
-        {error && <ErrorText role="alert">{error}</ErrorText>}
+        <ErrorMessage role="alert" error={error} />
         <Button type="submit" busy={pending}>
           Sign in
         </Button>
-        <MutedText small>
+        <p className="text-sm text-muted">
           No account? <TextLink href={`${config.portalUrl}/signup`}>Sign up on the portal</TextLink> ·{' '}
           <TextLink href={`${config.portalUrl}/forgot-password`}>Forgot password</TextLink>
-        </MutedText>
+        </p>
       </form>
     </Card>
   )
