@@ -9,7 +9,7 @@ import { describeExpiry } from '../accountExpiry'
 import { canGrantCapabilities, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
 import { formatDate } from '../dates'
 import { AccountExpiryEditor, BranchSelect, RoleSelect } from '../Membership'
-import { assignableBranches, whyCannotEdit } from '../memberEditing'
+import { assignableBranches, managesMembers, whyCannotEdit } from '../memberEditing'
 import { ProfileHeader } from '../ProfileHeader'
 import { isChiefOrAbove, ROLE_LABELS, rolesEditableBy } from '../roles'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
@@ -79,7 +79,7 @@ export function MemberProfile() {
 
       <Card className={fadeInClassName}>
         <SectionHeading>Membership</SectionHeading>
-        {cannotEditReason && <p className="text-sm text-muted">{cannotEditReason}</p>}
+        {cannotEditReason && managesMembers(me) && <p className="text-sm text-muted">{cannotEditReason}</p>}
         <DetailList className="items-baseline gap-y-3">
           <Detail term="Role">
             {canEditRole ? <RoleSelect user={user} roles={editableRoles} /> : ROLE_LABELS[user.role]}

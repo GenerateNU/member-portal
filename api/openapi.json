@@ -67,6 +67,7 @@
         "additionalProperties": false,
         "properties": {
           "default": {
+            "description": "Granted to every account when it is created. It can be revoked like any other.",
             "type": "boolean"
           },
           "description": {
@@ -84,6 +85,7 @@
               "grant_any_capability",
               "edit_account_expiry",
               "edit_roles",
+              "view_members",
               "finance_dashboard"
             ],
             "type": "string"
@@ -227,7 +229,7 @@
             "type": "string"
           },
           "capabilities": {
-            "description": "What the user may do: their grants plus defaults, or nothing once the account has expired. A modifier is listed only while its capability is held.",
+            "description": "What the user may do: their grants, or nothing once the account has expired. A modifier is listed only while its capability is held.",
             "items": {
               "$ref": "#/components/schemas/HeldCapability"
             },
@@ -415,6 +417,7 @@
               "grant_any_capability",
               "edit_account_expiry",
               "edit_roles",
+              "view_members",
               "finance_dashboard"
             ],
             "type": "string"
@@ -470,6 +473,7 @@
               "grant_any_capability",
               "edit_account_expiry",
               "edit_roles",
+              "view_members",
               "finance_dashboard"
             ],
             "type": "string"
@@ -534,6 +538,7 @@
               "grant_any_capability",
               "edit_account_expiry",
               "edit_roles",
+              "view_members",
               "finance_dashboard"
             ],
             "type": "string"
@@ -902,7 +907,7 @@
             "type": "string"
           },
           "capabilities": {
-            "description": "What the user holds right now: their grants plus defaults, or nothing once the account has expired.",
+            "description": "What the user holds right now: their grants, or nothing once the account has expired.",
             "items": {
               "$ref": "#/components/schemas/HeldCapability"
             },
@@ -1240,7 +1245,7 @@
     },
     "/api/teams": {
       "get": {
-        "description": "Needs a capability that edits members, or a role of chief or above.",
+        "description": "Needs view_members, a capability that edits members, or a role of chief or above.",
         "operationId": "list-teams",
         "responses": {
           "200": {
@@ -1385,7 +1390,7 @@
     },
     "/api/users": {
       "get": {
-        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs a capability that edits members, or a role of chief or above.",
+        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts and `nuid`.",
         "operationId": "list-users",
         "parameters": [
           {
@@ -1424,6 +1429,17 @@
               "maximum": 100,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "List expired accounts too. Needs a capability that edits members, or a role of chief or above.",
+            "explode": false,
+            "in": "query",
+            "name": "includeExpired",
+            "schema": {
+              "default": false,
+              "description": "List expired accounts too. Needs a capability that edits members, or a role of chief or above.",
+              "type": "boolean"
             }
           }
         ],
@@ -1492,7 +1508,7 @@
     },
     "/api/users/{userId}": {
       "get": {
-        "description": "Needs a capability that edits members, or a role of chief or above.",
+        "description": "Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts and `nuid`.",
         "operationId": "get-user",
         "parameters": [
           {
@@ -1703,6 +1719,7 @@
                 "grant_any_capability",
                 "edit_account_expiry",
                 "edit_roles",
+                "view_members",
                 "finance_dashboard"
               ],
               "type": "string"
@@ -2032,6 +2049,7 @@
                 "grant_any_capability",
                 "edit_account_expiry",
                 "edit_roles",
+                "view_members",
                 "finance_dashboard"
               ],
               "type": "string"

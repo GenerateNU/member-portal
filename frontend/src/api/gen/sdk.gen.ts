@@ -62,7 +62,7 @@ export const setPreferredName = <ThrowOnError extends boolean = false>(options: 
 /**
  * Every team, by name
  *
- * Needs a capability that edits members, or a role of chief or above.
+ * Needs view_members, a capability that edits members, or a role of chief or above.
  */
 export const listTeams = <ThrowOnError extends boolean = false>(options?: Options<ListTeamsData, ThrowOnError>): RequestResult<ListTeamsResponses, ListTeamsErrors, ThrowOnError> => (options?.client ?? client).get<ListTeamsResponses, ListTeamsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -88,7 +88,7 @@ export const createTeam = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Users who have signed in, with their grants, a page at a time
  *
- * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs a capability that edits members, or a role of chief or above.
+ * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts and `nuid`.
  */
 export const listUsers = <ThrowOnError extends boolean = false>(options?: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -99,7 +99,7 @@ export const listUsers = <ThrowOnError extends boolean = false>(options?: Option
 /**
  * One user, with their grants and what they hold
  *
- * Needs a capability that edits members, or a role of chief or above.
+ * Needs view_members, a capability that edits members, or a role of chief or above. Only those with a capability that edits members, and chiefs and above, see expired accounts and `nuid`.
  */
 export const getUser = <ThrowOnError extends boolean = false>(options: Options<GetUserData, ThrowOnError>): RequestResult<GetUserResponses, GetUserErrors, ThrowOnError> => (options.client ?? client).get<GetUserResponses, GetUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

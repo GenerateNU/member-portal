@@ -49,7 +49,7 @@ type CurrentUser struct {
 	ExpiresAt     *time.Time        `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
 	Expired       bool              `json:"expired"`
 	TestUser      bool              `json:"testUser" doc:"True when TEST_MODE is on and this is the built-in dev user."`
-	Capabilities  []capability.Held `json:"capabilities" nullable:"false" doc:"What the user may do: their grants plus defaults, or nothing once the account has expired. A modifier is listed only while its capability is held."`
+	Capabilities  []capability.Held `json:"capabilities" nullable:"false" doc:"What the user may do: their grants, or nothing once the account has expired. A modifier is listed only while its capability is held."`
 	Profile       *portal.Profile   `json:"profile,omitempty" doc:"The user's portal profile, from the portal's GET /users/me. Absent if they have not created one."`
 }
 

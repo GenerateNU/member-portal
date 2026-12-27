@@ -109,17 +109,29 @@ func (h *handlers) requireChiefOrAbove(ctx context.Context) error {
 	return h.requireRole(ctx, role.Chief, "you need to be a chief or above")
 }
 
-const memberViewersNote = "Needs a capability that edits members, or a role of chief or above."
+const memberReadersNote = "Needs view_members, a capability that edits members, or a role of chief or above."
 
-func (h *handlers) requireCanViewMembers(ctx context.Context) error {
+const memberManagersNote = "Only those with a capability that edits members, and chiefs and above, see expired accounts and `nuid`."
+
+// requireCanViewMembers also reports whether the caller manages members: holds a capability that edits them, or is a
+// chief or above. Managers don't need view_members, so revoking it can't stop them finding the members they edit.
+func (h *handlers) requireCanViewMembers(ctx context.Context) (managesMembers bool, err error) {
 	set, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if set.HasAny(memberViewers...) {
-		return nil
+	if set.HasAny(memberEditors...) {
+		return true, nil
 	}
-	return h.requireRole(ctx, role.Chief, "you need "+middleware.DescribeRequirements(memberViewers)+", or to be a chief or above")
+	me, _ := auth.UserFromContext(ctx)
+	caller, err := h.userByID(ctx, me.ID)
+	if err != nil {
+		return false, err
+	}
+	if !caller.Expired && !role.Chief.Outranks(caller.Role) {
+		return true, nil
+	}
+	return false, h.requireCapability(ctx, capability.ViewMembers)
 }
 
 // requireRole checks that the caller ranks at least as high as minimum. access_admin counts as every role, and an

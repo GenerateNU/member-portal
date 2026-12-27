@@ -19,7 +19,7 @@ func (h *handlers) registerTeams(api huma.API) {
 		Path:        "/api/teams",
 		Summary:     "Every team, by name",
 		Tags:        []string{"Teams"},
-		Description: memberViewersNote,
+		Description: memberReadersNote,
 		Errors:      []int{http.StatusForbidden},
 	}), h.listTeams)
 
@@ -50,7 +50,7 @@ type TeamsOutput struct {
 }
 
 func (h *handlers) listTeams(ctx context.Context, _ *struct{}) (*TeamsOutput, error) {
-	if err := h.requireCanViewMembers(ctx); err != nil {
+	if _, err := h.requireCanViewMembers(ctx); err != nil {
 		return nil, err
 	}
 	teams, err := h.deps.Store.ListTeams(ctx)

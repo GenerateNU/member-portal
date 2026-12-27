@@ -1,7 +1,16 @@
 import type { CurrentUser, User } from './api/client'
 import { BRANCHES, type Branch } from './branches'
-import { holdsAnyCapability } from './capabilities'
+import { canManageUsers, holdsAnyCapability } from './capabilities'
 import { isChiefOrAbove, rolesEditableBy } from './roles'
+
+/** Only they see expired accounts and NUIDs. */
+export function managesMembers(me: CurrentUser) {
+  return canManageUsers(me) || isChiefOrAbove(me)
+}
+
+export function canViewMembers(me: CurrentUser) {
+  return holdsAnyCapability(me, 'view_members') || managesMembers(me)
+}
 
 /** Admins, which includes executive directors. Everyone else can only edit members of their own branch. */
 export function canEditEveryBranch(me: CurrentUser) {

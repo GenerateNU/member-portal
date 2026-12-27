@@ -36,10 +36,13 @@ export type BranchInputBody = {
 };
 
 export type CapabilityDefinition = {
+    /**
+     * Granted to every account when it is created. It can be revoked like any other.
+     */
     default: boolean;
     description: string;
     modifiers: Array<ModifierDefinition>;
-    name: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+    name: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'view_members' | 'finance_dashboard';
 };
 
 export type CapabilityGrantEvent = {
@@ -94,7 +97,7 @@ export type CurrentUser = {
      */
     branch?: 'hardware' | 'software' | 'data' | 'games' | 'management';
     /**
-     * What the user may do: their grants plus defaults, or nothing once the account has expired. A modifier is listed only while its capability is held.
+     * What the user may do: their grants, or nothing once the account has expired. A modifier is listed only while its capability is held.
      */
     capabilities: Array<HeldCapability>;
     email: string;
@@ -189,7 +192,7 @@ export type Grant = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'view_members' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
@@ -210,7 +213,7 @@ export type GrantRequest = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'view_members' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
@@ -228,7 +231,7 @@ export type Health = {
 };
 
 export type HeldCapability = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'view_members' | 'finance_dashboard';
     modifiers: Array<'create_claims' | 'manage_claims'>;
 };
 
@@ -372,7 +375,7 @@ export type UserWithCapabilities = {
      */
     branch?: 'hardware' | 'software' | 'data' | 'games' | 'management';
     /**
-     * What the user holds right now: their grants plus defaults, or nothing once the account has expired.
+     * What the user holds right now: their grants, or nothing once the account has expired.
      */
     capabilities: Array<HeldCapability>;
     createdAt: string;
@@ -460,7 +463,7 @@ export type CurrentUserWritable = {
      */
     branch?: 'hardware' | 'software' | 'data' | 'games' | 'management';
     /**
-     * What the user may do: their grants plus defaults, or nothing once the account has expired. A modifier is listed only while its capability is held.
+     * What the user may do: their grants, or nothing once the account has expired. A modifier is listed only while its capability is held.
      */
     capabilities: Array<HeldCapability>;
     email: string;
@@ -528,7 +531,7 @@ export type ExpiryInputBodyWritable = {
 };
 
 export type GrantWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'view_members' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
@@ -545,7 +548,7 @@ export type GrantWritable = {
 };
 
 export type GrantRequestWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'view_members' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
@@ -639,7 +642,7 @@ export type UserWithCapabilitiesWritable = {
      */
     branch?: 'hardware' | 'software' | 'data' | 'games' | 'management';
     /**
-     * What the user holds right now: their grants plus defaults, or nothing once the account has expired.
+     * What the user holds right now: their grants, or nothing once the account has expired.
      */
     capabilities: Array<HeldCapability>;
     createdAt: string;
@@ -913,6 +916,10 @@ export type ListUsersData = {
          * Page size.
          */
         limit?: number;
+        /**
+         * List expired accounts too. Needs a capability that edits members, or a role of chief or above.
+         */
+        includeExpired?: boolean;
     };
     url: '/api/users';
 };
@@ -1037,7 +1044,7 @@ export type SetCapabilityData = {
     body: SetCapabilityInputBodyWritable;
     path: {
         userId: number;
-        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'view_members' | 'finance_dashboard';
     };
     query?: never;
     url: '/api/users/{userId}/capabilities/{capability}';
@@ -1178,7 +1185,7 @@ export type RevokeCapabilityData = {
         userId: number;
     };
     query: {
-        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'view_members' | 'finance_dashboard';
         /**
          * Leave out to revoke the capability and all its modifiers.
          */

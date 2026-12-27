@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,10 +26,21 @@ func (s *Store) EnsureUser(ctx context.Context, supabaseID, email string) (int64
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		// Insert only when missing: ON CONFLICT on every request would burn an identity value each time.
+		// One statement, so no other request can see the account without its default capabilities.
 		err = s.pool.QueryRow(ctx,
-			`INSERT INTO users (supabase_id, email) VALUES ($1, NULLIF($2, ''))
-			 ON CONFLICT (supabase_id) DO UPDATE SET email = EXCLUDED.email
-			 RETURNING id`, supabaseID, email,
+			`WITH ensured AS (
+				INSERT INTO users (supabase_id, email) VALUES ($1, NULLIF($2, ''))
+				ON CONFLICT (supabase_id) DO UPDATE SET email = EXCLUDED.email
+				RETURNING id
+			), added AS (
+				INSERT INTO capability_grants (user_id, capability, modifier, granted_by_kind)
+				SELECT ensured.id, d, '', $4 FROM ensured, unnest($3::text[]) AS d
+				ON CONFLICT DO NOTHING
+				RETURNING user_id, capability, modifier, granted_by_kind, granted_by
+			), logged AS (
+				`+logGranted+`
+			)
+			SELECT id FROM ensured`, supabaseID, email, defaultCapabilityNames(), ActorKindSystem,
 		).Scan(&id)
 		return id, err
 	case err != nil:
@@ -37,6 +49,14 @@ func (s *Store) EnsureUser(ctx context.Context, supabaseID, email string) (int64
 		_, err = s.pool.Exec(ctx, `UPDATE users SET email = $2 WHERE id = $1`, id, email)
 	}
 	return id, err
+}
+
+func defaultCapabilityNames() []string {
+	var names []string
+	for _, p := range capability.Defaults() {
+		names = append(names, string(p.Capability))
+	}
+	return names
 }
 
 func (s *Store) SavePortalProfile(ctx context.Context, id int64, nuid, fullName string) error {
@@ -173,6 +193,9 @@ type ListUsersParams struct {
 	Query  string
 	Offset int
 	Limit  int
+
+	IncludeExpired    bool
+	NeverExpireEmails []string // Lowercase. These accounts count as active whatever their expires_at.
 }
 
 // Postgres default (0.6) misses one-letter typos in short words: "grce" scores 0.4 against "grace".
@@ -185,12 +208,13 @@ func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User,
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 
+	const listed = `($3::boolean OR NOT ` + accountExpired + ` OR lower(email) = ANY($4::text[]))`
 	const byName = `coalesce(preferred_name, full_name, email), id`
 	var rows pgx.Rows
 	if q := strings.ToLower(strings.TrimSpace(p.Query)); q == "" {
 		rows, err = tx.Query(ctx,
-			`SELECT `+userColumns+` FROM users ORDER BY `+byName+` LIMIT $1 OFFSET $2`,
-			p.Limit+1, p.Offset)
+			`SELECT `+userColumns+` FROM users WHERE `+listed+` ORDER BY `+byName+` LIMIT $1 OFFSET $2`,
+			p.Limit+1, p.Offset, p.IncludeExpired, p.NeverExpireEmails)
 	} else {
 		// Transaction-scoped so `<%` (unlike word_similarity(), it can use the trigram index) gets our threshold.
 		if _, err = tx.Exec(ctx, `SELECT set_config('pg_trgm.word_similarity_threshold', $1, true)`, searchThreshold); err != nil {
@@ -198,10 +222,10 @@ func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User,
 		}
 		rows, err = tx.Query(ctx,
 			`SELECT `+userColumns+` FROM users
-			 WHERE search_text LIKE $2 OR $1 <% search_text
-			 ORDER BY search_text LIKE $2 DESC, word_similarity($1, search_text) DESC, `+byName+`
-			 LIMIT $3 OFFSET $4`,
-			q, "%"+escapeLike(q)+"%", p.Limit+1, p.Offset)
+			 WHERE (search_text LIKE $6 OR $5 <% search_text) AND `+listed+`
+			 ORDER BY search_text LIKE $6 DESC, word_similarity($5, search_text) DESC, `+byName+`
+			 LIMIT $1 OFFSET $2`,
+			p.Limit+1, p.Offset, p.IncludeExpired, p.NeverExpireEmails, q, "%"+escapeLike(q)+"%")
 	}
 	if err != nil {
 		return nil, false, err
@@ -377,7 +401,7 @@ func (s *Store) SeedTestUsers(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		for _, g := range u.grants {
+		for _, g := range slices.Concat(capability.Defaults(), u.grants) {
 			if _, err := s.AddGrant(ctx, id, g.Capability, g.Modifier, ChangedBySystem); err != nil {
 				return err
 			}

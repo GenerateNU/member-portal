@@ -17,7 +17,8 @@ import (
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
-var memberViewers = []capability.Requirement{
+// memberEditors can each change something about a member.
+var memberEditors = []capability.Requirement{
 	capability.AccessAdmin, capability.GrantAnyCapability, capability.EditAccountExpiry, capability.EditRoles,
 }
 
@@ -27,7 +28,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodGet,
 		Path:        "/api/users",
 		Summary:     "Users who have signed in, with their grants, a page at a time",
-		Description: "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches." + " " + memberViewersNote,
+		Description: "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. " + memberReadersNote + " " + memberManagersNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusForbidden},
 	}), h.listUsers)
@@ -37,7 +38,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodGet,
 		Path:        "/api/users/{userId}",
 		Summary:     "One user, with their grants and what they hold",
-		Description: memberViewersNote,
+		Description: memberReadersNote + " " + memberManagersNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusForbidden, http.StatusNotFound},
 	}), h.getUser)
@@ -77,6 +78,8 @@ type ListUsersInput struct {
 	Q      string `query:"q" maxLength:"100" doc:"Search by preferred or full name (not email or NUID). Matching is fuzzy, so small typos still find people."`
 	Offset int    `query:"offset" minimum:"0" default:"0" doc:"How many users to skip: the previous page's nextOffset."`
 	Limit  int    `query:"limit" minimum:"1" maximum:"100" default:"20" doc:"Page size."`
+
+	IncludeExpired bool `query:"includeExpired" default:"false" doc:"List expired accounts too. Needs a capability that edits members, or a role of chief or above."`
 }
 
 type UsersPage struct {
@@ -89,15 +92,25 @@ type UsersOutput struct {
 }
 
 func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOutput, error) {
-	if err := h.requireCanViewMembers(ctx); err != nil {
+	managesMembers, err := h.requireCanViewMembers(ctx)
+	if err != nil {
 		return nil, err
 	}
-	users, more, err := h.deps.Store.ListUsers(ctx, store.ListUsersParams{Query: in.Q, Offset: in.Offset, Limit: in.Limit})
+	if in.IncludeExpired && !managesMembers {
+		return nil, huma.Error403Forbidden("you need " + middleware.DescribeRequirements(memberEditors) + ", or to be a chief or above, to list expired accounts")
+	}
+	users, more, err := h.deps.Store.ListUsers(ctx, store.ListUsersParams{
+		Query: in.Q, Offset: in.Offset, Limit: in.Limit,
+		IncludeExpired: in.IncludeExpired, NeverExpireEmails: h.deps.Config.AlwaysAdminEmails,
+	})
 	if err != nil {
 		return nil, err
 	}
 	for i, u := range users {
 		users[i] = h.exemptAlwaysAdminFromExpiry(u)
+		if !managesMembers {
+			users[i].NUID = nil
+		}
 	}
 	page := UsersPage{Users: users}
 	if page.Users == nil {
@@ -112,7 +125,7 @@ func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOut
 
 type UserWithCapabilities struct {
 	store.User
-	Capabilities []capability.Held `json:"capabilities" nullable:"false" doc:"What the user holds right now: their grants plus defaults, or nothing once the account has expired."`
+	Capabilities []capability.Held `json:"capabilities" nullable:"false" doc:"What the user holds right now: their grants, or nothing once the account has expired."`
 }
 
 type UserIDInput struct {
@@ -122,10 +135,21 @@ type UserIDInput struct {
 type UserWithCapabilitiesOutput struct{ Body UserWithCapabilities }
 
 func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapabilitiesOutput, error) {
-	if err := h.requireCanViewMembers(ctx); err != nil {
+	managesMembers, err := h.requireCanViewMembers(ctx)
+	if err != nil {
 		return nil, err
 	}
-	return h.userWithCapabilities(ctx, in.UserID)
+	out, err := h.userWithCapabilities(ctx, in.UserID)
+	if err != nil {
+		return nil, err
+	}
+	if !managesMembers {
+		if out.Body.Expired {
+			return nil, errUserNotFound()
+		}
+		out.Body.NUID = nil
+	}
+	return out, nil
 }
 
 func (h *handlers) userByID(ctx context.Context, id int64) (store.User, error) {

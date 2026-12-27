@@ -16,6 +16,7 @@ const (
 	GrantAnyCapability Capability = "grant_any_capability"
 	EditAccountExpiry  Capability = "edit_account_expiry"
 	EditRoles          Capability = "edit_roles"
+	ViewMembers        Capability = "view_members"
 
 	// Example only; nothing checks it yet.
 	FinanceDashboard Capability = "finance_dashboard"
@@ -32,7 +33,7 @@ type Definition struct {
 	Name        Capability           `json:"name"`
 	Description string               `json:"description"`
 	Modifiers   []ModifierDefinition `json:"modifiers" nullable:"false"`
-	Default     bool                 `json:"default"`
+	Default     bool                 `json:"default" doc:"Granted to every account when it is created. It can be revoked like any other."`
 }
 
 var List = []Definition{
@@ -43,18 +44,24 @@ var List = []Definition{
 	},
 	{
 		Name:        GrantAnyCapability,
-		Description: "See members, and grant or revoke any capability or modifier from their profile, access_admin and this one included.",
+		Description: "See every member, expired accounts included, and grant or revoke any capability or modifier from their profile, access_admin and this one included.",
 		Modifiers:   []ModifierDefinition{},
 	},
 	{
 		Name:        EditAccountExpiry,
-		Description: "See members and when their accounts expire, and set or clear that date from their profile.",
+		Description: "See every member, expired accounts included, and when their accounts expire, and set or clear that date from their profile.",
 		Modifiers:   []ModifierDefinition{},
 	},
 	{
 		Name:        EditRoles,
-		Description: "See members and set their role from their profile.",
+		Description: "See every member, expired accounts included, and set their role from their profile.",
 		Modifiers:   []ModifierDefinition{},
+	},
+	{
+		Name:        ViewMembers,
+		Description: "See active members and their profiles.",
+		Modifiers:   []ModifierDefinition{},
+		Default:     true,
 	},
 	{
 		Name:        FinanceDashboard,
@@ -64,6 +71,19 @@ var List = []Definition{
 			{Name: ManageClaims, Description: "Review and act on everyone's claims."},
 		},
 	},
+}
+
+// Defaults are granted to an account when it is created. Accounts that already exist are not backfilled: as of
+// 2026-12-27, when view_members was added, nothing had been deployed. Once something is, a new default needs a
+// migration that grants it to them.
+func Defaults() []Permission {
+	var out []Permission
+	for _, d := range List {
+		if d.Default {
+			out = append(out, d.Name.Permission())
+		}
+	}
+	return out
 }
 
 func FindDefinition(c Capability) (Definition, bool) {

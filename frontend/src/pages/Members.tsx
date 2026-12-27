@@ -7,9 +7,11 @@ import { formatDate } from '../dates'
 import { useDebounced } from '../hooks/useDebounced'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import { SearchIcon, XIcon } from '../icons'
+import { managesMembers } from '../memberEditing'
 import { MemberLink } from '../MemberLink'
 import { memberDisplayName } from '../names'
 import { ROLE_LABELS } from '../roles'
+import { Select } from '../Select'
 import { SkeletonGroup, Skeleton, SkeletonLine, Spinner } from '../Skeleton'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -24,6 +26,12 @@ const PAGE_SIZE = 20
 
 const SEARCH_DELAY_MS = 250
 
+type Shown = 'all' | 'active'
+const SHOWN_OPTIONS: { value: Shown; label: string }[] = [
+  { value: 'all', label: 'All members' },
+  { value: 'active', label: 'Active only' },
+]
+
 const memberListClassName = 'border-t border-gray-200'
 const memberRowClassName = 'flex items-center gap-3 border-b border-gray-200 px-2 py-3'
 const memberTextClassName = 'flex min-w-0 flex-1 flex-col leading-[1.3]'
@@ -34,7 +42,14 @@ export function Members() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DELAY_MS)
 
-  const query = { q: debouncedSearch || undefined, limit: PAGE_SIZE }
+  const [shown, setShown] = useState<Shown>('all')
+  const canSeeExpired = state.status === 'signed-in' && managesMembers(state.user)
+
+  const query = {
+    q: debouncedSearch || undefined,
+    limit: PAGE_SIZE,
+    includeExpired: (canSeeExpired && shown === 'all') || undefined,
+  }
   const usersQuery = useInfiniteQuery({
     queryKey: listUsersInfiniteQueryKey({ query }),
     queryFn: async ({ pageParam, signal }) =>
@@ -65,45 +80,56 @@ export function Members() {
     <Page>
       <Card>
         <PageHeading>Members</PageHeading>
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-500" />
-          <Input
-            className="w-full px-10 [&::-webkit-search-cancel-button]:appearance-none"
-            ref={input}
-            type="search"
-            aria-label="Search members"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && search) {
-                e.preventDefault()
-                setSearch('')
-              }
-            }}
-            placeholder="Search by name"
-            maxLength={100}
-            autoComplete="off"
-            spellCheck={false}
-          />
-          {searching ? (
-            <span className={searchEndClassName} role="status" aria-label="Searching">
-              <Spinner />
-            </span>
-          ) : (
-            search && (
-              <button
-                type="button"
-                className={`${searchEndClassName} hover:bg-gray-100 hover:text-ink focus-visible:outline-offset-0`}
-                aria-label="Clear search"
-                title="Clear search"
-                onClick={() => {
+        <div className="flex flex-wrap gap-2">
+          <div className="relative grow basis-64">
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-500" />
+            <Input
+              className="w-full px-10 [&::-webkit-search-cancel-button]:appearance-none"
+              ref={input}
+              type="search"
+              aria-label="Search members"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && search) {
+                  e.preventDefault()
                   setSearch('')
-                  input.current?.focus()
-                }}
-              >
-                <XIcon />
-              </button>
-            )
+                }
+              }}
+              placeholder="Search by name"
+              maxLength={100}
+              autoComplete="off"
+              spellCheck={false}
+            />
+            {searching ? (
+              <span className={searchEndClassName} role="status" aria-label="Searching">
+                <Spinner />
+              </span>
+            ) : (
+              search && (
+                <button
+                  type="button"
+                  className={`${searchEndClassName} hover:bg-gray-100 hover:text-ink focus-visible:outline-offset-0`}
+                  aria-label="Clear search"
+                  title="Clear search"
+                  onClick={() => {
+                    setSearch('')
+                    input.current?.focus()
+                  }}
+                >
+                  <XIcon />
+                </button>
+              )
+            )}
+          </div>
+          {canSeeExpired && (
+            <Select
+              className="grow basis-40 sm:grow-0"
+              label="Members shown"
+              value={shown}
+              options={SHOWN_OPTIONS}
+              onChange={setShown}
+            />
           )}
         </div>
         {usersQuery.isPending ? (
