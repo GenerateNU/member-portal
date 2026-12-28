@@ -7,7 +7,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/semester"
 )
 
@@ -17,16 +16,16 @@ var (
 )
 
 type Team struct {
-	ID       int64             `json:"id"`
+	ID       string            `json:"id" format:"uuid"`
 	Name     string            `json:"name"`
-	Branch   branch.Branch     `json:"branch"`
+	Branch   string            `json:"branch" doc:"A branch's id."`
 	Semester semester.Semester `json:"semester"`
 	Year     int               `json:"year"`
 }
 
 func (s *Store) ListTeams(ctx context.Context) ([]Team, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT id, name, branch, semester, year FROM teams
+		`SELECT id::text, name, branch, semester, year FROM teams
 		 ORDER BY year DESC, array_position($1::text[], semester) DESC, lower(name)`, semester.InYearOrder)
 	if err != nil {
 		return nil, err
@@ -34,18 +33,20 @@ func (s *Store) ListTeams(ctx context.Context) ([]Team, error) {
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Team])
 }
 
-func (s *Store) CreateTeam(ctx context.Context, name string, b branch.Branch, sem semester.Semester, year int) (Team, error) {
-	t := Team{Name: name, Branch: b, Semester: sem, Year: year}
+func (s *Store) CreateTeam(ctx context.Context, name string, branchID string, sem semester.Semester, year int) (Team, error) {
+	t := Team{Name: name, Branch: branchID, Semester: sem, Year: year}
 	err := s.pool.QueryRow(ctx,
-		`INSERT INTO teams (name, branch, semester, year) VALUES ($1, $2, $3, $4) RETURNING id`, name, b, sem, year).Scan(&t.ID)
+		`INSERT INTO teams (name, branch, semester, year) VALUES ($1, $2, $3, $4) RETURNING id::text`, name, branchID, sem, year).Scan(&t.ID)
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
 		return Team{}, ErrTeamNameTaken
+	} else if ok && pgErr.ConstraintName == "teams_branch_known" {
+		return Team{}, ErrUnknownBranch
 	}
 	return t, err
 }
 
 // SetTeam puts the user on a team of their branch, or on none when teamID is nil.
-func (s *Store) SetTeam(ctx context.Context, userID int64, teamID *int64) (bool, error) {
+func (s *Store) SetTeam(ctx context.Context, userID int64, teamID *string) (bool, error) {
 	tag, err := s.pool.Exec(ctx, `UPDATE users SET team_id = $2 WHERE id = $1`, userID, teamID)
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && (pgErr.ConstraintName == "users_team_in_branch" || pgErr.ConstraintName == "users_team_needs_branch") {
 		return false, ErrTeamNotInBranch

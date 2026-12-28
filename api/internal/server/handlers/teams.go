@@ -8,7 +8,6 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/semester"
 	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
@@ -63,7 +62,7 @@ func (h *handlers) listTeams(ctx context.Context, _ *struct{}) (*TeamsOutput, er
 type CreateTeamInput struct {
 	Body struct {
 		Name     string            `json:"name" minLength:"1" maxLength:"100"`
-		Branch   branch.Branch     `json:"branch"`
+		Branch   string            `json:"branch" doc:"A branch's id."`
 		Semester semester.Semester `json:"semester"`
 		Year     int               `json:"year" minimum:"2000" maximum:"2100"`
 	}
@@ -80,6 +79,9 @@ func (h *handlers) createTeam(ctx context.Context, in *CreateTeamInput) (*TeamOu
 	if errors.Is(err, store.ErrTeamNameTaken) {
 		return nil, huma.Error409Conflict(err.Error())
 	}
+	if errors.Is(err, store.ErrUnknownBranch) {
+		return nil, huma.Error422UnprocessableEntity(err.Error())
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +91,7 @@ func (h *handlers) createTeam(ctx context.Context, in *CreateTeamInput) (*TeamOu
 type SetTeamInput struct {
 	UserIDInput
 	Body struct {
-		TeamID *int64 `json:"teamId,omitempty" doc:"Leave out to remove them from their team."`
+		TeamID *string `json:"teamId,omitempty" format:"uuid" doc:"Leave out to remove them from their team."`
 	}
 }
 

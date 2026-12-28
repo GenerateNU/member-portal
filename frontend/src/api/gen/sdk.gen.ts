@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateTeamData, CreateTeamErrors, CreateTeamResponses, GetAuthConfigData, GetAuthConfigErrors, GetAuthConfigResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetUserData, GetUserErrors, GetUserResponses, GrantCapabilityData, GrantCapabilityErrors, GrantCapabilityResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListCapabilityHistoryData, ListCapabilityHistoryErrors, ListCapabilityHistoryResponses, ListTeamsData, ListTeamsErrors, ListTeamsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, RevokeCapabilityData, RevokeCapabilityErrors, RevokeCapabilityResponses, SetAccountExpiryData, SetAccountExpiryErrors, SetAccountExpiryResponses, SetBranchData, SetBranchErrors, SetBranchResponses, SetCapabilityData, SetCapabilityErrors, SetCapabilityResponses, SetPreferredNameData, SetPreferredNameErrors, SetPreferredNameResponses, SetRoleData, SetRoleErrors, SetRoleResponses, SetTeamData, SetTeamErrors, SetTeamResponses } from './types.gen';
+import type { CreateTeamData, CreateTeamErrors, CreateTeamResponses, GetAuthConfigData, GetAuthConfigErrors, GetAuthConfigResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetUserData, GetUserErrors, GetUserResponses, GrantCapabilityData, GrantCapabilityErrors, GrantCapabilityResponses, ListBranchesData, ListBranchesErrors, ListBranchesResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListCapabilityHistoryData, ListCapabilityHistoryErrors, ListCapabilityHistoryResponses, ListTeamsData, ListTeamsErrors, ListTeamsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, RevokeCapabilityData, RevokeCapabilityErrors, RevokeCapabilityResponses, SetAccountExpiryData, SetAccountExpiryErrors, SetAccountExpiryResponses, SetBranchData, SetBranchErrors, SetBranchResponses, SetCapabilityData, SetCapabilityErrors, SetCapabilityResponses, SetPreferredNameData, SetPreferredNameErrors, SetPreferredNameResponses, SetRoleData, SetRoleErrors, SetRoleResponses, SetTeamData, SetTeamErrors, SetTeamResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -22,6 +22,15 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * How the frontend should sign users in
  */
 export const getAuthConfig = <ThrowOnError extends boolean = false>(options?: Options<GetAuthConfigData, ThrowOnError>): RequestResult<GetAuthConfigResponses, GetAuthConfigErrors, ThrowOnError> => (options?.client ?? client).get<GetAuthConfigResponses, GetAuthConfigErrors, ThrowOnError>({ url: '/api/auth/config', ...options });
+
+/**
+ * Every branch, by name
+ */
+export const listBranches = <ThrowOnError extends boolean = false>(options?: Options<ListBranchesData, ThrowOnError>): RequestResult<ListBranchesResponses, ListBranchesErrors, ThrowOnError> => (options?.client ?? client).get<ListBranchesResponses, ListBranchesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/branches',
+    ...options
+});
 
 /**
  * Every capability and its modifiers

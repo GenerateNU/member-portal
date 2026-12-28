@@ -21,7 +21,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/GenerateNU/member-portal/api/internal/auth"
-	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/config"
 	"github.com/GenerateNU/member-portal/api/internal/db"
 	"github.com/GenerateNU/member-portal/api/internal/server"
@@ -313,10 +312,11 @@ func TestSetBranch(t *testing.T) {
 	request(t, adminEmail, http.MethodPut, userPath(999999, "/branch"), `{"branch":"software"}`, http.StatusNotFound, nil)
 }
 
-func TestEveryBranchIsAllowedByTheDatabase(t *testing.T) {
-	id := signIn(t, "every-branch@generatenu.test").ID
-	for _, b := range branch.List {
-		request(t, adminEmail, http.MethodPut, userPath(id, "/branch"), fmt.Sprintf(`{"branch":%q}`, b), http.StatusOK, nil)
+func TestAnyoneSignedInCanListBranches(t *testing.T) {
+	var branches []store.Branch
+	request(t, "branch-reader@generatenu.test", http.MethodGet, "/api/branches", "", http.StatusOK, &branches)
+	if want := (store.Branch{ID: "org_strat", Name: "Org. Strat", Color: "#ad46ff"}); !slices.Contains(branches, want) {
+		t.Errorf("branches = %+v, want %+v among them", branches, want)
 	}
 }
 
@@ -327,7 +327,7 @@ func createTeam(t *testing.T, name string) store.Team {
 	return team
 }
 
-func setTeamBody(team store.Team) string { return fmt.Sprintf(`{"teamId":%d}`, team.ID) }
+func setTeamBody(team store.Team) string { return fmt.Sprintf(`{"teamId":%q}`, team.ID) }
 
 func TestCreateTeam(t *testing.T) {
 	team := createTeam(t, " Create Team ")
@@ -383,7 +383,7 @@ func TestSetTeam(t *testing.T) {
 	setBranch(`{"branch":"data"}`)
 	request(t, adminEmail, http.MethodPut, path, setTeamBody(team), http.StatusOK, nil)
 	setBranch(`{"branch":"data"}`)
-	request(t, adminEmail, http.MethodPut, path, `{"teamId":999999}`, http.StatusUnprocessableEntity, nil)
+	request(t, adminEmail, http.MethodPut, path, `{"teamId":"00000000-0000-0000-0000-000000000000"}`, http.StatusUnprocessableEntity, nil)
 	if got := signIn(t, email).Team; got == nil || *got != team {
 		t.Errorf("team = %+v, want %+v", got, team)
 	}

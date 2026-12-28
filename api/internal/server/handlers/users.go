@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/GenerateNU/member-portal/api/internal/auth"
-	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/role"
 	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
@@ -60,16 +59,6 @@ func (h *handlers) registerUsers(api huma.API) {
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound},
 	}, capability.AccessAdmin, capability.EditRoles), h.setRole)
-
-	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
-		OperationID: "set-branch",
-		Method:      http.MethodPut,
-		Path:        "/api/users/{userId}/branch",
-		Summary:     "Set or clear a user's branch",
-		Description: "Changing it also takes them off their team, since a team belongs to one branch. " + outrankedNote,
-		Tags:        []string{"Access"},
-		Errors:      []int{http.StatusNotFound},
-	}, capability.AccessAdmin, capability.ManageBranches), h.setBranch)
 }
 
 type ListUsersInput struct {
@@ -217,21 +206,6 @@ func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, err
 		return nil, err
 	}
 	ok, err := h.deps.Store.SetRole(ctx, in.UserID, in.Body.Role)
-	return h.updatedUser(ctx, in.UserID, ok, err)
-}
-
-type BranchInput struct {
-	UserIDInput
-	Body struct {
-		Branch *branch.Branch `json:"branch,omitempty" doc:"Leave out to clear it."`
-	}
-}
-
-func (h *handlers) setBranch(ctx context.Context, in *BranchInput) (*UserOutput, error) {
-	if err := h.requireCanEdit(ctx, in.UserID); err != nil {
-		return nil, err
-	}
-	ok, err := h.deps.Store.SetBranch(ctx, in.UserID, in.Body.Branch)
 	return h.updatedUser(ctx, in.UserID, ok, err)
 }
 

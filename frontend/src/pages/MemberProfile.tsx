@@ -93,7 +93,7 @@ export function MemberProfile() {
             {canEditRole ? <RoleSelect user={user} roles={editableRoles} /> : ROLE_LABELS[user.role]}
           </Detail>
           <Detail term="Branch">
-            {canEditBranch ? <BranchSelect user={user} /> : <BranchLabel branch={user.branch} />}
+            {canEditBranch ? <BranchSelect user={user} /> : <BranchLabel branchId={user.branch} />}
           </Detail>
           <Detail term="Team">
             {canEditTeam ? <TeamEditor user={user} /> : user.team ? teamLabel(user.team) : 'None'}
