@@ -438,5 +438,5 @@ func (s *Store) SeedTestUsers(ctx context.Context) error {
 			}
 		}
 	}
-	return nil
+	return s.seedTestFinanceRequests(ctx)
 }

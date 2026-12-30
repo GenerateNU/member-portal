@@ -1,8 +1,14 @@
 package finance
 
 import (
+	"fmt"
+	"time"
+	_ "time/tzdata"
+
 	"github.com/danielgtaylor/huma/v2"
 )
+
+const VoucherAccountCode = "73325"
 
 type Kind string
 
@@ -42,4 +48,26 @@ func (Status) Schema(huma.Registry) *huma.Schema {
 		s.Enum = append(s.Enum, string(status))
 	}
 	return s
+}
+
+func (k Kind) InitialStatus() Status {
+	if k == Order {
+		return PendingReview
+	}
+	return MissingReceipt
+}
+
+func RequestNumber(k Kind, id int64) string {
+	if k == Order {
+		return fmt.Sprintf("ORD-%d", id)
+	}
+	return fmt.Sprintf("RMB-%d", id)
+}
+
+func TodayInBoston() string {
+	boston, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		boston = time.UTC
+	}
+	return time.Now().In(boston).Format(time.DateOnly)
 }
