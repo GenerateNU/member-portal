@@ -1,5 +1,5 @@
-import { ArchiveIcon, UsersIcon } from 'lucide-react'
-import { useSearchParams } from 'react-router'
+import { ArchiveIcon, PlusIcon, UsersIcon } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
 import { canViewAllOrders } from '../capabilities'
 import { FinanceRequestList } from '../finance/FinanceRequestList'
 import { useRequestSearch } from '../finance/useRequestSearch'
@@ -23,6 +23,9 @@ export function Requests() {
   return (
     <Page>
       <PageHeading>FinOps</PageHeading>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <NewRequestLink to="/requests/new/order" title="New order" />
+      </div>
       <Card>
         <div className="flex items-center justify-between gap-4">
           <SectionHeading>
@@ -88,5 +91,17 @@ export function Requests() {
         />
       </Card>
     </Page>
+  )
+}
+
+function NewRequestLink({ to, title }: { to: string; title: string }) {
+  return (
+    <Link
+      to={to}
+      className="flex items-center justify-between gap-4 border border-ink bg-ink p-6 font-mono text-xl leading-tight font-bold tracking-tight text-white transition-colors duration-120 hover:border-blue hover:bg-blue"
+    >
+      {title}
+      <PlusIcon className="flex-none text-yellow" />
+    </Link>
   )
 }
