@@ -66,7 +66,7 @@ Members request orders and reimbursements at `/requests` (labelled FinOps in the
 - Receipts are stored in Google Drive, up to 5 MB each after the browser compresses them. Postgres (`finance_receipts`) keeps only their Drive IDs. Image and PDF receipts print with the voucher.
 - A budget's spent amount counts approved, ordered, arrived and paid requests.
 - Orders show a preview of their product page. The API fetches it, refusing addresses that aren't public. Some stores block this, and their orders show only the link.
-- Slack is optional. Set `SLACK_BOT_TOKEN`, `SLACK_FINANCE_CHANNEL_ID` and `MEMBER_PORTAL_URL` to notify finance of requests ready for review and requesters of status changes.
+- Slack is optional. Set `SLACK_BOT_TOKEN` and `SLACK_FINANCE_CHANNEL_ID` (required with the token), and `MEMBER_PORTAL_URL` for links, to notify finance of requests ready for review and requesters of status changes.
 
 ### Google Drive
 
@@ -91,4 +91,4 @@ cd api/worker && bunx wrangler login && bunx wrangler secret put DATABASE_URL
 bun run deploy     # or deploy:api / deploy:web
 ```
 
-Production vars are in `api/worker/wrangler.jsonc`. For Slack, also run `bunx wrangler secret put SLACK_BOT_TOKEN` in `api/worker`. For receipts, set `GOOGLE_DRIVE_RECEIPTS_FOLDER_ID` there and run `bunx wrangler secret put GOOGLE_DRIVE_CREDENTIALS_JSON`.
+Production vars are in `api/worker/wrangler.jsonc`. For Slack, set `SLACK_FINANCE_CHANNEL_ID` there and run `bunx wrangler secret put SLACK_BOT_TOKEN` in `api/worker`. For receipts, set `GOOGLE_DRIVE_RECEIPTS_FOLDER_ID` there and run `bunx wrangler secret put GOOGLE_DRIVE_CREDENTIALS_JSON`.

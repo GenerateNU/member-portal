@@ -1,16 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { ExternalLinkIcon } from 'lucide-react'
 import { useState } from 'react'
-import { getProductPreviewOptions } from '../api/client'
+import { getProductPreview, getProductPreviewQueryKey } from '../api/client'
 import { SkeletonGroup, SkeletonLine } from '../Skeleton'
 
 export function ProductPreview({ requestId, productUrl }: { requestId: number; productUrl: string }) {
   const { data: preview, isPending } = useQuery({
-    ...getProductPreviewOptions({ path: { requestId } }),
+    queryKey: [...getProductPreviewQueryKey({ path: { requestId } }), productUrl],
+    queryFn: async ({ signal }) => (await getProductPreview({ path: { requestId }, signal, throwOnError: true })).data,
     staleTime: Infinity,
     retry: false,
   })
   const [hasImageFailed, setHasImageFailed] = useState(false)
+  const hostname = URL.canParse(productUrl) ? new URL(productUrl).hostname.replace(/^www\./, '') : productUrl
   const imageUrl = hasImageFailed ? undefined : preview?.imageUrl
 
   return (
@@ -35,7 +37,7 @@ export function ProductPreview({ requestId, productUrl }: { requestId: number; p
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-1 p-4">
         <span className="flex items-center justify-between gap-2 text-sm text-gray-500">
-          <span className="truncate">{new URL(productUrl).hostname.replace(/^www\./, '')}</span>
+          <span className="truncate">{hostname}</span>
           <ExternalLinkIcon size={16} className="flex-none group-hover:text-ink" />
         </span>
         {isPending ? (

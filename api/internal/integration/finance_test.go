@@ -4,6 +4,7 @@ package integration
 
 import (
 	"bytes"
+	"encoding/csv"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -198,6 +199,33 @@ func TestReviewFromOutdatedPageIsRefused(t *testing.T) {
 	}
 }
 
+func TestReviewIsRefusedAfterReceiptsChange(t *testing.T) {
+	const email = "swapped-receipt@generatenu.test"
+	signInWithProfile(t, email, "001234570")
+	finance := signInFinanceReviewer(t)
+	b := createBudget(t, "TEST-SWAPPED-RECEIPT")
+	var created, seen, current financeRequest
+	request(t, email, http.MethodPost, "/api/finance/reimbursements", reimbursementBody(b.ID, "2026-01-02"), http.StatusCreated, &created)
+	uploadReceipt(t, email, created.ID, pngBytes)
+	request(t, finance, http.MethodGet, requestPath(created.ID, ""), "", http.StatusOK, &seen)
+
+	checkOutdatedApprovalIsRefused := func(wantLastAction string) {
+		t.Helper()
+		request(t, finance, http.MethodPut, requestPath(seen.ID, "/status"), reviewBody(seen, `"status":"approved"`), http.StatusConflict, nil)
+		request(t, finance, http.MethodGet, requestPath(seen.ID, ""), "", http.StatusOK, &current)
+		if last := current.Events[len(current.Events)-1]; last.Action != wantLastAction || current.Status != "in_review" {
+			t.Errorf("after changing receipts = %+v, want in_review with a last event of %s", current, wantLastAction)
+		}
+		seen = current
+	}
+	firstReceiptID := seen.Receipts[0].ID
+	uploadReceipt(t, email, seen.ID, pngBytes)
+	checkOutdatedApprovalIsRefused("receipt_added")
+	request(t, email, http.MethodDelete, requestPath(seen.ID, fmt.Sprintf("/receipts/%d", firstReceiptID)), "", http.StatusOK, nil)
+	checkOutdatedApprovalIsRefused("receipt_removed")
+	request(t, finance, http.MethodPut, requestPath(seen.ID, "/status"), reviewBody(seen, `"status":"approved"`), http.StatusOK, nil)
+}
+
 func TestRequesterEditsUntilApproval(t *testing.T) {
 	const email, other = "edit@generatenu.test", "edit-other@generatenu.test"
 	signInWithProfile(t, email, "001234569")
@@ -378,7 +406,9 @@ func TestOrderRejectsBadLinksAndBudgets(t *testing.T) {
 	id := signIn(t, email).ID
 	directorsOnly := budgetByCode(t, "MG-DR-50")
 	open := createBudget(t, "TEST-BAD")
-	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(open.ID, "javascript:alert(1)"), http.StatusUnprocessableEntity, nil)
+	for _, badLink := range []string{"javascript:alert(1)", "https://a:99999/", "https://:443/"} {
+		request(t, email, http.MethodPost, "/api/finance/orders", orderBody(open.ID, badLink), http.StatusUnprocessableEntity, nil)
+	}
 	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(directorsOnly.ID, "https://example.com"), http.StatusUnprocessableEntity, nil)
 
 	request(t, adminEmail, http.MethodPut, userPath(id, "/role"), `{"role":"director"}`, http.StatusOK, nil)
@@ -395,9 +425,50 @@ func TestBudgetCodesAreUnique(t *testing.T) {
 	request(t, finance, http.MethodPut, fmt.Sprintf("/api/finance/budgets/%d", b.ID), body, http.StatusConflict, nil)
 }
 
+func TestExportFinanceRequestsAsCSV(t *testing.T) {
+	finance := signInFinanceReviewer(t)
+	b := createBudget(t, "TEST-EXPORT")
+	email := "export-requester@generatenu.test"
+	signInWithProfile(t, email, "000000077")
+	var order, reimbursement financeRequest
+	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com/driver"), http.StatusCreated, &order)
+	request(t, email, http.MethodPost, "/api/finance/reimbursements", reimbursementBody(b.ID, "2026-01-15"), http.StatusCreated, &reimbursement)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/finance/requests.csv?q=TEST-EXPORT", nil)
+	req.Header.Set("Authorization", "Bearer "+finance)
+	res, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	exported, err := csv.NewReader(res.Body).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(exported) != 3 {
+		t.Fatalf("exported %d lines, want a heading and 2 requests", len(exported))
+	}
+	for i, want := range []map[string]string{
+		{"Number": reimbursement.Number, "Vendor": "", "Quantity": "", "Unit cost": "", "Requested": "50.00", "Final": "", "Purchased on": "2026-01-15", "Archived": ""},
+		{"Number": order.Number, "Vendor": "Pololu", "Quantity": "4", "Unit cost": "12.50", "Requested": "50.00", "Final": "", "Purchased on": "", "Archived": ""},
+	} {
+		for heading, cell := range want {
+			if got := exported[i+1][slices.Index(exported[0], heading)]; got != cell {
+				t.Errorf("%s: %s = %q, want %q", want["Number"], heading, got, cell)
+			}
+		}
+	}
+}
+
 func TestFinanceSettings(t *testing.T) {
 	finance := signInFinanceReviewer(t)
-	request(t, finance, http.MethodPut, "/api/finance/settings", `{"orderNotice":"Orders go out on Fridays"}`, http.StatusNoContent, nil)
+	request(t, finance, http.MethodPut, "/api/finance/settings",
+		`{"orderNotice":"Orders go out on Fridays","budgetCodeGuide":"98 is Showcase"}`, http.StatusNoContent, nil)
+	var settings struct{ BudgetCodeGuide string }
+	request(t, finance, http.MethodGet, "/api/finance/settings", "", http.StatusOK, &settings)
+	if settings.BudgetCodeGuide != "98 is Showcase" {
+		t.Errorf("budgetCodeGuide = %q", settings.BudgetCodeGuide)
+	}
 	var options struct{ OrderNotice string }
 	request(t, finance, http.MethodGet, "/api/finance/new-request-form", "", http.StatusOK, &options)
 	if options.OrderNotice != "Orders go out on Fridays" {

@@ -17,6 +17,8 @@ func TestValidate(t *testing.T) {
 		{"no database in production", Config{AppEnv: "production"}, true},
 		{"Drive credentials without a folder", Config{TestMode: true, GoogleDriveCredentialsJSON: "{}"}, true},
 		{"Drive credentials with a folder", Config{TestMode: true, GoogleDriveCredentialsJSON: "{}", GoogleDriveReceiptsFolderID: "x"}, false},
+		{"Slack token without a channel", Config{TestMode: true, SlackBotToken: "x"}, true},
+		{"Slack token with a channel", Config{TestMode: true, SlackBotToken: "x", SlackFinanceChannelID: "x"}, false},
 		{"test mode in production", Config{AppEnv: "production", TestMode: true, DatabaseURL: "postgres://x"}, true},
 	}
 	for _, c := range cases {

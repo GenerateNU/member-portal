@@ -15,11 +15,9 @@ func (h *handlers) tellFinanceAboutRequest(r store.FinanceRequest) {
 	text := fmt.Sprintf("New %s %s from %s: %s\n$%s from %s (%s, %s)", r.Kind, h.slackRequestLink(r),
 		slack.Escape(r.RequesterName), slack.Escape(r.Description), finance.FormatDollars(r.RequestedCents),
 		slack.Escape(r.Budget.Code), slack.Escape(r.Budget.Team), slack.Escape(r.Budget.LineItem))
-	channel := h.deps.Config.SlackFinanceChannelID
-	if channel == "" {
-		return
-	}
-	h.sendToSlack(r.Number, func(ctx context.Context) error { return h.deps.Slack.PostMessage(ctx, channel, text) })
+	h.sendToSlack(r.Number, func(ctx context.Context) error {
+		return h.deps.Slack.PostMessage(ctx, h.deps.Config.SlackFinanceChannelID, text)
+	})
 }
 
 func (h *handlers) tellRequesterAboutReview(r store.FinanceRequest, status finance.Status, note string) {

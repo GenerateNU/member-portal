@@ -1,14 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import {
-  errorMessage,
   getNewRequestFormOptions,
   type ErrorModel,
   type FinanceRequestDetails,
   type OrderFieldsWritable,
 } from '../api/client'
 import { Button } from '../ui/Button'
-import { ErrorText, Field, Input } from '../ui/FormControls'
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { Field, Input } from '../ui/FormControls'
 import { BudgetSelect } from './BudgetSelect'
 import { centsFromDollars, dollarsFromCents, formatCents } from './requests'
 import { useBudgetChoice } from './useBudgetChoice'
@@ -27,7 +27,7 @@ export function OrderForm({
   error: ErrorModel | null
   onSubmit: (fields: OrderFieldsWritable) => void
 }) {
-  const options = useQuery(getNewRequestFormOptions())
+  const newRequestForm = useQuery(getNewRequestFormOptions())
   const { budgets, budgetId, setBudgetId } = useBudgetChoice(order?.budget)
   const [productUrl, setProductUrl] = useState(order?.productUrl ?? '')
   const [description, setDescription] = useState(order?.description ?? '')
@@ -53,7 +53,7 @@ export function OrderForm({
 
   return (
     <>
-      {options.error && <ErrorText>{errorMessage(options.error)}</ErrorText>}
+      <ErrorMessage role="alert" error={newRequestForm.error} />
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <Field label="Product link">
           <Input
@@ -65,7 +65,7 @@ export function OrderForm({
             onChange={(e) => setProductUrl(e.target.value)}
           />
         </Field>
-        <Field label="Item" hint="Include the size, color or part number if there's a choice.">
+        <Field label="Item (with size, color or part number)">
           <Input
             required
             minLength={3}
@@ -118,12 +118,12 @@ export function OrderForm({
           <BudgetSelect budgets={budgets} value={budgetId} onChange={setBudgetId} />
         </Field>
         <div className="flex items-center gap-4">
-          <Button type="submit" busy={isPending} disabled={!options.data}>
+          <Button type="submit" busy={isPending} disabled={!newRequestForm.data}>
             {submitLabel}
           </Button>
           {totalCents > 0 && <span className="text-gray-500">{formatCents(totalCents)} before shipping and tax</span>}
         </div>
-        {error && <ErrorText>{errorMessage(error)}</ErrorText>}
+        <ErrorMessage role="alert" error={error} />
       </form>
     </>
   )

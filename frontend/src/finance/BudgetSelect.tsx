@@ -1,5 +1,6 @@
 import type { BudgetName } from '../api/client'
-import { SingleSelect } from '../SingleSelect'
+import { Select } from '../Select'
+import { budgetLabel } from './requests'
 
 export function BudgetSelect({
   budgets,
@@ -11,13 +12,13 @@ export function BudgetSelect({
   onChange: (budgetId: string) => void
 }) {
   return (
-    <SingleSelect
+    <Select
       label="Budget"
       placeholder="Choose a budget"
       required
       options={budgets.map((b) => ({
         value: String(b.id),
-        label: `${b.team} · ${b.lineItem} (${b.code})`,
+        label: budgetLabel(b),
         group: b.branch,
       }))}
       value={value}

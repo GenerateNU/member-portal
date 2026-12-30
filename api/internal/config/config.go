@@ -89,6 +89,9 @@ func (c Config) validate() error {
 	if c.UseGoogleDrive() && c.GoogleDriveReceiptsFolderID == "" {
 		return errors.New("GOOGLE_DRIVE_RECEIPTS_FOLDER_ID is required with GOOGLE_DRIVE_CREDENTIALS_JSON")
 	}
+	if c.SlackBotToken != "" && c.SlackFinanceChannelID == "" {
+		return errors.New("SLACK_FINANCE_CHANNEL_ID is required with SLACK_BOT_TOKEN")
+	}
 	if c.TestMode {
 		return nil
 	}

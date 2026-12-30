@@ -188,7 +188,7 @@ type OrderFields struct {
 
 func (f OrderFields) validated() (store.FinanceRequestFields, error) {
 	productURL, err := url.Parse(strings.TrimSpace(f.ProductURL))
-	if err != nil || (productURL.Scheme != "https" && productURL.Scheme != "http") || productURL.Host == "" {
+	if err != nil || (productURL.Scheme != "https" && productURL.Scheme != "http") || productURL.Hostname() == "" || !hasValidPort(productURL) {
 		return store.FinanceRequestFields{}, huma.Error422UnprocessableEntity("the product link must be a full web address, starting with https://")
 	}
 	link, vendor := productURL.String(), strings.TrimSpace(f.Vendor)
@@ -205,6 +205,14 @@ func (f OrderFields) validated() (store.FinanceRequestFields, error) {
 		UnitCostCents:  &f.UnitCostCents,
 		Quantity:       &f.Quantity,
 	}, err
+}
+
+func hasValidPort(address *url.URL) bool {
+	if address.Port() == "" {
+		return true
+	}
+	_, err := strconv.ParseUint(address.Port(), 10, 16)
+	return err == nil
 }
 
 func validatedDescription(description string) (string, error) {
@@ -283,11 +291,8 @@ func (h *handlers) createFinanceRequest(ctx context.Context, kind finance.Kind, 
 	id, err := h.deps.Store.CreateFinanceRequest(ctx, store.NewFinanceRequest{
 		Kind: kind, RequesterID: me.ID, FinanceRequestFields: fields,
 	}, canChargeAnyBudget)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, huma.Error422UnprocessableEntity(store.ErrBudgetNotChargeable.Error())
-	}
 	if err != nil {
-		return nil, err
+		return nil, financeRequestError(err)
 	}
 	return h.financeRequestOutput(ctx, id)
 }
@@ -440,37 +445,54 @@ type FileOutput struct {
 	Body               []byte
 }
 
+var exportedColumns = []struct {
+	heading string
+	cell    func(store.FinanceRequest) string
+}{
+	{"Number", func(r store.FinanceRequest) string { return r.Number }},
+	{"Type", func(r store.FinanceRequest) string { return string(r.Kind) }},
+	{"Status", func(r store.FinanceRequest) string { return string(r.Status) }},
+	{"Submitted", func(r store.FinanceRequest) string { return formatTimestamp(r.CreatedAt) }},
+	{"Requester", func(r store.FinanceRequest) string { return r.RequesterName }},
+	{"Email", func(r store.FinanceRequest) string { return r.RequesterEmail }},
+	{"Budget", func(r store.FinanceRequest) string { return r.Budget.Code }},
+	{"Branch", func(r store.FinanceRequest) string { return r.Budget.Branch }},
+	{"Team", func(r store.FinanceRequest) string { return r.Budget.Team }},
+	{"Line item", func(r store.FinanceRequest) string { return r.Budget.LineItem }},
+	{"Description", func(r store.FinanceRequest) string { return r.Description }},
+	{"Vendor", func(r store.FinanceRequest) string { return valueOrEmpty(r.Vendor) }},
+	{"Link", func(r store.FinanceRequest) string { return valueOrEmpty(r.ProductURL) }},
+	{"Quantity", func(r store.FinanceRequest) string { return formatOrEmpty(r.Quantity, formatQuantity) }},
+	{"Unit cost", func(r store.FinanceRequest) string { return formatOrEmpty(r.UnitCostCents, finance.FormatDollars) }},
+	{"Requested", func(r store.FinanceRequest) string { return finance.FormatDollars(r.RequestedCents) }},
+	{"Final", func(r store.FinanceRequest) string { return formatOrEmpty(r.FinalCents, finance.FormatDollars) }},
+	{"Purchased on", func(r store.FinanceRequest) string { return valueOrEmpty(r.PurchasedOn) }},
+	{"Archived", func(r store.FinanceRequest) string { return formatOrEmpty(r.ArchivedAt, formatTimestamp) }},
+}
+
+func formatTimestamp(timestamp time.Time) string { return timestamp.Format(time.RFC3339) }
+
+func formatQuantity(quantity int32) string { return strconv.Itoa(int(quantity)) }
+
 func (h *handlers) exportFinanceRequests(ctx context.Context, in *struct{ FinanceRequestFilters }) (*FileOutput, error) {
 	requests, _, err := h.deps.Store.ListFinanceRequests(ctx, in.params())
 	if err != nil {
 		return nil, err
 	}
 	var file bytes.Buffer
-	w := csv.NewWriter(&file)
-	rows := [][]string{{"Number", "Type", "Status", "Submitted", "Requester", "Email", "Budget", "Branch", "Team", "Line item",
-		"Description", "Vendor", "Link", "Quantity", "Unit cost", "Requested", "Final", "Purchased on", "Archived"}}
-	for _, r := range requests {
-		row := []string{r.Number, string(r.Kind), string(r.Status), r.CreatedAt.Format(time.RFC3339), r.RequesterName,
-			r.RequesterEmail, r.Budget.Code, r.Budget.Branch, r.Budget.Team, r.Budget.LineItem, r.Description,
-			valueOrEmpty(r.Vendor), valueOrEmpty(r.ProductURL), "", "", finance.FormatDollars(r.RequestedCents), "", valueOrEmpty(r.PurchasedOn), ""}
-		if r.Quantity != nil {
-			row[13] = strconv.Itoa(int(*r.Quantity))
-		}
-		if r.UnitCostCents != nil {
-			row[14] = finance.FormatDollars(*r.UnitCostCents)
-		}
-		if r.FinalCents != nil {
-			row[16] = finance.FormatDollars(*r.FinalCents)
-		}
-		if r.ArchivedAt != nil {
-			row[18] = r.ArchivedAt.Format(time.RFC3339)
-		}
-		for i, cell := range row {
-			row[i] = escapeSpreadsheetFormula(cell)
-		}
-		rows = append(rows, row)
+	headings := make([]string, len(exportedColumns))
+	for i, column := range exportedColumns {
+		headings[i] = column.heading
 	}
-	if err := w.WriteAll(rows); err != nil {
+	csvRows := [][]string{headings}
+	for _, request := range requests {
+		cells := make([]string, len(exportedColumns))
+		for i, column := range exportedColumns {
+			cells[i] = escapeSpreadsheetFormula(column.cell(request))
+		}
+		csvRows = append(csvRows, cells)
+	}
+	if err := csv.NewWriter(&file).WriteAll(csvRows); err != nil {
 		return nil, err
 	}
 	return &FileOutput{
@@ -479,6 +501,13 @@ func (h *handlers) exportFinanceRequests(ctx context.Context, in *struct{ Financ
 		ContentTypeOptions: "nosniff",
 		Body:               file.Bytes(),
 	}, nil
+}
+
+func formatOrEmpty[T any](value *T, format func(T) string) string {
+	if value == nil {
+		return ""
+	}
+	return format(*value)
 }
 
 func valueOrEmpty(s *string) string {

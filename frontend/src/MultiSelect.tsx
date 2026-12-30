@@ -1,4 +1,7 @@
-import { SelectDropdown } from './SelectDropdown'
+import { useId } from 'react'
+import { twMerge } from 'tailwind-merge'
+import { usePopover } from './hooks/usePopover'
+import { SelectTrigger, selectPanelClassName } from './ui/SelectTrigger'
 
 export type Option<T extends string> = {
   value: T
@@ -28,6 +31,9 @@ export function MultiSelect<T extends string>({
   pending,
   className,
 }: Props<T>) {
+  const { open, setOpen, rootRef, triggerRef } = usePopover()
+  const panelId = useId()
+
   const selected = options.filter((o) => value.includes(o.value))
 
   function toggle(v: T) {
@@ -36,36 +42,43 @@ export function MultiSelect<T extends string>({
   }
 
   return (
-    <SelectDropdown
-      label={label}
-      selectedLabel={selected.map((o) => o.label).join(', ')}
-      placeholder={placeholder}
-      disabled={disabled}
-      pending={pending}
-      className={className}
-    >
-      <fieldset className="flex flex-col">
-        <legend className="sr-only">{label}</legend>
-        {options.map((o) => (
-          <label
-            key={o.value}
-            className="flex cursor-pointer items-start gap-2.5 p-2 text-[0.9375rem] hover:bg-gray-100 data-disabled:cursor-default data-disabled:opacity-60"
-            data-disabled={o.disabled || undefined}
-          >
-            <input
-              className="mt-1 accent-blue"
-              type="checkbox"
-              checked={value.includes(o.value)}
-              disabled={o.disabled || pending}
-              onChange={() => toggle(o.value)}
-            />
-            <span>
-              {o.label}
-              {o.description && <span className="text-sm text-gray-500"> — {o.description}</span>}
-            </span>
-          </label>
-        ))}
-      </fieldset>
-    </SelectDropdown>
+    <div className={twMerge('relative min-w-0', className)} ref={rootRef} aria-busy={pending || undefined}>
+      <SelectTrigger
+        ref={triggerRef}
+        aria-label={`${label}: ${selected.map((o) => o.label).join(', ') || placeholder}`}
+        aria-expanded={open}
+        aria-controls={panelId}
+        disabled={disabled}
+        pending={pending}
+        muted={!selected.length}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {selected.map((o) => o.label).join(', ') || placeholder}
+      </SelectTrigger>
+      {open && (
+        <fieldset className={twMerge(selectPanelClassName, 'min-w-64')} id={panelId}>
+          <legend className="sr-only">{label}</legend>
+          {options.map((o) => (
+            <label
+              key={o.value}
+              className="flex cursor-pointer items-start gap-2.5 p-2 text-[0.9375rem] hover:bg-gray-100 data-disabled:cursor-default data-disabled:opacity-60"
+              data-disabled={o.disabled || undefined}
+            >
+              <input
+                className="mt-1 accent-blue"
+                type="checkbox"
+                checked={value.includes(o.value)}
+                disabled={o.disabled || pending}
+                onChange={() => toggle(o.value)}
+              />
+              <span>
+                {o.label}
+                {o.description && <span className="text-sm text-gray-500"> — {o.description}</span>}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </div>
   )
 }

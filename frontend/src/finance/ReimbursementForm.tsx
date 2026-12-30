@@ -1,14 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import {
-  errorMessage,
   getNewRequestFormOptions,
   type ErrorModel,
   type FinanceRequestDetails,
   type ReimbursementFieldsWritable,
 } from '../api/client'
 import { Button } from '../ui/Button'
-import { ErrorText, Field, Input, Textarea } from '../ui/FormControls'
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { Field, Input, Textarea } from '../ui/FormControls'
 import { BudgetSelect } from './BudgetSelect'
 import { centsFromDollars, dollarsFromCents } from './requests'
 import { useBudgetChoice } from './useBudgetChoice'
@@ -30,13 +30,13 @@ export function ReimbursementForm({
   onSubmit: (fields: ReimbursementFieldsWritable) => void
   children?: ReactNode
 }) {
-  const options = useQuery(getNewRequestFormOptions())
+  const newRequestForm = useQuery(getNewRequestFormOptions())
   const { budgets, budgetId, setBudgetId } = useBudgetChoice(reimbursement?.budget)
   const [description, setDescription] = useState(reimbursement?.description ?? '')
   const [total, setTotal] = useState(dollarsFromCents(reimbursement?.requestedCents))
   const [purchasedOn, setPurchasedOn] = useState(reimbursement?.purchasedOn ?? '')
   const [typedAddress, setTypedAddress] = useState(reimbursement?.voucher?.mailingAddress)
-  const mailingAddress = typedAddress ?? options.data?.lastMailingAddress ?? ''
+  const mailingAddress = typedAddress ?? newRequestForm.data?.lastMailingAddress ?? ''
   const [preApproved, setPreApproved] = useState(reimbursement?.preApproved ?? false)
 
   const totalCents = centsFromDollars(total) ?? 0
@@ -57,7 +57,7 @@ export function ReimbursementForm({
 
   return (
     <>
-      {options.error && <ErrorText>{errorMessage(options.error)}</ErrorText>}
+      <ErrorMessage role="alert" error={newRequestForm.error} />
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <Field label="What did you buy?">
           <Input
@@ -68,8 +68,8 @@ export function ReimbursementForm({
             onChange={(e) => setDescription(e.target.value)}
           />
         </Field>
-        <div className="flex flex-wrap gap-4">
-          <Field label="Total ($)" hint="Leave out sales tax, except on prepared meals.">
+        <div className="flex flex-wrap items-end gap-4">
+          <Field label="Total ($, sales tax for prepared meals only)">
             <Input
               type="number"
               required
@@ -81,7 +81,7 @@ export function ReimbursementForm({
               onChange={(e) => setTotal(e.target.value)}
             />
           </Field>
-          <Field label="Purchase date" hint="The date on your receipt.">
+          <Field label="Purchase date (on receipt)">
             <Input type="date" required value={purchasedOn} onChange={(e) => setPurchasedOn(e.target.value)} />
           </Field>
         </div>
@@ -99,7 +99,7 @@ export function ReimbursementForm({
             Finance approved this before I bought it (expected over $75)
           </label>
         )}
-        <Field label="Mailing address" hint="Where the check is sent.">
+        <Field label="Mailing address (for the check)">
           <Textarea
             rows={2}
             required
@@ -112,11 +112,11 @@ export function ReimbursementForm({
         </Field>
         {children}
         <div>
-          <Button type="submit" busy={isPending} disabled={!options.data}>
+          <Button type="submit" busy={isPending} disabled={!newRequestForm.data}>
             {submitLabel}
           </Button>
         </div>
-        {error && <ErrorText>{errorMessage(error)}</ErrorText>}
+        <ErrorMessage role="alert" error={error} />
       </form>
     </>
   )

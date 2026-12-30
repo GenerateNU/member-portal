@@ -945,7 +945,9 @@
               "status",
               "archived",
               "restored",
-              "edited"
+              "edited",
+              "receipt_added",
+              "receipt_removed"
             ],
             "type": "string"
           },
@@ -1031,6 +1033,11 @@
             "readOnly": true,
             "type": "string"
           },
+          "budgetCodeGuide": {
+            "description": "Shown to finance beside the budgets: what the parts of a budget code and the index codes mean.",
+            "maxLength": 2000,
+            "type": "string"
+          },
           "orderNotice": {
             "description": "Shown to everyone requesting an order, such as when orders are placed.",
             "maxLength": 500,
@@ -1038,7 +1045,8 @@
           }
         },
         "required": [
-          "orderNotice"
+          "orderNotice",
+          "budgetCodeGuide"
         ],
         "type": "object"
       },

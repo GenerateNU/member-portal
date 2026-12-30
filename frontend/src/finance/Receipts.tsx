@@ -1,37 +1,40 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { deleteReceiptMutation, errorMessage, type FinanceRequestDetails, type Receipt } from '../api/client'
 import { Button } from '../ui/Button'
-import { ErrorText } from '../ui/FormControls'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { textLinkClassName } from '../ui/sharedClassNames'
 import { fetchReceiptFile, RECEIPT_FILE_TYPES, uploadReceipts } from './receiptFiles'
-import { isAwaitingReview, showUpdatedRequest } from './requests'
+import { isAwaitingReview } from './requests'
+import { useShowUpdatedRequest } from './useShowUpdatedRequest'
 
 export function Receipts({ request, isRequester }: { request: FinanceRequestDetails; isRequester: boolean }) {
-  const queryClient = useQueryClient()
+  const showUpdatedRequest = useShowUpdatedRequest()
   const navigate = useNavigate()
+  const location = useLocation()
   const fileInput = useRef<HTMLInputElement>(null)
+  const [failureMessage, setFailureMessage] = useState<string>()
   const canChange = isRequester && isAwaitingReview(request.status)
   const upload = useMutation({
     mutationFn: (files: File[]) => uploadReceipts(request.id, files),
+    onMutate: () => setFailureMessage(undefined),
     onSuccess: ({ updated, failureMessage }) => {
-      if (updated) showUpdatedRequest(queryClient, updated)
-      if (!failureMessage) void navigate('.', { replace: true, state: null })
+      if (updated) showUpdatedRequest(updated)
+      if (failureMessage) setFailureMessage(failureMessage)
     },
   })
   const remove = useMutation({
     ...deleteReceiptMutation(),
-    onSuccess: (updated) => showUpdatedRequest(queryClient, updated),
+    onMutate: () => setFailureMessage(undefined),
+    onSuccess: showUpdatedRequest,
+    onError: (error) => setFailureMessage(errorMessage(error)),
   })
-  const failureMessage = upload.data?.failureMessage ?? (remove.error && errorMessage(remove.error))
 
   return (
     <>
       {request.receipts.length === 0 ? (
-        <p className="text-gray-500">
-          {canChange ? 'Finance reviews this once you add an itemized receipt.' : 'No receipts.'}
-        </p>
+        <p className="text-gray-500">No receipts.</p>
       ) : (
         <ul className="flex flex-col gap-4">
           {request.receipts.map((receipt) => (
@@ -80,7 +83,13 @@ export function Receipts({ request, isRequester }: { request: FinanceRequestDeta
             onChange={(e) => {
               const files = [...(e.target.files ?? [])]
               e.target.value = ''
-              if (files.length) upload.mutate(files)
+              if (!files.length) return
+              upload.mutate(files, {
+                onSuccess: ({ failureMessage }) => {
+                  if (failureMessage) return
+                  void navigate('.', { replace: true, state: { ...location.state, receiptError: undefined } })
+                },
+              })
             }}
           />
           <Button busy={upload.isPending} onClick={() => fileInput.current?.click()}>
@@ -89,9 +98,9 @@ export function Receipts({ request, isRequester }: { request: FinanceRequestDeta
         </div>
       )}
       {failureMessage && (
-        <ErrorText>
-          <span className="whitespace-pre-line">{failureMessage}</span>
-        </ErrorText>
+        <div className="whitespace-pre-line">
+          <ErrorMessage role="alert" error={failureMessage} />
+        </div>
       )}
     </>
   )
@@ -115,11 +124,11 @@ function OpenReceiptButton({ requestId, receipt }: { requestId: number; receipt:
   }
 
   return (
-    <span className="min-w-0">
+    <div className="min-w-0">
       <Button variant="link" className="block max-w-full truncate" onClick={() => void open()}>
         {receipt.filename}
       </Button>
-      {failure ? <ErrorText>{errorMessage(failure)}</ErrorText> : null}
-    </span>
+      <ErrorMessage role="alert" error={failure} />
+    </div>
   )
 }

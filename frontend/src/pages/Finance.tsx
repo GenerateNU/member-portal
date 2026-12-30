@@ -3,21 +3,20 @@ import { DownloadIcon, SettingsIcon, SlidersHorizontalIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { twMerge } from 'tailwind-merge'
-import { countFinanceRequestsOptions, errorMessage, exportFinanceRequests, listBudgetsOptions } from '../api/client'
+import { countFinanceRequestsOptions, exportFinanceRequests, listBudgetsOptions } from '../api/client'
 import { canViewFinance } from '../capabilities'
 import { FinanceRequestList } from '../finance/FinanceRequestList'
 import { REQUEST_STATUS_LABELS, type RequestKind, type RequestStatus } from '../finance/requests'
-import { useIsLoadingFinanceRequests } from '../finance/useIsLoadingFinanceRequests'
-import { SingleSelect, type SingleSelectOption } from '../SingleSelect'
+import { useRequestSearch } from '../finance/useRequestSearch'
+import { Select, type SelectOption } from '../Select'
 import { Button } from '../ui/Button'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { buttonClassName } from '../ui/buttonClassName'
 import { Card } from '../ui/Card'
-import { ErrorText } from '../ui/FormControls'
 import { PageHeading } from '../ui/Heading'
 import { Page } from '../ui/Page'
 import { SearchInput } from '../ui/SearchInput'
 import { useAuth } from '../useAuth'
-import { useDebounced } from '../hooks/useDebounced'
 
 type FinanceStage = {
   name: string
@@ -51,7 +50,7 @@ const STATUS_FILTER_OPTIONS = [
   ...Object.entries(REQUEST_STATUS_LABELS).map(([value, label]) => ({ value, label })),
 ]
 
-const KIND_FILTER_OPTIONS: SingleSelectOption<RequestKind | ''>[] = [
+const KIND_FILTER_OPTIONS: SelectOption<RequestKind | ''>[] = [
   { value: '', label: 'Any type' },
   { value: 'order', label: 'Orders' },
   { value: 'reimbursement', label: 'Reimbursements' },
@@ -64,10 +63,7 @@ function statusesForFilter(filter: string): RequestStatus[] {
 export function Finance() {
   const { state } = useAuth()
   const [params, setParams] = useSearchParams()
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounced(search.trim(), 250)
-  const loadingRequests = useIsLoadingFinanceRequests()
-  const searching = search.trim() !== debouncedSearch || (search !== '' && loadingRequests)
+  const { search, setSearch, debouncedSearch, searching } = useRequestSearch()
   const allowed = state.status === 'signed-in' && canViewFinance(state.user)
   const budgets = useQuery({ ...listBudgetsOptions(), enabled: allowed })
 
@@ -148,7 +144,7 @@ export function Finance() {
             </Link>
           </div>
         </div>
-        {exportCsv.error && <ErrorText>{errorMessage(exportCsv.error)}</ErrorText>}
+        <ErrorMessage role="alert" error={exportCsv.error} />
         <nav aria-label="Stages" className="flex flex-wrap border-b border-gray-200">
           {[...FINANCE_STAGES, { name: 'all', label: 'All' }].map(({ name, label }, index) => {
             const stageCount = stageCounts[index]?.data
@@ -199,7 +195,7 @@ export function Finance() {
         {showingFilters && (
           <div className="grid gap-2 sm:grid-cols-3">
             {showingAll && (
-              <SingleSelect
+              <Select
                 label="Status"
                 options={STATUS_FILTER_OPTIONS}
                 value={statusFilter}
@@ -207,14 +203,14 @@ export function Finance() {
               />
             )}
             {!stage?.kind && (
-              <SingleSelect
+              <Select
                 label="Type"
                 options={KIND_FILTER_OPTIONS}
                 value={kindFilter ?? ''}
                 onChange={(value) => setFilter('kind', value)}
               />
             )}
-            <SingleSelect
+            <Select
               label="Branch"
               options={[
                 { value: '', label: 'Any branch' },

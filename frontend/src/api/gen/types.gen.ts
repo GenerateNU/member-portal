@@ -390,7 +390,7 @@ export type FinanceRequestDetails = {
 };
 
 export type FinanceRequestEvent = {
-    action: 'status' | 'archived' | 'restored' | 'edited';
+    action: 'status' | 'archived' | 'restored' | 'edited' | 'receipt_added' | 'receipt_removed';
     actorName?: string;
     finalCents?: number;
     id: number;
@@ -416,6 +416,10 @@ export type FinanceSettings = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    /**
+     * Shown to finance beside the budgets: what the parts of a budget code and the index codes mean.
+     */
+    budgetCodeGuide: string;
     /**
      * Shown to everyone requesting an order, such as when orders are placed.
      */
@@ -971,6 +975,10 @@ export type FinanceRequestsPageWritable = {
 };
 
 export type FinanceSettingsWritable = {
+    /**
+     * Shown to finance beside the budgets: what the parts of a budget code and the index codes mean.
+     */
+    budgetCodeGuide: string;
     /**
      * Shown to everyone requesting an order, such as when orders are placed.
      */

@@ -25,7 +25,15 @@ export async function compressPdf(file: File): Promise<File> {
     return profile instanceof PDFRawStream && ['1', '3'].includes(String(profile.dict.lookup(PDFName.of('N'))))
   }
 
-  for (const [ref, object] of context.enumerateIndirectObjects()) {
+  const indirectObjects = context.enumerateIndirectObjects()
+  const imagesUsedAsMasks = new Set(
+    indirectObjects.flatMap(([, object]) =>
+      object instanceof PDFRawStream ? [object.dict.get(PDFName.of('SMask')), object.dict.get(PDFName.of('Mask'))] : [],
+    ),
+  )
+
+  for (const [ref, object] of indirectObjects) {
+    if (imagesUsedAsMasks.has(ref)) continue
     if (!(object instanceof PDFRawStream) || !isPlainJpeg(object)) continue
     if (!isRgbOrGray(object.dict.lookup(PDFName.of('ColorSpace')))) continue
     const original = object.getContents()

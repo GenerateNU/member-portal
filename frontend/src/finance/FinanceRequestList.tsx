@@ -1,15 +1,11 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useMemo, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import {
-  errorMessage,
-  listFinanceRequests,
-  listFinanceRequestsInfiniteQueryKey,
-  type ListFinanceRequestsData,
-} from '../api/client'
+import { listFinanceRequests, listFinanceRequestsInfiniteQueryKey, type ListFinanceRequestsData } from '../api/client'
+import { formatDate } from '../dates'
 import { SkeletonGroup, SkeletonLine } from '../Skeleton'
 import { Button } from '../ui/Button'
-import { ErrorText } from '../ui/FormControls'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import { requestAmount } from './requests'
 import { RequestStatusChip } from './RequestStatusChip'
@@ -43,8 +39,9 @@ export function FinanceRequestList({
     fetchNextPage,
   )
 
-  if (requestsQuery.isPending) return <RequestListSkeleton />
-  if (requestsQuery.isError && !requestsQuery.data) return <ErrorText>{errorMessage(requestsQuery.error)}</ErrorText>
+  if (requestsQuery.isPending || (requestsQuery.isPlaceholderData && requests.length === 0))
+    return <RequestListSkeleton />
+  if (requestsQuery.isError && !requestsQuery.data) return <ErrorMessage role="alert" error={requestsQuery.error} />
   if (requests.length === 0) return <div className="text-gray-500">{empty}</div>
 
   return (
@@ -64,7 +61,7 @@ export function FinanceRequestList({
               <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
                 <span className="line-clamp-2 font-semibold break-words">{r.description}</span>
                 <span className="text-sm/[1.3] text-gray-500">
-                  {showRequester ? r.requesterName : new Date(r.createdAt).toLocaleDateString()} · {r.budget.team}
+                  {showRequester ? r.requesterName : formatDate(r.createdAt)} · {r.budget.team}
                 </span>
               </span>
               <span className="flex flex-none items-center justify-between gap-1.5 sm:flex-col sm:items-end">
@@ -77,12 +74,12 @@ export function FinanceRequestList({
       </ul>
       {isFetchingNextPage && <RequestListSkeleton />}
       {isFetchNextPageError && (
-        <ErrorText>
-          {errorMessage(requestsQuery.error)}{' '}
+        <ErrorMessage role="alert" error={requestsQuery.error}>
+          {' '}
           <Button variant="link" onClick={() => void fetchNextPage()}>
             Try again
           </Button>
-        </ErrorText>
+        </ErrorMessage>
       )}
       <div ref={listEndRef} className="-mt-4" aria-hidden="true" />
     </>

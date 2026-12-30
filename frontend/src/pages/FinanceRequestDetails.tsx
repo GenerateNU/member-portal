@@ -1,46 +1,50 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { PencilIcon } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
 import {
   cancelFinanceRequestMutation,
-  errorMessage,
   getFinanceRequestOptions,
   setFinanceRequestArchivedMutation,
   type FinanceRequestDetails as RequestDetails,
 } from '../api/client'
 import { canViewFinance, holdsModifier } from '../capabilities'
-import { formatDateTime } from '../dates'
+import { formatDate, formatDateTime } from '../dates'
 import { CopyRequestLinkButton } from '../finance/CopyRequestLinkButton'
 import { ProductPreview } from '../finance/ProductPreview'
 import { Receipts } from '../finance/Receipts'
 import {
+  budgetLabel,
   formatCents,
   formatDateOnly,
   isAwaitingReview,
   isFinished,
   REQUEST_STATUS_LABELS,
   requestAmount,
-  showUpdatedRequest,
 } from '../finance/requests'
 import { RequestReview } from '../finance/RequestReview'
 import { RequestTracker } from '../finance/RequestTracker'
+import { useShowUpdatedRequest } from '../finance/useShowUpdatedRequest'
 import { SkeletonGroup, SkeletonLine } from '../Skeleton'
 import { BackButton } from '../ui/BackButton'
 import { Button } from '../ui/Button'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { buttonClassName } from '../ui/buttonClassName'
 import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
-import { ErrorText } from '../ui/FormControls'
 import { PageHeading, SectionHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
 import { iconButtonClassName, textLinkClassName } from '../ui/sharedClassNames'
 import { useAuth } from '../useAuth'
 
-const EVENT_ACTION_LABELS: Record<string, string | undefined> = {
+type RequestEvent = RequestDetails['events'][number]
+
+const EVENT_ACTION_LABELS: Record<Exclude<RequestEvent['action'], 'status'>, string> = {
   archived: 'Archived',
   restored: 'Restored',
   edited: 'Edited',
+  receipt_added: 'Receipt added',
+  receipt_removed: 'Receipt removed',
 }
 
 export function FinanceRequestDetails() {
@@ -58,7 +62,7 @@ export function FinanceRequestDetails() {
         <BackButton to="/requests" label="Back to FinOps" />
         <Card>
           {query.isError ? (
-            <ErrorText>{errorMessage(query.error)}</ErrorText>
+            <ErrorMessage role="alert" error={query.error} />
           ) : (
             <SkeletonGroup label="Loading request">
               <SkeletonLine width="14rem" height="1.25rem" className="text-2xl" />
@@ -74,7 +78,7 @@ export function FinanceRequestDetails() {
   const isRequester = request.requesterId === me.id
   const canManageClaims = holdsModifier(me, 'finance_dashboard', 'manage_claims')
   const isArchived = request.archivedAt !== undefined
-  const canReview = canManageClaims && request.status !== 'cancelled' && !isArchived
+  const canReview = canManageClaims && !isRequester && request.status !== 'cancelled' && !isArchived
 
   const listPath = openedFromPath ?? (isRequester || !canViewFinance(me) ? '/requests' : '/finance')
 
@@ -87,7 +91,7 @@ export function FinanceRequestDetails() {
           {receiptError}
         </Notice>
       )}
-      {request.archivedAt && <Notice>Archived {new Date(request.archivedAt).toLocaleDateString()}.</Notice>}
+      {request.archivedAt && <Notice>Archived {formatDate(request.archivedAt)}.</Notice>}
       <Card>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 break-words">
@@ -111,7 +115,9 @@ export function FinanceRequestDetails() {
         </div>
         <RequestTracker request={request} />
         <RequestFacts request={request} />
-        {request.productUrl && <ProductPreview requestId={request.id} productUrl={request.productUrl} />}
+        {request.productUrl && (
+          <ProductPreview key={request.productUrl} requestId={request.id} productUrl={request.productUrl} />
+        )}
         <div className="flex flex-wrap gap-2 empty:hidden">
           {request.kind === 'reimbursement' && canViewFinance(me) && (
             <Link
@@ -131,14 +137,7 @@ export function FinanceRequestDetails() {
 
       {canReview && (
         <Card>
-          {isRequester ? (
-            <>
-              <SectionHeading>Review</SectionHeading>
-              <p className="text-gray-500">This is your own request, so someone else in finance has to review it.</p>
-            </>
-          ) : (
-            <RequestReview key={request.events.length} request={request} />
-          )}
+          <RequestReview key={request.id} request={request} />
         </Card>
       )}
 
@@ -159,7 +158,7 @@ export function FinanceRequestDetails() {
             >
               <p>
                 <span className="font-semibold">
-                  {EVENT_ACTION_LABELS[event.action] ?? REQUEST_STATUS_LABELS[event.status]}
+                  {event.action === 'status' ? REQUEST_STATUS_LABELS[event.status] : EVENT_ACTION_LABELS[event.action]}
                 </span>
                 {event.finalCents !== undefined && ` · final cost ${formatCents(event.finalCents)}`}
               </p>
@@ -197,9 +196,7 @@ function RequestFacts({ request }: { request: RequestDetails }) {
           </a>
         </Detail>
       )}
-      <Detail term="Budget">
-        {request.budget.team} · {request.budget.lineItem} ({request.budget.code})
-      </Detail>
+      <Detail term="Budget">{budgetLabel(request.budget)}</Detail>
       <Detail term="Requester">
         {request.requesterName}
         {request.requesterEmail && request.requesterEmail !== request.requesterName && ` (${request.requesterEmail})`}
@@ -212,10 +209,10 @@ function RequestFacts({ request }: { request: RequestDetails }) {
 }
 
 function CancelButton({ requestId }: { requestId: number }) {
-  const queryClient = useQueryClient()
+  const showUpdatedRequest = useShowUpdatedRequest()
   const cancel = useMutation({
     ...cancelFinanceRequestMutation(),
-    onSuccess: (updated) => showUpdatedRequest(queryClient, updated),
+    onSuccess: showUpdatedRequest,
   })
   return (
     <>
@@ -228,16 +225,16 @@ function CancelButton({ requestId }: { requestId: number }) {
       >
         Cancel request
       </Button>
-      {cancel.error && <ErrorText>{errorMessage(cancel.error)}</ErrorText>}
+      <ErrorMessage role="alert" error={cancel.error} />
     </>
   )
 }
 
 function ArchiveButton({ requestId, isArchived }: { requestId: number; isArchived: boolean }) {
-  const queryClient = useQueryClient()
+  const showUpdatedRequest = useShowUpdatedRequest()
   const setArchived = useMutation({
     ...setFinanceRequestArchivedMutation(),
-    onSuccess: (updated) => showUpdatedRequest(queryClient, updated),
+    onSuccess: showUpdatedRequest,
   })
   return (
     <>
@@ -248,7 +245,7 @@ function ArchiveButton({ requestId, isArchived }: { requestId: number; isArchive
       >
         {isArchived ? 'Restore' : 'Archive'}
       </Button>
-      {setArchived.error && <ErrorText>{errorMessage(setArchived.error)}</ErrorText>}
+      <ErrorMessage role="alert" error={setArchived.error} />
     </>
   )
 }

@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { createOrderMutation, getNewRequestFormOptions } from '../api/client'
 import { OrderForm } from '../finance/OrderForm'
 import { rememberBudget } from '../finance/rememberedBudget'
-import { showUpdatedRequest } from '../finance/requests'
+import { useShowUpdatedRequest } from '../finance/useShowUpdatedRequest'
 import { BackButton } from '../ui/BackButton'
 import { Card } from '../ui/Card'
 import { PageHeading } from '../ui/Heading'
@@ -13,14 +13,13 @@ import { textLinkClassName } from '../ui/sharedClassNames'
 
 export function NewOrder() {
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const options = useQuery(getNewRequestFormOptions())
+  const showUpdatedRequest = useShowUpdatedRequest()
+  const newRequestForm = useQuery(getNewRequestFormOptions())
   const create = useMutation({
     ...createOrderMutation(),
     onSuccess: (order) => {
       rememberBudget(String(order.budget.id))
-      showUpdatedRequest(queryClient, order)
-      void navigate(`/requests/${order.id}`, { replace: true })
+      showUpdatedRequest(order)
     },
   })
 
@@ -37,12 +36,16 @@ export function NewOrder() {
             </Link>
           </p>
         </div>
-        {options.data?.orderNotice && <Notice className="whitespace-pre-line">{options.data.orderNotice}</Notice>}
+        {newRequestForm.data?.orderNotice && (
+          <Notice className="whitespace-pre-line">{newRequestForm.data.orderNotice}</Notice>
+        )}
         <OrderForm
           submitLabel="Submit order"
           isPending={create.isPending}
           error={create.error}
-          onSubmit={(body) => create.mutate({ body })}
+          onSubmit={(body) =>
+            create.mutate({ body }, { onSuccess: (order) => void navigate(`/requests/${order.id}`, { replace: true }) })
+          }
         />
       </Card>
     </Page>

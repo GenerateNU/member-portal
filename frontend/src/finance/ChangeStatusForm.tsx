@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { errorMessage, type FinanceRequestDetails } from '../api/client'
-import { SingleSelect } from '../SingleSelect'
+import type { FinanceRequestDetails } from '../api/client'
+import { Select } from '../Select'
 import { Button } from '../ui/Button'
-import { ErrorText, Field } from '../ui/FormControls'
+import { Field } from '../ui/FormControls'
 import {
   centsFromDollars,
   dollarsFromCents,
@@ -11,31 +11,41 @@ import {
   type RequestStatus,
 } from './requests'
 import { FinalCostField, RequesterNoteField } from './ReviewFields'
-import { useSubmitReview } from './useSubmitReview'
+import { ReviewProblem } from './ReviewProblem'
+import type { SubmitReview } from './useSubmitReview'
 
-export function ChangeStatusForm({ request, onCancel }: { request: FinanceRequestDetails; onCancel: () => void }) {
-  const [status, setStatus] = useState<RequestStatus>(request.status)
-  const [finalCost, setFinalCost] = useState(dollarsFromCents(request.finalCents))
+export function ChangeStatusForm({
+  request,
+  review,
+  onClose,
+}: {
+  request: FinanceRequestDetails
+  review: SubmitReview
+  onClose: () => void
+}) {
+  const [chosenStatus, setChosenStatus] = useState<RequestStatus>()
+  const [typedFinalCost, setTypedFinalCost] = useState<string>()
   const [note, setNote] = useState('')
-  const review = useSubmitReview(request)
+  const status = chosenStatus ?? request.status
+  const finalCost = typedFinalCost ?? dollarsFromCents(request.finalCents)
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    review.submit({ status, finalCents: centsFromDollars(finalCost), note })
+    review.submit({ status, finalCents: centsFromDollars(finalCost), note }, onClose)
   }
 
   return (
     <form className="flex flex-col gap-4" onSubmit={submit}>
       <div className="flex flex-wrap gap-4">
         <Field label="Status">
-          <SingleSelect
+          <Select
             label="Status"
             options={REVIEW_STATUSES[request.kind].map((s) => ({ value: s, label: REQUEST_STATUS_LABELS[s] }))}
             value={status}
-            onChange={setStatus}
+            onChange={setChosenStatus}
           />
         </Field>
-        <FinalCostField request={request} value={finalCost} onChange={setFinalCost} />
+        <FinalCostField request={request} value={finalCost} onChange={setTypedFinalCost} />
       </div>
       <RequesterNoteField
         label={status === 'rejected' ? 'Note to requester' : 'Note to requester (optional)'}
@@ -44,14 +54,14 @@ export function ChangeStatusForm({ request, onCancel }: { request: FinanceReques
         onChange={setNote}
       />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" busy={review.isPending}>
+        <Button type="submit" busy={review.isPending} disabled={review.hasUncheckedChanges}>
           Save
         </Button>
-        <Button variant="secondary" disabled={review.isPending} onClick={onCancel}>
+        <Button variant="secondary" disabled={review.isPending} onClick={onClose}>
           Cancel
         </Button>
       </div>
-      {review.error && <ErrorText>{errorMessage(review.error)}</ErrorText>}
+      <ReviewProblem review={review} />
     </form>
   )
 }

@@ -1,15 +1,15 @@
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useLocation, useParams } from 'react-router'
-import { errorMessage, getFinanceRequestOptions, type Receipt } from '../api/client'
+import { getFinanceRequestOptions, type Receipt } from '../api/client'
 import { fetchReceiptPages } from '../finance/receiptPages'
-import { formatDateOnly, requestAmount } from '../finance/requests'
+import { budgetLabel, formatDateOnly, requestAmount } from '../finance/requests'
 import { Spinner } from '../Skeleton'
 import { BackButton } from '../ui/BackButton'
 import { Button } from '../ui/Button'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
-import { ErrorText } from '../ui/FormControls'
 import { PageHeading, SectionHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
@@ -32,7 +32,7 @@ export function Voucher() {
   if (query.isError || !query.data.voucher) {
     return (
       <Page>
-        <ErrorText>{query.isError ? errorMessage(query.error) : 'Only reimbursements have vouchers.'}</ErrorText>
+        <ErrorMessage role="alert" error={query.error ?? 'Only reimbursements have vouchers.'} />
       </Page>
     )
   }
@@ -64,9 +64,7 @@ export function Voucher() {
           <Detail term="Mailing address">{voucher.mailingAddress}</Detail>
           <Detail term="Expense">{request.description}</Detail>
           <Detail term="Transaction date">{request.purchasedOn && formatDateOnly(request.purchasedOn)}</Detail>
-          <Detail term="Budget">
-            {request.budget.team}, {request.budget.lineItem} ({request.budget.code})
-          </Detail>
+          <Detail term="Budget">{budgetLabel(request.budget)}</Detail>
         </DetailList>
         <table className="w-full border-collapse">
           <thead>
@@ -112,7 +110,7 @@ function ReceiptPages({ receipt, pages }: { receipt: Receipt; pages: UseQueryRes
     return (
       <Card className="break-before-page print:border-0 print:p-0">
         <SectionHeading>{receipt.filename}</SectionHeading>
-        {pages.error ? <ErrorText>{errorMessage(pages.error)}</ErrorText> : <Spinner />}
+        {pages.error ? <ErrorMessage role="alert" error={pages.error} /> : <Spinner />}
       </Card>
     )
   }

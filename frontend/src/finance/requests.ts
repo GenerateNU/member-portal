@@ -1,13 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query'
-import {
-  countFinanceRequestsQueryKey,
-  getNewRequestFormQueryKey,
-  getFinanceRequestQueryKey,
-  listBudgetsQueryKey,
-  listFinanceRequestsInfiniteQueryKey,
-  type FinanceRequest,
-  type FinanceRequestDetails,
-} from '../api/client'
+import type { BudgetName, FinanceRequest } from '../api/client'
 
 export type RequestKind = FinanceRequest['kind']
 export type RequestStatus = FinanceRequest['status']
@@ -65,10 +56,6 @@ export function formatDateOnly(date: string) {
   return new Date(year!, month! - 1, day).toLocaleDateString()
 }
 
-export function showUpdatedRequest(queryClient: QueryClient, request: FinanceRequestDetails) {
-  queryClient.setQueryData(getFinanceRequestQueryKey({ path: { requestId: request.id } }), request)
-  void queryClient.invalidateQueries({ queryKey: listFinanceRequestsInfiniteQueryKey() })
-  void queryClient.invalidateQueries({ queryKey: countFinanceRequestsQueryKey() })
-  void queryClient.invalidateQueries({ queryKey: listBudgetsQueryKey() })
-  void queryClient.invalidateQueries({ queryKey: getNewRequestFormQueryKey() })
+export function budgetLabel({ team, lineItem, code }: BudgetName) {
+  return `${team} · ${lineItem} (${code})`
 }

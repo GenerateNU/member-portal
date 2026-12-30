@@ -1,24 +1,19 @@
 import { ArchiveIcon, PlusIcon, UsersIcon } from 'lucide-react'
-import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { canViewAllOrders } from '../capabilities'
 import { FinanceRequestList } from '../finance/FinanceRequestList'
-import { useIsLoadingFinanceRequests } from '../finance/useIsLoadingFinanceRequests'
+import { useRequestSearch } from '../finance/useRequestSearch'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { PageHeading, SectionHeading } from '../ui/Heading'
 import { Page } from '../ui/Page'
 import { SearchInput } from '../ui/SearchInput'
 import { useAuth } from '../useAuth'
-import { useDebounced } from '../hooks/useDebounced'
 
 export function Requests() {
   const { state } = useAuth()
   const [params, setParams] = useSearchParams()
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounced(search.trim(), 250)
-  const loadingRequests = useIsLoadingFinanceRequests()
-  const searching = search.trim() !== debouncedSearch || (search !== '' && loadingRequests)
+  const { search, setSearch, debouncedSearch, searching } = useRequestSearch()
   if (state.status !== 'signed-in') return null
 
   const canSwitch = canViewAllOrders(state.user)

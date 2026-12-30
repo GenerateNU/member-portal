@@ -32,12 +32,14 @@ func chargeableBudgetCondition(memberID, canChargeAnyBudget, rankedRoles string)
 	rankOf := func(roleExpression string) string {
 		return `array_position(` + rankedRoles + `::text[], ` + roleExpression + `)`
 	}
-	return `(b.active AND (` + canChargeAnyBudget + `::boolean OR EXISTS (
+	hasMinimumRole := rankOf(`member.role`) + ` >= ` + rankOf(`b.minimum_role`)
+	isOnBudgetTeam := `(b.team_name IS NULL OR lower(b.team_name) = lower(teams.name))`
+	canChargeEveryTeam := rankOf(`member.role`) + ` >= ` + rankOf(`'`+string(role.Chief)+`'`)
+	budgetBranchAllowsMember := `(b.branch_id = member.branch AND (` + isOnBudgetTeam + ` OR ` + canChargeEveryTeam + `))`
+	memberCanCharge := `EXISTS (
 		SELECT 1 FROM users member LEFT JOIN teams ON teams.id = member.team_id
-		WHERE member.id = ` + memberID + ` AND ` + rankOf(`member.role`) + ` >= ` + rankOf(`b.minimum_role`) + `
-			AND (b.branch_id IS NULL OR (b.branch_id = member.branch AND (
-				b.team_name IS NULL OR lower(b.team_name) = lower(teams.name)
-				OR ` + rankOf(`member.role`) + ` >= ` + rankOf(`'`+string(role.Chief)+`'`) + `))))))`
+		WHERE member.id = ` + memberID + ` AND ` + hasMinimumRole + ` AND (b.branch_id IS NULL OR ` + budgetBranchAllowsMember + `))`
+	return `(b.active AND (` + canChargeAnyBudget + `::boolean OR ` + memberCanCharge + `))`
 }
 
 type BudgetName struct {
@@ -126,17 +128,18 @@ func budgetSaveError(err error) error {
 }
 
 type FinanceSettings struct {
-	OrderNotice string `json:"orderNotice" maxLength:"500" doc:"Shown to everyone requesting an order, such as when orders are placed."`
+	OrderNotice     string `json:"orderNotice" maxLength:"500" doc:"Shown to everyone requesting an order, such as when orders are placed."`
+	BudgetCodeGuide string `json:"budgetCodeGuide" maxLength:"2000" doc:"Shown to finance beside the budgets: what the parts of a budget code and the index codes mean."`
 }
 
 func (s *Store) FinanceSettings(ctx context.Context) (FinanceSettings, error) {
 	var f FinanceSettings
-	err := s.pool.QueryRow(ctx, `SELECT order_notice FROM finance_settings`).Scan(&f.OrderNotice)
+	err := s.pool.QueryRow(ctx, `SELECT order_notice, budget_code_guide FROM finance_settings`).Scan(&f.OrderNotice, &f.BudgetCodeGuide)
 	return f, err
 }
 
 func (s *Store) SaveFinanceSettings(ctx context.Context, f FinanceSettings) error {
-	_, err := s.pool.Exec(ctx, `UPDATE finance_settings SET order_notice = $1`, f.OrderNotice)
+	_, err := s.pool.Exec(ctx, `UPDATE finance_settings SET order_notice = $1, budget_code_guide = $2`, f.OrderNotice, f.BudgetCodeGuide)
 	return err
 }
 

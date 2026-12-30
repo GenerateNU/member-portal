@@ -22,7 +22,7 @@ var (
 	ErrRequestUnfinished   = errors.New("only finished requests can be archived")
 	ErrReceiptsNotAllowed  = errors.New("orders don't take receipts")
 	ErrBudgetNotChargeable = errors.New("you can't charge that budget")
-	ErrRequestChanged      = errors.New("this request changed since you opened it: reload the page and review it again")
+	ErrRequestChanged      = errors.New("this request changed since you opened it: check the changes and review it again")
 )
 
 type FinanceRequest struct {
@@ -82,14 +82,22 @@ type ListFinanceRequestsParams struct {
 	Limit       int
 }
 
-const financeRequestsMatchingFilters = financeRequestTables + `
-	WHERE ($1 = 0 OR r.requester_id = $1)
-		AND ($2 = '' OR r.kind = $2)
-		AND (cardinality($3::text[]) = 0 OR r.status = ANY($3))
-		AND ($4 = '' OR ` + budgetBranchLabel + ` = $4)
-		AND ($5 = '' OR concat_ws(' ', CASE r.kind WHEN 'order' THEN 'ORD-' ELSE 'RMB-' END || r.id, r.description,
-			r.vendor, b.code, ` + budgetTeamLabel + `, users.preferred_name, users.full_name, users.email) ILIKE '%' || $5 || '%')
-		AND ($6 = 'include' OR (r.archived_at IS NOT NULL) = ($6 = 'only'))`
+const (
+	requestNumberExpression = `CASE r.kind WHEN 'order' THEN 'ORD-' ELSE 'RMB-' END || r.id`
+	searchedRequestText     = `concat_ws(' ', ` + requestNumberExpression + `, r.description, r.vendor, b.code, ` + budgetTeamLabel + `,
+		users.preferred_name, users.full_name, users.email)`
+
+	matchesRequester = `($1 = 0 OR r.requester_id = $1)`
+	matchesKind      = `($2 = '' OR r.kind = $2)`
+	matchesStatuses  = `(cardinality($3::text[]) = 0 OR r.status = ANY($3))`
+	matchesBranch    = `($4 = '' OR ` + budgetBranchLabel + ` = $4)`
+	matchesSearch    = `($5 = '' OR ` + searchedRequestText + ` ILIKE '%' || $5 || '%')`
+	matchesArchived  = `($6 = 'include' OR (r.archived_at IS NOT NULL) = ($6 = 'only'))`
+
+	financeRequestsMatchingFilters = financeRequestTables + `
+		WHERE ` + matchesRequester + ` AND ` + matchesKind + ` AND ` + matchesStatuses + `
+			AND ` + matchesBranch + ` AND ` + matchesSearch + ` AND ` + matchesArchived
+)
 
 func (p ListFinanceRequestsParams) filterArgs() []any {
 	return []any{p.RequesterID, string(p.Kind), statusNames(p.Statuses), p.Branch, escapeLike(strings.TrimSpace(p.Search)), string(p.Archived)}
@@ -124,15 +132,15 @@ func (s *Store) ListFinanceRequests(ctx context.Context, p ListFinanceRequestsPa
 		r.Number = finance.RequestNumber(r.Kind, r.ID)
 		return r, err
 	})
-	if err == nil && p.Limit > 0 && len(requests) > p.Limit {
-		requests, more = requests[:p.Limit], true
+	if err == nil && p.Limit > 0 {
+		requests, more = splitPage(requests, p.Limit)
 	}
 	return requests, more, err
 }
 
 type FinanceRequestEvent struct {
 	ID         int64          `json:"id"`
-	Action     string         `json:"action" enum:"status,archived,restored,edited"`
+	Action     string         `json:"action" enum:"status,archived,restored,edited,receipt_added,receipt_removed"`
 	Status     finance.Status `json:"status"`
 	FinalCents *int64         `json:"finalCents,omitempty"`
 	Note       string         `json:"note,omitempty"`
@@ -233,11 +241,10 @@ type FinanceRequestFields struct {
 	PreApproved    bool
 }
 
-// CreateFinanceRequest returns pgx.ErrNoRows when the budget can't be charged.
 func (s *Store) CreateFinanceRequest(ctx context.Context, n NewFinanceRequest, canChargeAnyBudget bool) (id int64, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		status := n.Kind.InitialStatus()
-		if err := tx.QueryRow(ctx,
+		err := tx.QueryRow(ctx,
 			`INSERT INTO finance_requests (kind, status, requester_id, budget_id, description, requested_cents,
 				product_url, vendor, unit_cost_cents, quantity, purchased_on, mailing_address, pre_approved)
 			 SELECT $1, $2, $3, b.id, $5, $6, $7, $8, $9, $10, $11::text::date, $12, $13
@@ -245,10 +252,16 @@ func (s *Store) CreateFinanceRequest(ctx context.Context, n NewFinanceRequest, c
 			 RETURNING id`,
 			n.Kind, status, n.RequesterID, n.BudgetID, n.Description, n.RequestedCents,
 			n.ProductURL, n.Vendor, n.UnitCostCents, n.Quantity, n.PurchasedOn, n.MailingAddress, n.PreApproved,
-			canChargeAnyBudget, role.Ranked).Scan(&id); err != nil {
+			canChargeAnyBudget, role.Ranked).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrBudgetNotChargeable
+		}
+		if err != nil {
 			return err
 		}
-		return recordFinanceRequestEvent(ctx, tx, id, status, nil, "", n.RequesterID)
+		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
+			requestID: id, action: statusChanged, status: status, actorID: n.RequesterID,
+		})
 	})
 	return id, err
 }
@@ -303,17 +316,34 @@ func (s *Store) EditFinanceRequest(ctx context.Context, edit FinanceRequestEdit,
 		if updated.RowsAffected() == 0 {
 			return ErrBudgetNotChargeable
 		}
-		_, err = tx.Exec(ctx,
-			`INSERT INTO finance_request_events (request_id, action, status, actor_id) VALUES ($1, 'edited', $2, $3)`,
-			edit.RequestID, r.status, edit.EditorID)
-		return err
+		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
+			requestID: edit.RequestID, action: requestEdited, status: r.status, actorID: edit.EditorID,
+		})
 	})
 }
 
-func recordFinanceRequestEvent(ctx context.Context, tx pgx.Tx, id int64, status finance.Status, finalCents *int64, note string, actorID int64) error {
+const (
+	statusChanged   = "status"
+	requestArchived = "archived"
+	requestRestored = "restored"
+	requestEdited   = "edited"
+	receiptAdded    = "receipt_added"
+	receiptRemoved  = "receipt_removed"
+)
+
+type newFinanceRequestEvent struct {
+	requestID  int64
+	action     string
+	status     finance.Status
+	finalCents *int64
+	note       string
+	actorID    int64
+}
+
+func recordFinanceRequestEvent(ctx context.Context, tx pgx.Tx, event newFinanceRequestEvent) error {
 	_, err := tx.Exec(ctx,
-		`INSERT INTO finance_request_events (request_id, status, final_cents, note, actor_id) VALUES ($1, $2, $3, $4, $5)`,
-		id, status, finalCents, note, actorID)
+		`INSERT INTO finance_request_events (request_id, action, status, final_cents, note, actor_id) VALUES ($1, $2, $3, $4, $5, $6)`,
+		event.requestID, event.action, event.status, event.finalCents, event.note, event.actorID)
 	return err
 }
 
@@ -375,7 +405,9 @@ func (s *Store) ReviewFinanceRequest(ctx context.Context, id int64, review Finan
 			id, review.Status, review.FinalCents); err != nil {
 			return err
 		}
-		return recordFinanceRequestEvent(ctx, tx, id, review.Status, review.FinalCents, review.Note, review.ReviewerID)
+		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
+			requestID: id, action: statusChanged, status: review.Status, finalCents: review.FinalCents, note: review.Note, actorID: review.ReviewerID,
+		})
 	})
 }
 
@@ -391,7 +423,9 @@ func (s *Store) CancelFinanceRequest(ctx context.Context, id, requesterID int64)
 		if err := setFinanceRequestStatus(ctx, tx, id, finance.Cancelled); err != nil {
 			return err
 		}
-		return recordFinanceRequestEvent(ctx, tx, id, finance.Cancelled, nil, "", requesterID)
+		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
+			requestID: id, action: statusChanged, status: finance.Cancelled, actorID: requesterID,
+		})
 	})
 }
 
@@ -406,18 +440,17 @@ func (s *Store) SetFinanceRequestArchived(ctx context.Context, id int64, archive
 		case archived && !r.status.Finished():
 			return ErrRequestUnfinished
 		}
-		action := "restored"
+		action := requestRestored
 		if archived {
-			action = "archived"
+			action = requestArchived
 		}
 		if _, err := tx.Exec(ctx,
 			`UPDATE finance_requests SET archived_at = CASE WHEN $2 THEN now() END WHERE id = $1`, id, archived); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx,
-			`INSERT INTO finance_request_events (request_id, action, status, actor_id) VALUES ($1, $2, $3, $4)`,
-			id, action, r.status, actorID)
-		return err
+		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
+			requestID: id, action: action, status: r.status, actorID: actorID,
+		})
 	})
 }
 
@@ -474,6 +507,11 @@ func (s *Store) AddReceipt(ctx context.Context, n NewReceipt) (movedToReview boo
 			n.RequestID, n.Filename, n.ContentType, n.SizeBytes, n.DriveFileID); err != nil {
 			return err
 		}
+		if err := recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
+			requestID: n.RequestID, action: receiptAdded, status: r.status, actorID: n.UploaderID,
+		}); err != nil {
+			return err
+		}
 		if r.status != finance.MissingReceipt {
 			return nil
 		}
@@ -481,7 +519,9 @@ func (s *Store) AddReceipt(ctx context.Context, n NewReceipt) (movedToReview boo
 		if err := setFinanceRequestStatus(ctx, tx, n.RequestID, finance.InReview); err != nil {
 			return err
 		}
-		return recordFinanceRequestEvent(ctx, tx, n.RequestID, finance.InReview, nil, "", n.UploaderID)
+		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
+			requestID: n.RequestID, action: statusChanged, status: finance.InReview, actorID: n.UploaderID,
+		})
 	})
 	return movedToReview, err
 }
@@ -500,13 +540,20 @@ func (s *Store) DeleteReceipt(ctx context.Context, requestID, receiptID, actorID
 		).Scan(&driveFileID); err != nil {
 			return err
 		}
+		if err := recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
+			requestID: requestID, action: receiptRemoved, status: r.status, actorID: actorID,
+		}); err != nil {
+			return err
+		}
 		if r.receipts > 1 || r.status == finance.MissingReceipt {
 			return nil
 		}
 		if err := setFinanceRequestStatus(ctx, tx, requestID, finance.MissingReceipt); err != nil {
 			return err
 		}
-		return recordFinanceRequestEvent(ctx, tx, requestID, finance.MissingReceipt, nil, "", actorID)
+		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
+			requestID: requestID, action: statusChanged, status: finance.MissingReceipt, actorID: actorID,
+		})
 	})
 	return driveFileID, err
 }
