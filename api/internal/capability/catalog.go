@@ -91,8 +91,7 @@ var List = []Definition{
 	},
 }
 
-// GrantedWithRole lists what a member is granted for having a role. Accounts that already hold a role are not backfilled:
-// as of 2026-12-27, when manage_branches and manage_teams were added, nothing had been deployed.
+// GrantedWithRole lists what a member is granted on reaching a role. Members who already hold it are not backfilled.
 func GrantedWithRole(r role.Role) []Permission {
 	var out []Permission
 	for _, d := range List {

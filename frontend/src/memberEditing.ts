@@ -1,5 +1,4 @@
 import type { CurrentUser, User } from './api/client'
-import { BRANCHES, type Branch } from './branches'
 import { canManageBranches, holdsAnyCapability } from './capabilities'
 import { rolesEditableBy } from './roles'
 
@@ -20,9 +19,8 @@ export function whyCannotEdit(me: CurrentUser, user: User): string | undefined {
   return 'You can only edit members of your own branch.'
 }
 
-/** The branches someone may put another member in. Empty if they can't change that member's branch. */
-export function assignableBranches(me: CurrentUser, user: User): Branch[] {
-  if (!canManageBranches(me) || !rolesEditableBy(me).includes(user.role)) return []
-  if (canEditEveryBranch(me)) return BRANCHES
-  return me.branch && (!user.branch || isInMyBranch(me, user)) ? [me.branch] : []
+/** Without canEditEveryBranch, the only branch they can be put in is my own. */
+export function canChangeBranchOf(me: CurrentUser, user: User) {
+  if (!canManageBranches(me) || !rolesEditableBy(me).includes(user.role)) return false
+  return canEditEveryBranch(me) || (me.branch !== undefined && (!user.branch || isInMyBranch(me, user)))
 }

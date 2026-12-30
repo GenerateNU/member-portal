@@ -1,7 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { setPreferredNameMutation } from '../api/client'
-import { BRANCHES } from '../branches'
 import { BranchLabel } from '../BranchLabel'
 import { CapabilityList } from '../CapabilityList'
 import { canManageBranches, canManageTeams } from '../capabilities'
@@ -87,13 +86,9 @@ export function MyProfile() {
           <Detail term="Role">{ROLE_LABELS[user.role]}</Detail>
           <Detail term="Branch">
             {canEditBranch ? (
-              <BranchSelect
-                user={user}
-                branches={BRANCHES}
-                onSaved={({ branch, team }) => patchCurrentUserLocally({ branch, team })}
-              />
+              <BranchSelect user={user} onSaved={({ branch, team }) => patchCurrentUserLocally({ branch, team })} />
             ) : (
-              <BranchLabel branch={user.branch} />
+              <BranchLabel branchId={user.branch} />
             )}
           </Detail>
           <Detail term="Team">

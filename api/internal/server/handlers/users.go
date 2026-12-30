@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/GenerateNU/member-portal/api/internal/auth"
-	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/role"
 	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
@@ -60,16 +59,6 @@ func (h *handlers) registerUsers(api huma.API) {
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound},
 	}, capability.AccessAdmin, capability.EditRoles), h.setRole)
-
-	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
-		OperationID: "set-branch",
-		Method:      http.MethodPut,
-		Path:        "/api/users/{userId}/branch",
-		Summary:     "Set or clear a user's branch",
-		Description: "Changing it also takes them off their team, since a team belongs to one branch. " + branchScopeNote,
-		Tags:        []string{"Access"},
-		Errors:      []int{http.StatusNotFound},
-	}, capability.AccessAdmin, capability.ManageBranches), h.setBranch)
 }
 
 type ListUsersInput struct {
@@ -217,38 +206,6 @@ func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, err
 		return nil, err
 	}
 	ok, err := h.deps.Store.SetRole(ctx, in.UserID, in.Body.Role)
-	return h.updatedUser(ctx, in.UserID, ok, err)
-}
-
-const branchScopeNote = "Holders of access_admin, which includes executive directors, can put anyone in any branch. With edit_all_branches you can do the same for anyone who doesn't rank above you, yourself included. Others can only add people without a branch to their own, or remove people from it, and can't change their own branch, or that of someone ranked above them."
-
-type BranchInput struct {
-	UserIDInput
-	Body struct {
-		Branch *branch.Branch `json:"branch,omitempty" doc:"Leave out to clear it."`
-	}
-}
-
-func (h *handlers) setBranch(ctx context.Context, in *BranchInput) (*UserOutput, error) {
-	target, err := h.userNotOutrankingCaller(ctx, in.UserID)
-	if err != nil {
-		return nil, err
-	}
-	scope, err := h.callerEditScope(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !scope.everyBranch {
-		switch {
-		case target.ID == scope.callerID:
-			return nil, huma.Error403Forbidden("you need access_admin or edit_all_branches to change your own branch")
-		case target.Branch != nil && !scope.isOwnBranch(target.Branch):
-			return nil, huma.Error403Forbidden("you can only edit people in your own branch")
-		case in.Body.Branch != nil && !scope.isOwnBranch(in.Body.Branch):
-			return nil, huma.Error403Forbidden("you can only assign people to your own branch")
-		}
-	}
-	ok, err := h.deps.Store.SetBranch(ctx, in.UserID, in.Body.Branch)
 	return h.updatedUser(ctx, in.UserID, ok, err)
 }
 

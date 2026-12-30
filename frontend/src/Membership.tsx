@@ -8,7 +8,7 @@ import {
   type User,
 } from './api/client'
 import { BranchSquare } from './BranchLabel'
-import { BRANCH_LABELS, type Branch } from './branches'
+import { useBranches } from './branches'
 import { dateInputValue, startOfLocalDay } from './dates'
 import { useRefetchMember } from './hooks/useRefetchMember'
 import { ROLE_LABELS, type Role } from './roles'
@@ -50,14 +50,15 @@ export function RoleSelect({ user, roles }: { user: User; roles: Role[] }) {
 
 export function BranchSelect({
   user,
-  branches,
+  onlyBranchId,
   onSaved,
 }: {
   user: Pick<User, 'id' | 'branch'>
-  branches: Branch[]
+  onlyBranchId?: string
   onSaved?: (user: User) => void
 }) {
   const refetchMember = useRefetchMember(user.id)
+  const branches = useBranches()
   const setBranch = useMutation({
     ...setBranchMutation(),
     onSuccess: async (saved) => {
@@ -69,16 +70,19 @@ export function BranchSelect({
 
   return (
     <div className={membershipFieldClassName}>
-      <Select<Branch | ''>
+      <Select
         label="Branch"
         value={shownBranch ?? ''}
-        pending={setBranch.isPending}
+        pending={branches.isPending || setBranch.isPending}
         options={[
           { value: '', label: 'None' },
-          ...branches.map((b) => ({ value: b, label: BRANCH_LABELS[b], icon: <BranchSquare branch={b} /> })),
+          ...(branches.data ?? [])
+            .filter((b) => !onlyBranchId || b.id === onlyBranchId)
+            .map((b) => ({ value: b.id, label: b.name, icon: <BranchSquare color={b.color} /> })),
         ]}
         onChange={(branch) => setBranch.mutate({ path: { userId: user.id }, body: { branch: branch || undefined } })}
       />
+      <ErrorMessage role="alert" error={branches.error} fallback="Could not load the branches" />
       <ErrorMessage role="alert" error={setBranch.error} />
     </div>
   )
