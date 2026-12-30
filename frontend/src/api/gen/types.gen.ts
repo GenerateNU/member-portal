@@ -44,6 +44,85 @@ export type BranchInputBody = {
     branch?: string;
 };
 
+export type Budget = {
+    /**
+     * Inactive budgets can't be charged, but keep their requests.
+     */
+    active: boolean;
+    /**
+     * null: no allocation is tracked.
+     */
+    allocatedCents: number | null;
+    /**
+     * The branch's name, or All branches.
+     */
+    branch: string;
+    /**
+     * Only members of this branch can charge it. null: every branch can.
+     */
+    branchId: string | null;
+    code: string;
+    /**
+     * Approved, ordered, arrived and paid requests.
+     */
+    committedCents: number;
+    id: number;
+    /**
+     * University index code printed on expense vouchers.
+     */
+    indexCode: string;
+    lineItem: string;
+    /**
+     * The lowest role that can charge it.
+     */
+    minimumRole: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
+    /**
+     * Requests still awaiting review.
+     */
+    pendingCents: number;
+    /**
+     * The team's name, or who can charge it when it has no team, such as Chiefs.
+     */
+    team: string;
+    /**
+     * Below chief, only members of the branch's team with this name can charge it, whatever its semester. null: every team can.
+     */
+    teamName: string | null;
+};
+
+export type BudgetFields = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Inactive budgets can't be charged, but keep their requests.
+     */
+    active: boolean;
+    /**
+     * null: no allocation is tracked.
+     */
+    allocatedCents: number | null;
+    /**
+     * Only members of this branch can charge it. null: every branch can.
+     */
+    branchId: string | null;
+    code: string;
+    /**
+     * University index code printed on expense vouchers.
+     */
+    indexCode: string;
+    lineItem: string;
+    /**
+     * The lowest role that can charge it.
+     */
+    minimumRole: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
+    /**
+     * Below chief, only members of the branch's team with this name can charge it, whatever its semester. null: every team can.
+     */
+    teamName: string | null;
+};
+
 export type CapabilityDefinition = {
     default: boolean;
     description: string;
@@ -101,6 +180,14 @@ export type CreateTeamInputBody = {
     name: string;
     semester: 'spring' | 'fall';
     year: number;
+};
+
+export type CreatedBudgetOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    id: number;
 };
 
 export type CurrentUser = {
@@ -201,6 +288,21 @@ export type ExpiryInputBody = {
      * null: the account never expires. A time in the past expires it now.
      */
     expiresAt: string | null;
+};
+
+export type FinanceSettings = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Shown to finance beside the budgets: what the parts of a budget code and the index codes mean.
+     */
+    budgetCodeGuide: string;
+    /**
+     * Shown to everyone requesting an order, such as when orders are placed.
+     */
+    orderNotice: string;
 };
 
 export type Grant = {
@@ -467,6 +569,35 @@ export type BranchInputBodyWritable = {
     branch?: string;
 };
 
+export type BudgetFieldsWritable = {
+    /**
+     * Inactive budgets can't be charged, but keep their requests.
+     */
+    active: boolean;
+    /**
+     * null: no allocation is tracked.
+     */
+    allocatedCents: number | null;
+    /**
+     * Only members of this branch can charge it. null: every branch can.
+     */
+    branchId: string | null;
+    code: string;
+    /**
+     * University index code printed on expense vouchers.
+     */
+    indexCode: string;
+    lineItem: string;
+    /**
+     * The lowest role that can charge it.
+     */
+    minimumRole: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
+    /**
+     * Below chief, only members of the branch's team with this name can charge it, whatever its semester. null: every team can.
+     */
+    teamName: string | null;
+};
+
 export type CapabilityHistoryPageWritable = {
     events: Array<CapabilityGrantEvent>;
     /**
@@ -483,6 +614,10 @@ export type CreateTeamInputBodyWritable = {
     name: string;
     semester: 'spring' | 'fall';
     year: number;
+};
+
+export type CreatedBudgetOutputBodyWritable = {
+    id: number;
 };
 
 export type CurrentUserWritable = {
@@ -556,6 +691,17 @@ export type ExpiryInputBodyWritable = {
      * null: the account never expires. A time in the past expires it now.
      */
     expiresAt: string | null;
+};
+
+export type FinanceSettingsWritable = {
+    /**
+     * Shown to finance beside the budgets: what the parts of a budget code and the index codes mean.
+     */
+    budgetCodeGuide: string;
+    /**
+     * Shown to everyone requesting an order, such as when orders are placed.
+     */
+    orderNotice: string;
 };
 
 export type GrantWritable = {
@@ -801,6 +947,197 @@ export type ListCapabilitiesResponses = {
 };
 
 export type ListCapabilitiesResponse = ListCapabilitiesResponses[keyof ListCapabilitiesResponses];
+
+export type ListBudgetsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/finance/budgets';
+};
+
+export type ListBudgetsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ListBudgetsError = ListBudgetsErrors[keyof ListBudgetsErrors];
+
+export type ListBudgetsResponses = {
+    /**
+     * OK
+     */
+    200: Array<Budget>;
+};
+
+export type ListBudgetsResponse = ListBudgetsResponses[keyof ListBudgetsResponses];
+
+export type CreateBudgetData = {
+    body: BudgetFieldsWritable;
+    path?: never;
+    query?: never;
+    url: '/api/finance/budgets';
+};
+
+export type CreateBudgetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CreateBudgetError = CreateBudgetErrors[keyof CreateBudgetErrors];
+
+export type CreateBudgetResponses = {
+    /**
+     * Created
+     */
+    201: CreatedBudgetOutputBody;
+};
+
+export type CreateBudgetResponse = CreateBudgetResponses[keyof CreateBudgetResponses];
+
+export type UpdateBudgetData = {
+    body: BudgetFieldsWritable;
+    path: {
+        budgetId: number;
+    };
+    query?: never;
+    url: '/api/finance/budgets/{budgetId}';
+};
+
+export type UpdateBudgetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type UpdateBudgetError = UpdateBudgetErrors[keyof UpdateBudgetErrors];
+
+export type UpdateBudgetResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UpdateBudgetResponse = UpdateBudgetResponses[keyof UpdateBudgetResponses];
+
+export type GetFinanceSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/finance/settings';
+};
+
+export type GetFinanceSettingsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetFinanceSettingsError = GetFinanceSettingsErrors[keyof GetFinanceSettingsErrors];
+
+export type GetFinanceSettingsResponses = {
+    /**
+     * OK
+     */
+    200: FinanceSettings;
+};
+
+export type GetFinanceSettingsResponse = GetFinanceSettingsResponses[keyof GetFinanceSettingsResponses];
+
+export type SaveFinanceSettingsData = {
+    body: FinanceSettingsWritable;
+    path?: never;
+    query?: never;
+    url: '/api/finance/settings';
+};
+
+export type SaveFinanceSettingsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type SaveFinanceSettingsError = SaveFinanceSettingsErrors[keyof SaveFinanceSettingsErrors];
+
+export type SaveFinanceSettingsResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type SaveFinanceSettingsResponse = SaveFinanceSettingsResponses[keyof SaveFinanceSettingsResponses];
 
 export type GetHealthData = {
     body?: never;

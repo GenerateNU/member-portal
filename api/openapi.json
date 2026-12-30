@@ -77,6 +77,186 @@
         },
         "type": "object"
       },
+      "Budget": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "description": "Inactive budgets can't be charged, but keep their requests.",
+            "type": "boolean"
+          },
+          "allocatedCents": {
+            "description": "null: no allocation is tracked.",
+            "format": "int64",
+            "maximum": 10000000000,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "branch": {
+            "description": "The branch's name, or All branches.",
+            "type": "string"
+          },
+          "branchId": {
+            "description": "Only members of this branch can charge it. null: every branch can.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "committedCents": {
+            "description": "Approved, ordered, arrived and paid requests.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "indexCode": {
+            "description": "University index code printed on expense vouchers.",
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "lineItem": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "minimumRole": {
+            "description": "The lowest role that can charge it.",
+            "enum": [
+              "member",
+              "lead",
+              "chief",
+              "director",
+              "executive_director"
+            ],
+            "type": "string"
+          },
+          "pendingCents": {
+            "description": "Requests still awaiting review.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "team": {
+            "description": "The team's name, or who can charge it when it has no team, such as Chiefs.",
+            "type": "string"
+          },
+          "teamName": {
+            "description": "Below chief, only members of the branch's team with this name can charge it, whatever its semester. null: every team can.",
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "branch",
+          "team",
+          "committedCents",
+          "pendingCents",
+          "code",
+          "branchId",
+          "teamName",
+          "minimumRole",
+          "lineItem",
+          "indexCode",
+          "active",
+          "allocatedCents"
+        ],
+        "type": "object"
+      },
+      "BudgetFields": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/BudgetFields.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "description": "Inactive budgets can't be charged, but keep their requests.",
+            "type": "boolean"
+          },
+          "allocatedCents": {
+            "description": "null: no allocation is tracked.",
+            "format": "int64",
+            "maximum": 10000000000,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "branchId": {
+            "description": "Only members of this branch can charge it. null: every branch can.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "indexCode": {
+            "description": "University index code printed on expense vouchers.",
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "lineItem": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "minimumRole": {
+            "description": "The lowest role that can charge it.",
+            "enum": [
+              "member",
+              "lead",
+              "chief",
+              "director",
+              "executive_director"
+            ],
+            "type": "string"
+          },
+          "teamName": {
+            "description": "Below chief, only members of the branch's team with this name can charge it, whatever its semester. null: every team can.",
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "branchId",
+          "teamName",
+          "minimumRole",
+          "lineItem",
+          "indexCode",
+          "active",
+          "allocatedCents"
+        ],
+        "type": "object"
+      },
       "CapabilityDefinition": {
         "additionalProperties": false,
         "properties": {
@@ -249,6 +429,28 @@
           "branch",
           "semester",
           "year"
+        ],
+        "type": "object"
+      },
+      "CreatedBudgetOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/CreatedBudgetOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
         ],
         "type": "object"
       },
@@ -436,6 +638,35 @@
         },
         "required": [
           "expiresAt"
+        ],
+        "type": "object"
+      },
+      "FinanceSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/FinanceSettings.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "budgetCodeGuide": {
+            "description": "Shown to finance beside the budgets: what the parts of a budget code and the index codes mean.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "orderNotice": {
+            "description": "Shown to everyone requesting an order, such as when orders are placed.",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderNotice",
+          "budgetCodeGuide"
         ],
         "type": "object"
       },
@@ -1209,6 +1440,378 @@
         "summary": "Every capability and its modifiers",
         "tags": [
           "Access"
+        ]
+      }
+    },
+    "/api/finance/budgets": {
+      "get": {
+        "description": "Requires the finance_dashboard capability.",
+        "operationId": "list-budgets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Budget"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every budget and how much of it is spent",
+        "tags": [
+          "Finance"
+        ]
+      },
+      "post": {
+        "description": "Requires the finance_dashboard capability with manage_budgets.",
+        "operationId": "create-budget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedBudgetOutputBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a budget",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/budgets/{budgetId}": {
+      "put": {
+        "description": "Requires the finance_dashboard capability with manage_budgets.",
+        "operationId": "update-budget",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "budgetId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit a budget",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/settings": {
+      "get": {
+        "description": "Requires the finance_dashboard capability.",
+        "operationId": "get-finance-settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceSettings"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Finance settings",
+        "tags": [
+          "Finance"
+        ]
+      },
+      "put": {
+        "description": "Requires the finance_dashboard capability with manage_budgets.",
+        "operationId": "save-finance-settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinanceSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change finance settings",
+        "tags": [
+          "Finance"
         ]
       }
     },
