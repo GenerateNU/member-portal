@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { createTeamMutation, listTeamsOptions, listTeamsQueryKey, setTeamMutation, type User } from './api/client'
-import { BRANCH_LABELS, type Branch } from './branches'
+import { useBranches } from './branches'
 import { useRefetchMember } from './hooks/useRefetchMember'
 import { PlusIcon } from './icons'
 import { Select } from './Select'
@@ -27,7 +27,7 @@ export function TeamEditor({ user, onSaved }: Props) {
   })
   const shownTeamId = setTeam.isPending ? setTeam.variables.body.teamId : user.team?.id
   const branchTeams = teams.data?.filter((t) => t.branch === user.branch) ?? (user.team ? [user.team] : [])
-  const assign = (teamId?: number) => setTeam.mutate({ path: { userId: user.id }, body: { teamId } })
+  const assign = (teamId?: string) => setTeam.mutate({ path: { userId: user.id }, body: { teamId } })
 
   if (!user.branch) return <span className="text-muted">Needs a branch first</span>
 
@@ -36,13 +36,10 @@ export function TeamEditor({ user, onSaved }: Props) {
       <Select
         className="w-full"
         label="Team"
-        value={shownTeamId?.toString() ?? NO_TEAM}
+        value={shownTeamId ?? NO_TEAM}
         pending={teams.isPending || setTeam.isPending}
-        options={[
-          { value: NO_TEAM, label: 'None' },
-          ...branchTeams.map((t) => ({ value: t.id.toString(), label: teamLabel(t) })),
-        ]}
-        onChange={(id) => assign(id === NO_TEAM ? undefined : Number(id))}
+        options={[{ value: NO_TEAM, label: 'None' }, ...branchTeams.map((t) => ({ value: t.id, label: teamLabel(t) }))]}
+        onChange={(id) => assign(id === NO_TEAM ? undefined : id)}
       />
       <ErrorMessage role="alert" error={teams.error} fallback="Could not load the teams" />
       <ErrorMessage role="alert" error={setTeam.error} />
@@ -51,7 +48,7 @@ export function TeamEditor({ user, onSaved }: Props) {
   )
 }
 
-type CreateTeamProps = { branch: Branch; onCreated: (teamId: number) => void }
+type CreateTeamProps = { branch: string; onCreated: (teamId: string) => void }
 
 function CreateTeam({ branch, onCreated }: CreateTeamProps) {
   const [open, setOpen] = useState(false)
@@ -76,6 +73,7 @@ const fieldLabelClassName = 'text-sm font-medium'
 
 function CreateTeamModal({ branch, onCreated, onClose }: CreateTeamProps & { onClose: () => void }) {
   const queryClient = useQueryClient()
+  const branchName = useBranches().data?.find((b) => b.id === branch)?.name ?? branch
   const [name, setName] = useState('')
   const [semester, setSemester] = useState(() => semesterOf(new Date()))
   const [year, setYear] = useState(() => new Date().getFullYear().toString())
@@ -95,7 +93,7 @@ function CreateTeamModal({ branch, onCreated, onClose }: CreateTeamProps & { onC
   }
 
   return (
-    <Modal title={`Create a ${BRANCH_LABELS[branch]} team`} onClose={onClose} locked={busy}>
+    <Modal title={`Create a team in ${branchName}`} onClose={onClose} locked={busy}>
       <form className="mt-4 flex flex-col gap-4" onSubmit={submit}>
         <label className={fieldClassName}>
           <span className={fieldLabelClassName}>Name</span>

@@ -15,7 +15,7 @@ import {
 } from '../capabilities'
 import { formatDate } from '../dates'
 import { AccountExpiryEditor, BranchSelect, RoleSelect } from '../Membership'
-import { assignableBranches, whyCannotEdit } from '../memberEditing'
+import { canChangeBranchOf, canEditEveryBranch, whyCannotEdit } from '../memberEditing'
 import { ProfileHeader } from '../ProfileHeader'
 import { ROLE_LABELS, rolesEditableBy } from '../roles'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
@@ -64,7 +64,7 @@ export function MemberProfile() {
   const editableRoles = rolesEditableBy(me)
   const cannotEditReason = whyCannotEdit(me, user)
   const canEdit = !cannotEditReason
-  const branches = assignableBranches(me, user)
+  const canEditBranch = canChangeBranchOf(me, user)
   const canGrant = canGrantCapabilities(me)
   const seesGrants = canManageUsers(me)
   const canEditRole = canEdit && holdsAnyCapability(me, 'access_admin', 'edit_roles')
@@ -93,10 +93,10 @@ export function MemberProfile() {
             {canEditRole ? <RoleSelect user={user} roles={editableRoles} /> : ROLE_LABELS[user.role]}
           </Detail>
           <Detail term="Branch">
-            {branches.length > 0 ? (
-              <BranchSelect user={user} branches={branches} />
+            {canEditBranch ? (
+              <BranchSelect user={user} onlyBranchId={canEditEveryBranch(me) ? undefined : me.branch} />
             ) : (
-              <BranchLabel branch={user.branch} />
+              <BranchLabel branchId={user.branch} />
             )}
           </Detail>
           <Detail term="Team">

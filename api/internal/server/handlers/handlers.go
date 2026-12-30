@@ -6,7 +6,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/GenerateNU/member-portal/api/internal/auth"
-	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/config"
 	"github.com/GenerateNU/member-portal/api/internal/portal"
@@ -32,6 +31,7 @@ func Register(api huma.API, deps Deps) {
 	h.registerCapabilities(api)
 	h.registerUsers(api)
 	h.registerGrants(api)
+	h.registerBranches(api)
 	h.registerTeams(api)
 }
 
@@ -84,11 +84,11 @@ func (h *handlers) userNotOutrankingCaller(ctx context.Context, userID int64) (s
 type editScope struct {
 	callerID    int64
 	everyBranch bool
-	branch      *branch.Branch
+	branch      *string
 }
 
-func (s editScope) isOwnBranch(b *branch.Branch) bool {
-	return b != nil && s.branch != nil && *b == *s.branch
+func (s editScope) isOwnBranch(branchID *string) bool {
+	return branchID != nil && s.branch != nil && *branchID == *s.branch
 }
 
 func (h *handlers) callerEditScope(ctx context.Context) (editScope, error) {

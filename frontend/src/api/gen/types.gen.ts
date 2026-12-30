@@ -24,15 +24,24 @@ export type AuthConfig = {
     testMode: boolean;
 };
 
+export type Branch = {
+    /**
+     * Hex, like #187dff.
+     */
+    color: string;
+    id: string;
+    name: string;
+};
+
 export type BranchInputBody = {
     /**
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
     /**
-     * Leave out to clear it.
+     * A branch's id. Leave out to clear it.
      */
-    branch?: 'hardware' | 'software' | 'data' | 'games' | 'management';
+    branch?: string;
 };
 
 export type CapabilityDefinition = {
@@ -88,7 +97,10 @@ export type CreateTeamInputBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    branch: 'hardware' | 'software' | 'data' | 'games' | 'management';
+    /**
+     * A branch's id.
+     */
+    branch: string;
     name: string;
     semester: 'spring' | 'fall';
     year: number;
@@ -100,9 +112,9 @@ export type CurrentUser = {
      */
     readonly $schema?: string;
     /**
-     * Absent until someone sets it.
+     * A branch's id. Absent until someone sets it.
      */
-    branch?: 'hardware' | 'software' | 'data' | 'games' | 'management';
+    branch?: string;
     /**
      * What the user may do: their grants, or nothing once the account has expired. A modifier is listed only while its capability is held.
      */
@@ -307,7 +319,7 @@ export type SetTeamInputBody = {
     /**
      * Leave out to remove them from their team.
      */
-    teamId?: number;
+    teamId?: string;
 };
 
 export type SystemActor = {
@@ -319,8 +331,11 @@ export type Team = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    branch: 'hardware' | 'software' | 'data' | 'games' | 'management';
-    id: number;
+    /**
+     * A branch's id.
+     */
+    branch: string;
+    id: string;
     name: string;
     semester: 'spring' | 'fall';
     year: number;
@@ -336,9 +351,9 @@ export type User = {
      */
     alwaysAdmin: boolean;
     /**
-     * Absent until someone sets it.
+     * A branch's id. Absent until someone sets it.
      */
-    branch?: 'hardware' | 'software' | 'data' | 'games' | 'management';
+    branch?: string;
     createdAt: string;
     email?: string;
     expired: boolean;
@@ -381,9 +396,9 @@ export type UserWithCapabilities = {
      */
     alwaysAdmin: boolean;
     /**
-     * Absent until someone sets it.
+     * A branch's id. Absent until someone sets it.
      */
-    branch?: 'hardware' | 'software' | 'data' | 'games' | 'management';
+    branch?: string;
     /**
      * What the user holds right now: their grants, or nothing once the account has expired.
      */
@@ -450,9 +465,9 @@ export type AuthConfigWritable = {
 
 export type BranchInputBodyWritable = {
     /**
-     * Leave out to clear it.
+     * A branch's id. Leave out to clear it.
      */
-    branch?: 'hardware' | 'software' | 'data' | 'games' | 'management';
+    branch?: string;
 };
 
 export type CapabilityHistoryPageWritable = {
@@ -464,7 +479,10 @@ export type CapabilityHistoryPageWritable = {
 };
 
 export type CreateTeamInputBodyWritable = {
-    branch: 'hardware' | 'software' | 'data' | 'games' | 'management';
+    /**
+     * A branch's id.
+     */
+    branch: string;
     name: string;
     semester: 'spring' | 'fall';
     year: number;
@@ -472,9 +490,9 @@ export type CreateTeamInputBodyWritable = {
 
 export type CurrentUserWritable = {
     /**
-     * Absent until someone sets it.
+     * A branch's id. Absent until someone sets it.
      */
-    branch?: 'hardware' | 'software' | 'data' | 'games' | 'management';
+    branch?: string;
     /**
      * What the user may do: their grants, or nothing once the account has expired. A modifier is listed only while its capability is held.
      */
@@ -596,12 +614,15 @@ export type SetTeamInputBodyWritable = {
     /**
      * Leave out to remove them from their team.
      */
-    teamId?: number;
+    teamId?: string;
 };
 
 export type TeamWritable = {
-    branch: 'hardware' | 'software' | 'data' | 'games' | 'management';
-    id: number;
+    /**
+     * A branch's id.
+     */
+    branch: string;
+    id: string;
     name: string;
     semester: 'spring' | 'fall';
     year: number;
@@ -613,9 +634,9 @@ export type UserWritable = {
      */
     alwaysAdmin: boolean;
     /**
-     * Absent until someone sets it.
+     * A branch's id. Absent until someone sets it.
      */
-    branch?: 'hardware' | 'software' | 'data' | 'games' | 'management';
+    branch?: string;
     createdAt: string;
     email?: string;
     expired: boolean;
@@ -654,9 +675,9 @@ export type UserWithCapabilitiesWritable = {
      */
     alwaysAdmin: boolean;
     /**
-     * Absent until someone sets it.
+     * A branch's id. Absent until someone sets it.
      */
-    branch?: 'hardware' | 'software' | 'data' | 'games' | 'management';
+    branch?: string;
     /**
      * What the user holds right now: their grants, or nothing once the account has expired.
      */
@@ -725,6 +746,35 @@ export type GetAuthConfigResponses = {
 };
 
 export type GetAuthConfigResponse = GetAuthConfigResponses[keyof GetAuthConfigResponses];
+
+export type ListBranchesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/branches';
+};
+
+export type ListBranchesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ListBranchesError = ListBranchesErrors[keyof ListBranchesErrors];
+
+export type ListBranchesResponses = {
+    /**
+     * OK
+     */
+    200: Array<Branch>;
+};
+
+export type ListBranchesResponse = ListBranchesResponses[keyof ListBranchesResponses];
 
 export type ListCapabilitiesData = {
     body?: never;

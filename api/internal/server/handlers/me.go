@@ -11,7 +11,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/GenerateNU/member-portal/api/internal/auth"
-	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/portal"
 	"github.com/GenerateNU/member-portal/api/internal/role"
@@ -44,7 +43,7 @@ type CurrentUser struct {
 	Email         string            `json:"email"`
 	PreferredName string            `json:"preferredName,omitempty" doc:"Set by the user in this app."`
 	Role          role.Role         `json:"role"`
-	Branch        *branch.Branch    `json:"branch,omitempty" doc:"Absent until someone sets it."`
+	Branch        *string           `json:"branch,omitempty" doc:"A branch's id. Absent until someone sets it."`
 	Team          *store.Team       `json:"team,omitempty" doc:"Absent when the user is not on a team."`
 	ExpiresAt     *time.Time        `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
 	Expired       bool              `json:"expired"`

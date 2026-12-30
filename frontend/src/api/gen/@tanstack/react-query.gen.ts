@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createTeam, getAuthConfig, getHealth, getMe, getUser, grantCapability, listCapabilities, listCapabilityHistory, listTeams, listUsers, type Options, revokeCapability, setAccountExpiry, setBranch, setCapability, setPreferredName, setRole, setTeam } from '../sdk.gen';
-import type { CreateTeamData, CreateTeamError, CreateTeamResponse, GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListTeamsData, ListTeamsError, ListTeamsResponse, ListUsersData, ListUsersError, ListUsersResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetBranchData, SetBranchError, SetBranchResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse, SetTeamData, SetTeamError, SetTeamResponse } from '../types.gen';
+import { createTeam, getAuthConfig, getHealth, getMe, getUser, grantCapability, listBranches, listCapabilities, listCapabilityHistory, listTeams, listUsers, type Options, revokeCapability, setAccountExpiry, setBranch, setCapability, setPreferredName, setRole, setTeam } from '../sdk.gen';
+import type { CreateTeamData, CreateTeamError, CreateTeamResponse, GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListBranchesData, ListBranchesError, ListBranchesResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListTeamsData, ListTeamsError, ListTeamsResponse, ListUsersData, ListUsersError, ListUsersResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetBranchData, SetBranchError, SetBranchResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse, SetTeamData, SetTeamError, SetTeamResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -55,6 +55,24 @@ export const getAuthConfigOptions = (options?: Options<GetAuthConfigData>) => qu
         return data;
     },
     queryKey: getAuthConfigQueryKey(options)
+});
+
+export const listBranchesQueryKey = (options?: Options<ListBranchesData>) => createQueryKey('listBranches', options);
+
+/**
+ * Every branch, by name
+ */
+export const listBranchesOptions = (options?: Options<ListBranchesData>) => queryOptions<ListBranchesResponse, ListBranchesError, ListBranchesResponse, ReturnType<typeof listBranchesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listBranches({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listBranchesQueryKey(options)
 });
 
 export const listCapabilitiesQueryKey = (options?: Options<ListCapabilitiesData>) => createQueryKey('listCapabilities', options);

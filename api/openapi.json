@@ -37,6 +37,27 @@
         ],
         "type": "object"
       },
+      "Branch": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "description": "Hex, like #187dff.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color"
+        ],
+        "type": "object"
+      },
       "BranchInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -50,14 +71,7 @@
             "type": "string"
           },
           "branch": {
-            "description": "Leave out to clear it.",
-            "enum": [
-              "hardware",
-              "software",
-              "data",
-              "games",
-              "management"
-            ],
+            "description": "A branch's id. Leave out to clear it.",
             "type": "string"
           }
         },
@@ -210,13 +224,7 @@
             "type": "string"
           },
           "branch": {
-            "enum": [
-              "hardware",
-              "software",
-              "data",
-              "games",
-              "management"
-            ],
+            "description": "A branch's id.",
             "type": "string"
           },
           "name": {
@@ -259,14 +267,7 @@
             "type": "string"
           },
           "branch": {
-            "description": "Absent until someone sets it.",
-            "enum": [
-              "hardware",
-              "software",
-              "data",
-              "games",
-              "management"
-            ],
+            "description": "A branch's id. Absent until someone sets it.",
             "type": "string"
           },
           "capabilities": {
@@ -791,8 +792,8 @@
           },
           "teamId": {
             "description": "Leave out to remove them from their team.",
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           }
         },
         "type": "object"
@@ -825,18 +826,12 @@
             "type": "string"
           },
           "branch": {
-            "enum": [
-              "hardware",
-              "software",
-              "data",
-              "games",
-              "management"
-            ],
+            "description": "A branch's id.",
             "type": "string"
           },
           "id": {
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "name": {
             "type": "string"
@@ -879,14 +874,7 @@
             "type": "boolean"
           },
           "branch": {
-            "description": "Absent until someone sets it.",
-            "enum": [
-              "hardware",
-              "software",
-              "data",
-              "games",
-              "management"
-            ],
+            "description": "A branch's id. Absent until someone sets it.",
             "type": "string"
           },
           "createdAt": {
@@ -972,14 +960,7 @@
             "type": "boolean"
           },
           "branch": {
-            "description": "Absent until someone sets it.",
-            "enum": [
-              "hardware",
-              "software",
-              "data",
-              "games",
-              "management"
-            ],
+            "description": "A branch's id. Absent until someone sets it.",
             "type": "string"
           },
           "capabilities": {
@@ -1130,6 +1111,55 @@
         "summary": "How the frontend should sign users in",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/api/branches": {
+      "get": {
+        "operationId": "list-branches",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Branch"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every branch, by name",
+        "tags": [
+          "Branches"
         ]
       }
     },
@@ -1765,7 +1795,7 @@
         ],
         "summary": "Set or clear a user's branch",
         "tags": [
-          "Access"
+          "Branches"
         ]
       }
     },

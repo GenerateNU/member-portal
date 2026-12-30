@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/GenerateNU/member-portal/api/internal/branch"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/role"
 )
@@ -89,6 +88,7 @@ func (s *Store) SetRole(ctx context.Context, id int64, r role.Role) (bool, error
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 
+	// Lock the user while reading their old role, so two role changes can't overlap.
 	var old role.Role
 	err = tx.QueryRow(ctx, `SELECT role FROM users WHERE id = $1 FOR UPDATE`, id).Scan(&old)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -97,12 +97,14 @@ func (s *Store) SetRole(ctx context.Context, id int64, r role.Role) (bool, error
 	if err != nil {
 		return false, err
 	}
+	// Save the new role.
 	if _, err := tx.Exec(ctx, `UPDATE users SET role = $2 WHERE id = $1`, id, r); err != nil {
 		return false, err
 	}
 
 	before, after := capability.GrantedWithRole(old), capability.GrantedWithRole(r)
 	kind, memberID := ChangedBySystem.kind(), ChangedBySystem.memberIDOrNil()
+	// Grant what only the new role brings, and log it.
 	if _, err := tx.Exec(ctx,
 		`WITH added AS (
 			INSERT INTO capability_grants (user_id, capability, modifier, granted_by_kind, granted_by)
@@ -114,6 +116,7 @@ func (s *Store) SetRole(ctx context.Context, id int64, r role.Role) (bool, error
 		id, capabilityNamesMissingFrom(before, after), kind, memberID); err != nil {
 		return false, err
 	}
+	// Remove what only the old role brought, except grants made by hand, and log it.
 	if _, err := tx.Exec(ctx,
 		`WITH removed AS (
 			DELETE FROM capability_grants
@@ -136,13 +139,6 @@ func capabilityNamesMissingFrom(others, ps []capability.Permission) []string {
 		}
 	}
 	return names
-}
-
-// SetBranch also takes the user off their team if they change branch, since a team belongs to one.
-func (s *Store) SetBranch(ctx context.Context, id int64, b *branch.Branch) (bool, error) {
-	tag, err := s.pool.Exec(ctx,
-		`UPDATE users SET branch = $2, team_id = CASE WHEN branch = $2 THEN team_id END WHERE id = $1`, id, b)
-	return tag.RowsAffected() == 1, err
 }
 
 func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.Permission, r role.Role, expired bool, err error) {
@@ -175,20 +171,20 @@ type Grant struct {
 }
 
 type User struct {
-	ID            int64          `json:"id"`
-	SupabaseID    string         `json:"supabaseId,omitempty"`
-	Email         *string        `json:"email,omitempty"`
-	NUID          *string        `json:"nuid,omitempty" doc:"From the portal profile. Absent until the user has one and has loaded the app."`
-	FullName      *string        `json:"fullName,omitempty" doc:"From the portal profile."`
-	PreferredName *string        `json:"preferredName,omitempty" doc:"Set by the user in this app."`
-	Role          role.Role      `json:"role"`
-	Branch        *branch.Branch `json:"branch,omitempty" doc:"Absent until someone sets it."`
-	Team          *Team          `json:"team,omitempty" doc:"Absent when the user is not on a team."`
-	ExpiresAt     *time.Time     `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
-	Expired       bool           `json:"expired"`
-	AlwaysAdmin   bool           `json:"alwaysAdmin" doc:"Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires."`
-	CreatedAt     time.Time      `json:"createdAt"`
-	Grants        []Grant        `json:"grants" nullable:"false" doc:"Capabilities no longer in the catalog are left out."`
+	ID            int64      `json:"id"`
+	SupabaseID    string     `json:"supabaseId,omitempty"`
+	Email         *string    `json:"email,omitempty"`
+	NUID          *string    `json:"nuid,omitempty" doc:"From the portal profile. Absent until the user has one and has loaded the app."`
+	FullName      *string    `json:"fullName,omitempty" doc:"From the portal profile."`
+	PreferredName *string    `json:"preferredName,omitempty" doc:"Set by the user in this app."`
+	Role          role.Role  `json:"role"`
+	Branch        *string    `json:"branch,omitempty" doc:"A branch's id. Absent until someone sets it."`
+	Team          *Team      `json:"team,omitempty" doc:"Absent when the user is not on a team."`
+	ExpiresAt     *time.Time `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
+	Expired       bool       `json:"expired"`
+	AlwaysAdmin   bool       `json:"alwaysAdmin" doc:"Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires."`
+	CreatedAt     time.Time  `json:"createdAt"`
+	Grants        []Grant    `json:"grants" nullable:"false" doc:"Capabilities no longer in the catalog are left out."`
 }
 
 const accountExpired = `(users.expires_at IS NOT NULL AND users.expires_at <= now())`

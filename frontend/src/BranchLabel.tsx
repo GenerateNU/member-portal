@@ -1,23 +1,19 @@
-import { BRANCH_LABELS, type Branch } from './branches'
+import { useBranches } from './branches'
 
-const squareClassNames: Record<Branch, string> = {
-  hardware: 'bg-red-500',
-  software: 'bg-blue',
-  data: 'bg-green-500',
-  games: 'bg-yellow',
-  management: 'bg-purple-500',
+export function BranchSquare({ color }: { color: string }) {
+  return <span aria-hidden="true" className="mr-2 inline-block size-3" style={{ backgroundColor: color }} />
 }
 
-export function BranchSquare({ branch }: { branch: Branch }) {
-  return <span aria-hidden="true" className={`mr-2 inline-block size-3 ${squareClassNames[branch]}`} />
-}
-
-export function BranchLabel({ branch }: { branch?: Branch }) {
-  if (!branch) return 'None'
+export function BranchLabel({ branchId }: { branchId?: string }) {
+  const branches = useBranches()
+  if (!branchId) return 'None'
+  if (branches.isPending) return null
+  const branch = branches.data?.find((b) => b.id === branchId)
+  if (!branch) return branchId
   return (
     <>
-      <BranchSquare branch={branch} />
-      {BRANCH_LABELS[branch]}
+      <BranchSquare color={branch.color} />
+      {branch.name}
     </>
   )
 }
