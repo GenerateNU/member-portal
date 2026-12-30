@@ -9,6 +9,23 @@
 
   --font-sans: 'Outfit Variable', sans-serif;
   --font-mono: 'Space Mono', monospace;
+
+  --animate-fire-spoke: fire-spoke 0.8s linear infinite;
+
+  @keyframes fire-spoke {
+    0% {
+      transform: translateY(0);
+      animation-timing-function: cubic-bezier(0.3, 0, 0.15, 1);
+    }
+    14% {
+      transform: translateY(-6px);
+      animation-timing-function: cubic-bezier(0.5, 0, 0.4, 1);
+    }
+    50%,
+    100% {
+      transform: translateY(0);
+    }
+  }
 }
 
 @layer base {
