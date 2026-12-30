@@ -188,11 +188,7 @@ func TestMemberWithoutCapabilitiesCannotEdit(t *testing.T) {
 	const email = "no-capabilities@generatenu.test"
 	me := signIn(t, email)
 	request(t, email, http.MethodPut, userPath(me.ID, "/grants"), `{"capability":"access_admin"}`, http.StatusForbidden, nil)
-	var forbidden struct{ Errors []struct{ Message string } }
-	request(t, email, http.MethodPut, userPath(me.ID, "/role"), `{"role":"director"}`, http.StatusForbidden, &forbidden)
-	if len(forbidden.Errors) != 2 || forbidden.Errors[1].Message != "Edit roles" {
-		t.Errorf("errors = %+v, want each capability that would do, by its label", forbidden.Errors)
-	}
+	request(t, email, http.MethodPut, userPath(me.ID, "/role"), `{"role":"director"}`, http.StatusForbidden, nil)
 }
 
 func TestAnyActiveMemberCanReadMembers(t *testing.T) {

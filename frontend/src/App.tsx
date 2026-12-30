@@ -8,7 +8,6 @@ import { Members } from './pages/Members'
 import { MyProfile } from './pages/MyProfile'
 import { MemberProfile } from './pages/MemberProfile'
 import { Sidebar } from './Sidebar'
-import { ToastProvider } from './ToastProvider'
 import { Card } from './ui/Card'
 import { ErrorMessage } from './ui/ErrorMessage'
 import { PageHeading } from './ui/Heading'
@@ -16,24 +15,22 @@ import { darkDotGridClassName } from './ui/sharedClassNames'
 
 export default function App() {
   return (
-    <ToastProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<SignedOutLayout />}>
-            <Route path="/login" element={<Login />} />
-          </Route>
+    <BrowserRouter>
+      <Routes>
+        <Route element={<SignedOutLayout />}>
+          <Route path="/login" element={<Login />} />
+        </Route>
 
-          <Route element={<SignedInLayout />}>
-            <Route index element={<Home />} />
-            <Route path="/profile" element={<MyProfile />} />
-            <Route path="/profile/:userId" element={<MemberProfile />} />
-            <Route path="/members" element={<Members />} />
-          </Route>
+        <Route element={<SignedInLayout />}>
+          <Route index element={<Home />} />
+          <Route path="/profile" element={<MyProfile />} />
+          <Route path="/profile/:userId" element={<MemberProfile />} />
+          <Route path="/members" element={<Members />} />
+        </Route>
 
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </ToastProvider>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
   )
 }
 

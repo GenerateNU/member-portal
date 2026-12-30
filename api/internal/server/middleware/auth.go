@@ -43,8 +43,7 @@ func Auth(api huma.API, authn auth.Authenticator, st *store.Store, capabilityLoo
 				return
 			}
 			if !set.HasAny(reqs...) {
-				message, details := MissingCapability("", reqs...)
-				_ = huma.WriteErr(api, ctx, http.StatusForbidden, message, details...)
+				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "you need "+DescribeRequirements(reqs))
 				return
 			}
 			ctxWithUser = capability.WithCallerCapabilities(ctxWithUser, set)
