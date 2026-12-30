@@ -83,7 +83,7 @@ export function FinanceRequestDetails() {
             <PageHeading>{request.description}</PageHeading>
           </div>
           <div className="flex shrink-0">
-            {request.kind === 'order' && isRequester && isAwaitingReview(request.status) && (
+            {isRequester && isAwaitingReview(request.status) && (
               <Link
                 to={`/requests/${request.id}/edit`}
                 replace
