@@ -11,7 +11,12 @@ export async function fetchReceiptPages(requestId: number, receipt: Receipt): Pr
 async function imagesFromPdf(file: Blob): Promise<string[]> {
   const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')])
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default
-  const loading = pdfjs.getDocument({ data: await file.arrayBuffer() })
+  const loading = pdfjs.getDocument({
+    data: await file.arrayBuffer(),
+    wasmUrl: '/pdfjs/wasm/',
+    cMapUrl: '/pdfjs/cmaps/',
+    standardFontDataUrl: '/pdfjs/standard_fonts/',
+  })
   try {
     const pdf = await loading.promise
     const images: string[] = []

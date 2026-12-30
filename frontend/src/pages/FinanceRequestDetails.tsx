@@ -75,8 +75,11 @@ export function FinanceRequestDetails() {
       ) : (
         <BackButton to="/finance" label="Back to finance" />
       )}
-      {receiptError && request.status === 'missing_receipt' && (
-        <Notice>Your request was saved, but a receipt didn't upload: {receiptError}</Notice>
+      {receiptError && (
+        <Notice className="whitespace-pre-line">
+          Your request was saved, but not every receipt was. Add the missing ones below.{'\n'}
+          {receiptError}
+        </Notice>
       )}
       {request.archivedAt && <Notice>Archived {new Date(request.archivedAt).toLocaleDateString()}.</Notice>}
       <Card>

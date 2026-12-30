@@ -26,8 +26,11 @@ type financeRequest struct {
 	Status         string
 	RequestedCents int64
 	FinalCents     *int64
-	Events         []struct{ Action, Status, Note string }
-	Receipts       []struct {
+	Events         []struct {
+		ID                   int64
+		Action, Status, Note string
+	}
+	Receipts []struct {
 		ID          int64
 		ContentType string
 	}
@@ -90,6 +93,20 @@ func requestPath(id int64, suffix string) string {
 	return fmt.Sprintf("/api/finance/requests/%d%s", id, suffix)
 }
 
+func reviewBody(seen financeRequest, fields string) string {
+	if !strings.Contains(fields, `"finalCents"`) {
+		fields += `,"finalCents":null`
+	}
+	return fmt.Sprintf(`{%s,"lastSeenEventId":%d}`, fields, seen.Events[len(seen.Events)-1].ID)
+}
+
+func review(t *testing.T, email string, id int64, fields string, wantStatus int, out any) {
+	t.Helper()
+	var current financeRequest
+	request(t, email, http.MethodGet, requestPath(id, ""), "", http.StatusOK, &current)
+	request(t, email, http.MethodPut, requestPath(id, "/status"), reviewBody(current, fields), wantStatus, out)
+}
+
 func uploadReceipt(t *testing.T, email string, requestID int64, content string) (status int) {
 	t.Helper()
 	var body bytes.Buffer
@@ -131,11 +148,11 @@ func TestOrderFromRequestToArrival(t *testing.T) {
 		t.Errorf("budget before approval = %+v, want 5000 pending", got)
 	}
 
-	request(t, email, http.MethodPut, requestPath(order.ID, "/status"), `{"status":"approved"}`, http.StatusForbidden, nil)
-	request(t, finance, http.MethodPut, requestPath(order.ID, "/status"), `{"status":"paid"}`, http.StatusUnprocessableEntity, nil)
-	request(t, finance, http.MethodPut, requestPath(order.ID, "/status"), `{"status":"rejected"}`, http.StatusUnprocessableEntity, nil)
-	request(t, finance, http.MethodPut, requestPath(order.ID, "/status"), `{"status":"ordered","finalCents":5712}`, http.StatusOK, nil)
-	request(t, finance, http.MethodPut, requestPath(order.ID, "/status"), `{"status":"arrived","note":"On the shelf"}`, http.StatusOK, nil)
+	review(t, email, order.ID, `"status":"approved"`, http.StatusForbidden, nil)
+	review(t, finance, order.ID, `"status":"paid"`, http.StatusUnprocessableEntity, nil)
+	review(t, finance, order.ID, `"status":"rejected"`, http.StatusUnprocessableEntity, nil)
+	review(t, finance, order.ID, `"status":"ordered","finalCents":5712`, http.StatusOK, nil)
+	review(t, finance, order.ID, `"status":"arrived","finalCents":5712,"note":"On the shelf"`, http.StatusOK, nil)
 	request(t, email, http.MethodPost, requestPath(order.ID, "/cancel"), "", http.StatusConflict, nil)
 
 	request(t, email, http.MethodGet, requestPath(order.ID, ""), "", http.StatusOK, &order)
@@ -144,6 +161,39 @@ func TestOrderFromRequestToArrival(t *testing.T) {
 	}
 	if got := budgetByCode(t, b.Code); got.CommittedCents != 5712 || got.PendingCents != 0 {
 		t.Errorf("budget after arrival = %+v, want 5712 committed", got)
+	}
+}
+
+func TestReviewClearsFinalCost(t *testing.T) {
+	const email = "clear-final-cost@generatenu.test"
+	signIn(t, email)
+	finance := signInFinanceReviewer(t)
+	b := createBudget(t, "TEST-CLEAR-COST")
+	var created, order financeRequest
+	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com"), http.StatusCreated, &created)
+	review(t, finance, created.ID, `"status":"approved","finalCents":500000`, http.StatusOK, nil)
+	review(t, finance, created.ID, `"status":"approved","finalCents":null`, http.StatusOK, &order)
+	if order.FinalCents != nil {
+		t.Errorf("final cost after clearing = %d, want none", *order.FinalCents)
+	}
+	if got := budgetByCode(t, b.Code); got.CommittedCents != 5000 {
+		t.Errorf("committed after clearing = %d, want the requested 5000", got.CommittedCents)
+	}
+}
+
+func TestReviewFromOutdatedPageIsRefused(t *testing.T) {
+	const email = "outdated-review@generatenu.test"
+	signIn(t, email)
+	finance := signInFinanceReviewer(t)
+	b := createBudget(t, "TEST-OUTDATED")
+	var seen, order financeRequest
+	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com"), http.StatusCreated, &seen)
+	statusPath := requestPath(seen.ID, "/status")
+	request(t, finance, http.MethodPut, statusPath, reviewBody(seen, `"status":"rejected","note":"Too expensive"`), http.StatusOK, nil)
+	request(t, finance, http.MethodPut, statusPath, reviewBody(seen, `"status":"approved"`), http.StatusConflict, nil)
+	request(t, email, http.MethodGet, requestPath(seen.ID, ""), "", http.StatusOK, &order)
+	if order.Status != "rejected" {
+		t.Errorf("status = %s, want rejected", order.Status)
 	}
 }
 
@@ -161,7 +211,7 @@ func TestReimbursementNeedsReceipt(t *testing.T) {
 	if r.Status != "missing_receipt" || r.Voucher == nil || r.Voucher.PayeeNUID != "001234567" || r.Voucher.IndexCode != "390255" {
 		t.Fatalf("reimbursement = %+v, want missing_receipt with voucher details", r)
 	}
-	request(t, finance, http.MethodPut, requestPath(r.ID, "/status"), `{"status":"approved"}`, http.StatusConflict, nil)
+	review(t, finance, r.ID, `"status":"approved"`, http.StatusConflict, nil)
 
 	if status := uploadReceipt(t, email, r.ID, "<script>alert(1)</script>"); status != http.StatusUnprocessableEntity {
 		t.Errorf("uploading HTML named .png = %d, want 422", status)
@@ -193,7 +243,7 @@ func TestReimbursementNeedsReceipt(t *testing.T) {
 	if got := countStoredReceipts(t, r.ID); got != 1 {
 		t.Errorf("%d files in the request's folder after uploading again, want 1", got)
 	}
-	request(t, finance, http.MethodPut, requestPath(r.ID, "/status"), `{"status":"paid"}`, http.StatusOK, &r)
+	review(t, finance, r.ID, `"status":"paid"`, http.StatusOK, &r)
 	request(t, email, http.MethodDelete, requestPath(r.ID, fmt.Sprintf("/receipts/%d", r.Receipts[0].ID)), "", http.StatusConflict, nil)
 	if status := uploadReceipt(t, email, r.ID, pngBytes); status != http.StatusConflict {
 		t.Errorf("uploading to a paid request = %d, want 409", status)
@@ -257,7 +307,7 @@ func TestNobodyReviewsTheirOwnRequest(t *testing.T) {
 	finance := signInFinanceReviewer(t)
 	var order financeRequest
 	request(t, finance, http.MethodPost, "/api/finance/orders", orderBody(createBudget(t, "TEST-SELF").ID, "https://example.com"), http.StatusCreated, &order)
-	request(t, finance, http.MethodPut, requestPath(order.ID, "/status"), `{"status":"approved"}`, http.StatusForbidden, nil)
+	review(t, finance, order.ID, `"status":"approved"`, http.StatusForbidden, nil)
 	request(t, finance, http.MethodPost, requestPath(order.ID, "/cancel"), "", http.StatusOK, &order)
 	if order.Status != "cancelled" {
 		t.Errorf("status = %s, want cancelled", order.Status)
@@ -305,10 +355,10 @@ func TestFinishedRequestsAreArchivedNotDeleted(t *testing.T) {
 	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com"), http.StatusCreated, &order)
 	archivedPath := requestPath(order.ID, "/archived")
 	request(t, finance, http.MethodPut, archivedPath, `{"archived":true}`, http.StatusConflict, nil)
-	request(t, finance, http.MethodPut, requestPath(order.ID, "/status"), `{"status":"arrived"}`, http.StatusOK, nil)
+	review(t, finance, order.ID, `"status":"arrived"`, http.StatusOK, nil)
 	request(t, email, http.MethodPut, archivedPath, `{"archived":true}`, http.StatusForbidden, nil)
 	request(t, finance, http.MethodPut, archivedPath, `{"archived":true}`, http.StatusOK, &order)
-	request(t, finance, http.MethodPut, requestPath(order.ID, "/status"), `{"status":"approved"}`, http.StatusConflict, nil)
+	review(t, finance, order.ID, `"status":"approved"`, http.StatusConflict, nil)
 
 	countListed := func(query string) int {
 		t.Helper()

@@ -20,6 +20,7 @@ var (
 	ErrRequestArchived    = errors.New("this request is archived: restore it first")
 	ErrRequestUnfinished  = errors.New("only finished requests can be archived")
 	ErrReceiptsNotAllowed = errors.New("orders don't take receipts")
+	ErrRequestChanged     = errors.New("this request changed since you opened it: reload the page and review it again")
 )
 
 type FinanceRequest struct {
@@ -244,6 +245,8 @@ type lockedFinanceRequest struct {
 	status   finance.Status
 	archived bool
 	receipts int
+
+	lastEventID int64
 }
 
 func lockFinanceRequest(ctx context.Context, tx pgx.Tx, id int64) (r lockedFinanceRequest, err error) {
@@ -251,8 +254,11 @@ func lockFinanceRequest(ctx context.Context, tx pgx.Tx, id int64) (r lockedFinan
 		Scan(&r.kind, &r.status, &r.archived); err != nil {
 		return r, err
 	}
-	// A separate statement, so it sees receipts committed while waiting for the lock.
-	err = tx.QueryRow(ctx, `SELECT count(*) FROM finance_receipts WHERE request_id = $1`, id).Scan(&r.receipts)
+	// A separate statement, so it sees receipts and events committed while waiting for the lock.
+	err = tx.QueryRow(ctx,
+		`SELECT (SELECT count(*) FROM finance_receipts WHERE request_id = $1),
+			(SELECT coalesce(max(id), 0) FROM finance_request_events WHERE request_id = $1)`, id,
+	).Scan(&r.receipts, &r.lastEventID)
 	return r, err
 }
 
@@ -266,6 +272,8 @@ type FinanceReview struct {
 	FinalCents *int64
 	Note       string
 	ReviewerID int64
+
+	LastSeenEventID int64
 }
 
 func (s *Store) ReviewFinanceRequest(ctx context.Context, id int64, review FinanceReview) error {
@@ -278,13 +286,15 @@ func (s *Store) ReviewFinanceRequest(ctx context.Context, id int64, review Finan
 			return ErrRequestArchived
 		case r.status == finance.Cancelled:
 			return ErrRequestCancelled
+		case r.lastEventID != review.LastSeenEventID:
+			return ErrRequestChanged
 		case !r.kind.FinanceCanSetStatus(review.Status):
 			return ErrStatusNotAllowed
 		case r.kind == finance.Reimbursement && review.Status.RequiresReceipt() && r.receipts == 0:
 			return ErrReceiptRequired
 		}
 		if _, err := tx.Exec(ctx,
-			`UPDATE finance_requests SET status = $2, final_cents = coalesce($3, final_cents) WHERE id = $1`,
+			`UPDATE finance_requests SET status = $2, final_cents = $3 WHERE id = $1`,
 			id, review.Status, review.FinalCents); err != nil {
 			return err
 		}

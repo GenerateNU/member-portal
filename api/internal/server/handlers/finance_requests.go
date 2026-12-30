@@ -264,7 +264,8 @@ func financeRequestError(err error) error {
 	case errors.Is(err, store.ErrStatusNotAllowed), errors.Is(err, store.ErrReceiptsNotAllowed), errors.Is(err, store.ErrTooManyReceipts):
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.Is(err, store.ErrRequestCancelled), errors.Is(err, store.ErrReceiptRequired), errors.Is(err, store.ErrNoLongerInReview),
-		errors.Is(err, store.ErrRequestArchived), errors.Is(err, store.ErrRequestUnfinished):
+		errors.Is(err, store.ErrRequestArchived), errors.Is(err, store.ErrRequestUnfinished),
+		errors.Is(err, store.ErrRequestChanged):
 		return huma.Error409Conflict(err.Error())
 	}
 	return err
@@ -440,8 +441,10 @@ type ReviewFinanceRequestInput struct {
 	RequestID int64 `path:"requestId" minimum:"1"`
 	Body      struct {
 		Status     finance.Status `json:"status"`
-		FinalCents *int64         `json:"finalCents,omitempty" minimum:"0" maximum:"100000000000" doc:"What it really cost. Leave out to keep the recorded amount."`
+		FinalCents *int64         `json:"finalCents" required:"true" nullable:"true" minimum:"0" maximum:"100000000000" doc:"What it really cost. null: not recorded, which clears any recorded amount."`
 		Note       string         `json:"note,omitempty" maxLength:"1000" doc:"Shown to the requester."`
+
+		LastSeenEventID int64 `json:"lastSeenEventId" minimum:"1" doc:"The newest event the reviewer was shown. The review is refused if the request has changed since."`
 	}
 }
 
@@ -460,6 +463,7 @@ func (h *handlers) reviewFinanceRequest(ctx context.Context, in *ReviewFinanceRe
 	}
 	err = h.deps.Store.ReviewFinanceRequest(ctx, in.RequestID, store.FinanceReview{
 		Status: in.Body.Status, FinalCents: in.Body.FinalCents, Note: note, ReviewerID: me.ID,
+		LastSeenEventID: in.Body.LastSeenEventID,
 	})
 	if err != nil {
 		return nil, financeRequestError(err)

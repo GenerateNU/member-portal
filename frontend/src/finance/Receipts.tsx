@@ -1,12 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import {
-  deleteReceiptMutation,
-  errorMessage,
-  getFinanceRequestQueryKey,
-  type FinanceRequestDetails,
-  type Receipt,
-} from '../api/client'
+import { useNavigate } from 'react-router'
+import { deleteReceiptMutation, errorMessage, type FinanceRequestDetails, type Receipt } from '../api/client'
 import { Button } from '../ui/Button'
 import { ErrorText } from '../ui/FormControls'
 import { textLinkClassName } from '../ui/sharedClassNames'
@@ -15,20 +10,21 @@ import { isAwaitingReview, showUpdatedRequest } from './requests'
 
 export function Receipts({ request, isRequester }: { request: FinanceRequestDetails; isRequester: boolean }) {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const fileInput = useRef<HTMLInputElement>(null)
   const canChange = isRequester && isAwaitingReview(request.status)
   const upload = useMutation({
     mutationFn: (files: File[]) => uploadReceipts(request.id, files),
-    onSuccess: (updated) => updated && showUpdatedRequest(queryClient, updated),
-    // Some files may have uploaded before the one that failed.
-    onError: () =>
-      queryClient.invalidateQueries({ queryKey: getFinanceRequestQueryKey({ path: { requestId: request.id } }) }),
+    onSuccess: ({ updated, failureMessage }) => {
+      if (updated) showUpdatedRequest(queryClient, updated)
+      if (!failureMessage) void navigate('.', { replace: true, state: null })
+    },
   })
   const remove = useMutation({
     ...deleteReceiptMutation(),
     onSuccess: (updated) => showUpdatedRequest(queryClient, updated),
   })
-  const error = upload.error ?? remove.error
+  const failureMessage = upload.data?.failureMessage ?? (remove.error && errorMessage(remove.error))
 
   return (
     <>
@@ -92,7 +88,11 @@ export function Receipts({ request, isRequester }: { request: FinanceRequestDeta
           </Button>
         </div>
       )}
-      {error && <ErrorText>{errorMessage(error)}</ErrorText>}
+      {failureMessage && (
+        <ErrorText>
+          <span className="whitespace-pre-line">{failureMessage}</span>
+        </ErrorText>
+      )}
     </>
   )
 }

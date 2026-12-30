@@ -28,7 +28,12 @@ export function ReviewForm({ request }: { request: FinanceRequestDetails }) {
     e.preventDefault()
     review.mutate({
       path: { requestId: request.id },
-      body: { status, note: note.trim() || undefined, finalCents: centsFromDollars(finalCost) ?? undefined },
+      body: {
+        status,
+        note: note.trim() || undefined,
+        finalCents: centsFromDollars(finalCost),
+        lastSeenEventId: request.events.at(-1)!.id,
+      },
     })
   }
 

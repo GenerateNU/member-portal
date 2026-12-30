@@ -52,11 +52,8 @@ export function NewReimbursement() {
         },
         throwOnError: true,
       })
-      try {
-        return { request: (await uploadReceipts(created.id, receipts)) ?? created, receiptError: undefined }
-      } catch (e) {
-        return { request: created, receiptError: errorMessage(e) }
-      }
+      const { updated, failureMessage } = await uploadReceipts(created.id, receipts)
+      return { request: updated ?? created, receiptError: failureMessage }
     },
     onSuccess: ({ request, receiptError }) => {
       rememberBudget(budgetId)

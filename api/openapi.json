@@ -1463,10 +1463,19 @@
             "type": "string"
           },
           "finalCents": {
-            "description": "What it really cost. Leave out to keep the recorded amount.",
+            "description": "What it really cost. null: not recorded, which clears any recorded amount.",
             "format": "int64",
             "maximum": 100000000000,
             "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lastSeenEventId": {
+            "description": "The newest event the reviewer was shown. The review is refused if the request has changed since.",
+            "format": "int64",
+            "minimum": 1,
             "type": "integer"
           },
           "note": {
@@ -1490,7 +1499,9 @@
           }
         },
         "required": [
-          "status"
+          "status",
+          "finalCents",
+          "lastSeenEventId"
         ],
         "type": "object"
       },

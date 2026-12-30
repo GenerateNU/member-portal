@@ -541,9 +541,13 @@ export type ReviewFinanceRequestInputBody = {
      */
     readonly $schema?: string;
     /**
-     * What it really cost. Leave out to keep the recorded amount.
+     * What it really cost. null: not recorded, which clears any recorded amount.
      */
-    finalCents?: number;
+    finalCents: number | null;
+    /**
+     * The newest event the reviewer was shown. The review is refused if the request has changed since.
+     */
+    lastSeenEventId: number;
     /**
      * Shown to the requester.
      */
@@ -1001,9 +1005,13 @@ export type ReimbursementInputBodyWritable = {
 
 export type ReviewFinanceRequestInputBodyWritable = {
     /**
-     * What it really cost. Leave out to keep the recorded amount.
+     * What it really cost. null: not recorded, which clears any recorded amount.
      */
-    finalCents?: number;
+    finalCents: number | null;
+    /**
+     * The newest event the reviewer was shown. The review is refused if the request has changed since.
+     */
+    lastSeenEventId: number;
     /**
      * Shown to the requester.
      */
