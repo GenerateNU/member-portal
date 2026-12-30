@@ -5,6 +5,7 @@ import { Brand } from './Brand'
 import { GradientCircuitLines } from './GradientCircuitLines'
 import { OutlinedLogo } from './OutlinedLogo'
 import { Budgets } from './pages/Budgets'
+import { FinanceRequestDetails } from './pages/FinanceRequestDetails'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { Members } from './pages/Members'
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="/profile" element={<MyProfile />} />
           <Route path="/profile/:userId" element={<MemberProfile />} />
           <Route path="/members" element={<Members />} />
+          <Route path="/requests/:requestId" element={<FinanceRequestDetails />} />
           <Route path="/finance/budgets" element={<Budgets />} />
         </Route>
 
