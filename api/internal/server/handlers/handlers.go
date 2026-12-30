@@ -35,6 +35,11 @@ func Register(api huma.API, deps Deps) {
 	h.registerTeams(api)
 }
 
+func missingCapability(purpose string, reqs ...capability.Requirement) error {
+	message, details := middleware.MissingCapability(purpose, reqs...)
+	return huma.Error403Forbidden(message, details...)
+}
+
 func (h *handlers) requireCapability(ctx context.Context, r capability.Requirement) error {
 	return h.requireAnyCapability(ctx, r)
 }
@@ -45,7 +50,7 @@ func (h *handlers) requireAnyCapability(ctx context.Context, reqs ...capability.
 		return err
 	}
 	if !set.HasAny(reqs...) {
-		return huma.Error403Forbidden("you need " + middleware.DescribeRequirements(reqs))
+		return missingCapability("", reqs...)
 	}
 	return nil
 }

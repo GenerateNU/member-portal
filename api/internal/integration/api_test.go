@@ -225,6 +225,16 @@ func TestGrantAndRevokeCapability(t *testing.T) {
 	}
 }
 
+func TestPermissionErrorsListTheCapabilitiesNeeded(t *testing.T) {
+	const email = "permission-errors@generatenu.test"
+	id := signIn(t, email).ID
+	var forbidden struct{ Errors []struct{ Message string } }
+	request(t, email, http.MethodPut, userPath(id, "/role"), `{"role":"director"}`, http.StatusForbidden, &forbidden)
+	if fmt.Sprint(forbidden.Errors) != "[{Access admin} {Edit roles}]" {
+		t.Errorf("errors = %+v, want each capability that would do, by its label", forbidden.Errors)
+	}
+}
+
 func TestSetCapabilityReplacesModifiers(t *testing.T) {
 	const email = "set-capability@generatenu.test"
 	id := signIn(t, email).ID
