@@ -43,6 +43,10 @@ export function Home() {
           <div className="flex flex-col gap-2">
             {canRequestFunds(user) && (
               <>
+                <Link to="/requests/new/reimbursement" className={quickActionClassName}>
+                  <PlusIcon size={16} />
+                  New reimbursement
+                </Link>
                 <Link to="/requests/new/order" className={quickActionClassName}>
                   <PlusIcon size={16} />
                   New order
