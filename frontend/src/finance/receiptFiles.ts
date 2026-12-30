@@ -22,7 +22,7 @@ async function compressReceipt(file: File): Promise<File> {
 }
 
 export async function uploadReceipts(
-  requestId: number,
+  requestId: string,
   files: File[],
 ): Promise<{ updated?: FinanceRequestDetails; failureMessage?: string }> {
   let updated: FinanceRequestDetails | undefined
@@ -38,7 +38,7 @@ export async function uploadReceipts(
   return { updated, failureMessage: failures.join('\n') || undefined }
 }
 
-export async function fetchReceiptFile(requestId: number, receiptId: number): Promise<Blob> {
+export async function fetchReceiptFile(requestId: string, receiptId: string): Promise<Blob> {
   const { data } = await downloadReceipt({ path: { requestId, receiptId }, parseAs: 'blob', throwOnError: true })
   return data as Blob
 }

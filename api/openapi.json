@@ -116,8 +116,8 @@
             "type": "integer"
           },
           "id": {
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "indexCode": {
             "description": "University index code printed on expense vouchers.",
@@ -268,8 +268,8 @@
             "type": "string"
           },
           "id": {
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "lineItem": {
             "type": "string"
@@ -369,8 +369,8 @@
             "type": "string"
           },
           "id": {
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "modifier": {
             "description": "Absent for the capability itself.",
@@ -476,8 +476,8 @@
             "type": "string"
           },
           "id": {
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           }
         },
         "required": [
@@ -521,8 +521,8 @@
           },
           "id": {
             "description": "This app's user id.",
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "preferredName": {
             "description": "Set by the user in this app.",
@@ -695,8 +695,8 @@
             "type": "integer"
           },
           "id": {
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "kind": {
             "enum": [
@@ -727,8 +727,8 @@
             "type": "string"
           },
           "requesterId": {
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "requesterName": {
             "type": "string"
@@ -836,8 +836,8 @@
             "type": "integer"
           },
           "id": {
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "kind": {
             "enum": [
@@ -878,8 +878,8 @@
             "type": "string"
           },
           "requesterId": {
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "requesterName": {
             "type": "string"
@@ -949,8 +949,8 @@
             "type": "integer"
           },
           "id": {
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "note": {
             "type": "string"
@@ -1072,8 +1072,8 @@
           },
           "grantedBy": {
             "description": "users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.",
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "grantedByKind": {
             "description": "system: granted by the app itself rather than by a member.",
@@ -1242,8 +1242,8 @@
         "properties": {
           "id": {
             "description": "Absent once the member has been deleted.",
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "kind": {
             "enum": [
@@ -1329,9 +1329,8 @@
             "type": "string"
           },
           "budgetId": {
-            "format": "int64",
-            "minimum": 1,
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "description": {
             "maxLength": 500,
@@ -1443,8 +1442,8 @@
             "type": "string"
           },
           "id": {
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "previewUrl": {
             "description": "Google Drive's embeddable viewer. Absent when files are stored locally.",
@@ -1481,9 +1480,8 @@
             "type": "string"
           },
           "budgetId": {
-            "format": "int64",
-            "minimum": 1,
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "description": {
             "maxLength": 500,
@@ -1544,9 +1542,8 @@
           },
           "lastSeenEventId": {
             "description": "The newest event the reviewer was shown. The review is refused if the request has changed since.",
-            "format": "int64",
-            "minimum": 1,
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "note": {
             "description": "Shown to the requester.",
@@ -1780,8 +1777,8 @@
             "type": "array"
           },
           "id": {
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "nuid": {
             "description": "From the portal profile. Absent until the user has one and has loaded the app.",
@@ -1873,8 +1870,8 @@
             "type": "array"
           },
           "id": {
-            "format": "int64",
-            "type": "integer"
+            "format": "uuid",
+            "type": "string"
           },
           "nuid": {
             "description": "From the portal profile. Absent until the user has one and has loaded the app.",
@@ -2271,9 +2268,8 @@
             "name": "budgetId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -2507,9 +2503,8 @@
             "name": "requestId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -2693,9 +2688,8 @@
             "name": "requestId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -3290,9 +3284,8 @@
             "name": "requestId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -3379,9 +3372,8 @@
             "name": "requestId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -3488,9 +3480,8 @@
             "name": "requestId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -3587,9 +3578,8 @@
             "name": "requestId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -3676,9 +3666,8 @@
             "name": "requestId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -3830,9 +3819,8 @@
             "name": "requestId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -3840,9 +3828,8 @@
             "name": "receiptId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -3947,9 +3934,8 @@
             "name": "requestId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -3957,9 +3943,8 @@
             "name": "receiptId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -4111,9 +4096,8 @@
             "name": "requestId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -4744,9 +4728,8 @@
             "name": "userId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -4833,9 +4816,8 @@
             "name": "userId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -4932,9 +4914,8 @@
             "name": "userId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -5050,9 +5031,8 @@
             "name": "userId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -5165,9 +5145,8 @@
             "name": "userId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -5264,9 +5243,8 @@
             "name": "userId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -5379,9 +5357,8 @@
             "name": "userId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -5478,9 +5455,8 @@
             "name": "userId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -5577,9 +5553,8 @@
             "name": "userId",
             "required": true,
             "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],

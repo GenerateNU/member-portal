@@ -19,7 +19,7 @@ var (
 	ErrRequestChanged    = errors.New("this request changed since you opened it: check the changes and review it again")
 )
 
-func setFinanceRequestStatus(ctx context.Context, tx pgx.Tx, id int64, status finance.Status) error {
+func setFinanceRequestStatus(ctx context.Context, tx pgx.Tx, id string, status finance.Status) error {
 	_, err := tx.Exec(ctx, `UPDATE finance_requests SET status = $2 WHERE id = $1`, id, status)
 	return err
 }
@@ -28,12 +28,12 @@ type FinanceReview struct {
 	Status     finance.Status
 	FinalCents *int64
 	Note       string
-	ReviewerID int64
+	ReviewerID string
 
-	LastSeenEventID int64
+	LastSeenEventID string
 }
 
-func (s *Store) ReviewFinanceRequest(ctx context.Context, id int64, review FinanceReview) error {
+func (s *Store) ReviewFinanceRequest(ctx context.Context, id string, review FinanceReview) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		r, err := lockFinanceRequest(ctx, tx, id)
 		switch {
@@ -61,7 +61,7 @@ func (s *Store) ReviewFinanceRequest(ctx context.Context, id int64, review Finan
 	})
 }
 
-func (s *Store) CancelFinanceRequest(ctx context.Context, id, requesterID int64) error {
+func (s *Store) CancelFinanceRequest(ctx context.Context, id, requesterID string) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		r, err := lockFinanceRequest(ctx, tx, id)
 		if err != nil {
@@ -79,7 +79,7 @@ func (s *Store) CancelFinanceRequest(ctx context.Context, id, requesterID int64)
 	})
 }
 
-func (s *Store) SetFinanceRequestArchived(ctx context.Context, id int64, archived bool, actorID int64) error {
+func (s *Store) SetFinanceRequestArchived(ctx context.Context, id string, archived bool, actorID string) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		r, err := lockFinanceRequest(ctx, tx, id)
 		switch {

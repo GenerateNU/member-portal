@@ -24,7 +24,7 @@ export function Budgets() {
   const settings = useQuery({ ...getFinanceSettingsOptions(), enabled: allowed })
   const addForm = useBudgetFormToggle()
   const [collapsedBranchIds, setCollapsedBranchIds] = useState<(string | null)[]>([])
-  const [savedBudgetId, setSavedBudgetId] = useState<number | null>(null)
+  const [savedBudgetId, setSavedBudgetId] = useState<string | null>(null)
 
   if (state.status !== 'signed-in') return null
   if (!allowed) return <Navigate to="/" replace />

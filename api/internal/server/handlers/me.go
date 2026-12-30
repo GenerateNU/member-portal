@@ -38,7 +38,7 @@ func (h *handlers) registerMe(api huma.API) {
 }
 
 type CurrentUser struct {
-	ID            int64             `json:"id" doc:"This app's user id."`
+	ID            string            `json:"id" format:"uuid" doc:"This app's user id."`
 	SupabaseID    string            `json:"supabaseId"`
 	Email         string            `json:"email"`
 	PreferredName string            `json:"preferredName,omitempty" doc:"Set by the user in this app."`

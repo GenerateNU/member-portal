@@ -14,7 +14,7 @@ import { textLinkClassName } from './ui/sharedClassNames'
 
 const PAGE_SIZE = 50
 
-export function CapabilityHistory({ userId }: { userId: number }) {
+export function CapabilityHistory({ userId }: { userId: string }) {
   const [open, setOpen] = useState(false)
   const history = useInfiniteQuery({
     queryKey: listCapabilityHistoryInfiniteQueryKey({ path: { userId }, query: { limit: PAGE_SIZE } }),
@@ -97,7 +97,7 @@ function GrantEventItem({ event }: { event: CapabilityGrantEvent }) {
   )
 }
 
-async function fetchCapabilityHistoryPage(userId: number, before: number | undefined, signal: AbortSignal) {
+async function fetchCapabilityHistoryPage(userId: string, before: number | undefined, signal: AbortSignal) {
   const { data } = await listCapabilityHistory({
     path: { userId },
     query: { limit: PAGE_SIZE, before },

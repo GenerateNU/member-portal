@@ -12,10 +12,10 @@ import (
 
 var ErrBudgetNotChargeable = errors.New("you can't charge that budget")
 
-func (s *Store) LastMailingAddress(ctx context.Context, userID int64) (string, error) {
+func (s *Store) LastMailingAddress(ctx context.Context, userID string) (string, error) {
 	var address string
 	err := s.pool.QueryRow(ctx,
-		`SELECT mailing_address FROM finance_requests WHERE requester_id = $1 AND kind = 'reimbursement' ORDER BY id DESC LIMIT 1`,
+		`SELECT mailing_address FROM finance_requests WHERE requester_id = $1 AND kind = 'reimbursement' ORDER BY sequence_number DESC LIMIT 1`,
 		userID).Scan(&address)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
@@ -25,12 +25,12 @@ func (s *Store) LastMailingAddress(ctx context.Context, userID int64) (string, e
 
 type NewFinanceRequest struct {
 	Kind        finance.Kind
-	RequesterID int64
+	RequesterID string
 	FinanceRequestFields
 }
 
 type FinanceRequestFields struct {
-	BudgetID       int64
+	BudgetID       string
 	Description    string
 	RequestedCents int64
 	ProductURL     *string
@@ -42,7 +42,7 @@ type FinanceRequestFields struct {
 	PreApproved    bool
 }
 
-func (s *Store) CreateFinanceRequest(ctx context.Context, n NewFinanceRequest, canChargeAnyBudget bool) (id int64, err error) {
+func (s *Store) CreateFinanceRequest(ctx context.Context, n NewFinanceRequest, canChargeAnyBudget bool) (id string, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		status := n.Kind.InitialStatus()
 		err := tx.QueryRow(ctx,
@@ -68,9 +68,9 @@ func (s *Store) CreateFinanceRequest(ctx context.Context, n NewFinanceRequest, c
 }
 
 type FinanceRequestEdit struct {
-	RequestID int64
+	RequestID string
 	Kind      finance.Kind
-	EditorID  int64
+	EditorID  string
 	FinanceRequestFields
 }
 
@@ -91,7 +91,7 @@ func (s *Store) EditFinanceRequest(ctx context.Context, edit FinanceRequestEdit,
 		if err := tx.QueryRow(ctx,
 			`SELECT (budget_id, description, requested_cents, product_url, vendor, unit_cost_cents, quantity, purchased_on,
 					mailing_address, pre_approved)
-				IS NOT DISTINCT FROM ($2::bigint, $3::text, $4::bigint, $5::text, $6::text, $7::bigint, $8::integer,
+				IS NOT DISTINCT FROM ($2::uuid, $3::text, $4::bigint, $5::text, $6::text, $7::bigint, $8::integer,
 					$9::text::date, $10::text, $11::boolean)
 			 FROM finance_requests WHERE id = $1`,
 			edit.RequestID, edit.BudgetID, edit.Description, edit.RequestedCents, edit.ProductURL,

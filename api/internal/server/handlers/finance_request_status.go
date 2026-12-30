@@ -23,13 +23,13 @@ func (h *handlers) cancelFinanceRequest(ctx context.Context, in *FinanceRequestI
 }
 
 type ReviewFinanceRequestInput struct {
-	RequestID int64 `path:"requestId" minimum:"1"`
+	RequestID string `path:"requestId" format:"uuid"`
 	Body      struct {
 		Status     finance.Status `json:"status"`
 		FinalCents *int64         `json:"finalCents" required:"true" nullable:"true" minimum:"0" maximum:"100000000000" doc:"What it really cost. null: not recorded, which clears any recorded amount."`
 		Note       string         `json:"note,omitempty" maxLength:"1000" doc:"Shown to the requester."`
 
-		LastSeenEventID int64 `json:"lastSeenEventId" minimum:"1" doc:"The newest event the reviewer was shown. The review is refused if the request has changed since."`
+		LastSeenEventID string `json:"lastSeenEventId" format:"uuid" doc:"The newest event the reviewer was shown. The review is refused if the request has changed since."`
 	}
 }
 
@@ -64,7 +64,7 @@ func (h *handlers) reviewFinanceRequest(ctx context.Context, in *ReviewFinanceRe
 }
 
 type SetFinanceRequestArchivedInput struct {
-	RequestID int64 `path:"requestId" minimum:"1"`
+	RequestID string `path:"requestId" format:"uuid"`
 	Body      struct {
 		Archived bool `json:"archived"`
 	}

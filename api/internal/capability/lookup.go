@@ -10,7 +10,7 @@ import (
 )
 
 type GrantReader interface {
-	Grants(ctx context.Context, userID int64) (grants []Permission, r role.Role, expired bool, err error)
+	Grants(ctx context.Context, userID string) (grants []Permission, r role.Role, expired bool, err error)
 }
 
 type CapabilityLookup struct {

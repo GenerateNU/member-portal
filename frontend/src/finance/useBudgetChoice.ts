@@ -5,7 +5,7 @@ import { rememberedBudget } from './rememberedBudget'
 
 export function useBudgetChoice(currentBudget?: BudgetName) {
   const chargeableBudgets = useQuery(getNewRequestFormOptions()).data?.budgets ?? []
-  const [chosenBudgetId, setBudgetId] = useState(currentBudget && String(currentBudget.id))
+  const [chosenBudgetId, setBudgetId] = useState(currentBudget?.id)
   const budgets =
     currentBudget && !chargeableBudgets.some((b) => b.id === currentBudget.id)
       ? [currentBudget, ...chargeableBudgets]

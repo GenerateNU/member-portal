@@ -10,7 +10,7 @@ import (
 )
 
 type FinanceRequestEvent struct {
-	ID         int64          `json:"id"`
+	ID         string         `json:"id" format:"uuid"`
 	Action     string         `json:"action" enum:"status,archived,restored,edited,receipt_added,receipt_removed"`
 	Status     finance.Status `json:"status"`
 	FinalCents *int64         `json:"finalCents,omitempty"`
@@ -29,12 +29,12 @@ const (
 )
 
 type newFinanceRequestEvent struct {
-	requestID  int64
+	requestID  string
 	action     string
 	status     finance.Status
 	finalCents *int64
 	note       string
-	actorID    int64
+	actorID    string
 }
 
 func recordFinanceRequestEvent(ctx context.Context, tx pgx.Tx, event newFinanceRequestEvent) error {

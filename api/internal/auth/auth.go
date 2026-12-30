@@ -12,7 +12,7 @@ import (
 
 type User struct {
 	SupabaseID string
-	ID         int64
+	ID         string
 	Email      string
 	Token      string
 	IsTestUser bool

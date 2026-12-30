@@ -29,7 +29,7 @@ export function NewReimbursement() {
       return { request: updated ?? created, receiptError: failureMessage }
     },
     onSuccess: ({ request }) => {
-      rememberBudget(String(request.budget.id))
+      rememberBudget(request.budget.id)
       showUpdatedRequest(request)
     },
   })

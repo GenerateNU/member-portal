@@ -69,7 +69,7 @@ func (h *handlers) requireAnyCapability(ctx context.Context, reqs ...capability.
 const whoCanBeEditedNote = "Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch."
 
 // requireCanEdit checks that the user exists, doesn't outrank the caller, and is in a branch the caller can edit.
-func (h *handlers) requireCanEdit(ctx context.Context, userID int64) error {
+func (h *handlers) requireCanEdit(ctx context.Context, userID string) error {
 	target, err := h.userNotOutrankingCaller(ctx, userID)
 	if err != nil {
 		return err
@@ -84,7 +84,7 @@ func (h *handlers) requireCanEdit(ctx context.Context, userID int64) error {
 	return nil
 }
 
-func (h *handlers) userNotOutrankingCaller(ctx context.Context, userID int64) (store.User, error) {
+func (h *handlers) userNotOutrankingCaller(ctx context.Context, userID string) (store.User, error) {
 	target, err := h.userByID(ctx, userID)
 	if err != nil {
 		return store.User{}, err
@@ -93,7 +93,7 @@ func (h *handlers) userNotOutrankingCaller(ctx context.Context, userID int64) (s
 }
 
 type editScope struct {
-	callerID    int64
+	callerID    string
 	everyBranch bool
 	branch      *string
 }

@@ -25,7 +25,7 @@ func (s *Store) ListBranches(ctx context.Context) ([]Branch, error) {
 }
 
 // SetBranch also takes the user off their team if they change branch, since a team belongs to one.
-func (s *Store) SetBranch(ctx context.Context, userID int64, branchID *string) (bool, error) {
+func (s *Store) SetBranch(ctx context.Context, userID string, branchID *string) (bool, error) {
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE users SET branch = $2, team_id = CASE WHEN branch = $2 THEN team_id END WHERE id = $1`, userID, branchID)
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.ConstraintName == "users_branch_known" {

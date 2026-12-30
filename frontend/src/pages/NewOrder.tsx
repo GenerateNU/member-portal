@@ -18,7 +18,7 @@ export function NewOrder() {
   const create = useMutation({
     ...createOrderMutation(),
     onSuccess: (order) => {
-      rememberBudget(String(order.budget.id))
+      rememberBudget(order.budget.id)
       showUpdatedRequest(order)
     },
   })

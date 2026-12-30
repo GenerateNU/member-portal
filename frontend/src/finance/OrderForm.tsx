@@ -42,7 +42,7 @@ export function OrderForm({
   function submit(e: FormEvent) {
     e.preventDefault()
     onSubmit({
-      budgetId: Number(budgetId),
+      budgetId,
       productUrl: productUrl.trim(),
       description: description.trim(),
       vendor: vendor.trim(),

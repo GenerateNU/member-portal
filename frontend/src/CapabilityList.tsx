@@ -40,7 +40,7 @@ export function CapabilityList({ held }: { held: HeldCapability[] }) {
 type PendingChange = { kind: 'save'; modifiers: Modifier[] } | { kind: 'remove' } | { kind: 'add' }
 
 type EditorProps = {
-  userId: number
+  userId: string
   held: HeldCapability[]
   grants: Grant[]
 }

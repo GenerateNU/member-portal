@@ -16,7 +16,7 @@ var (
 )
 
 type Receipt struct {
-	ID          int64     `json:"id"`
+	ID          string    `json:"id" format:"uuid"`
 	Filename    string    `json:"filename"`
 	ContentType string    `json:"contentType"`
 	SizeBytes   int32     `json:"sizeBytes"`
@@ -26,12 +26,12 @@ type Receipt struct {
 }
 
 type NewReceipt struct {
-	RequestID   int64
+	RequestID   string
 	Filename    string
 	ContentType string
 	SizeBytes   int
 	DriveFileID string
-	UploaderID  int64
+	UploaderID  string
 }
 
 func (r lockedFinanceRequest) checkAcceptsReceipt() error {
@@ -46,7 +46,7 @@ func (r lockedFinanceRequest) checkAcceptsReceipt() error {
 	return nil
 }
 
-func (s *Store) CheckAcceptsReceipt(ctx context.Context, requestID int64) error {
+func (s *Store) CheckAcceptsReceipt(ctx context.Context, requestID string) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		r, err := lockFinanceRequest(ctx, tx, requestID)
 		if err != nil {
@@ -57,7 +57,7 @@ func (s *Store) CheckAcceptsReceipt(ctx context.Context, requestID int64) error 
 }
 
 // SaveDriveFolder keeps the folder another upload already saved, and returns the one kept.
-func (s *Store) SaveDriveFolder(ctx context.Context, requestID int64, folderID string) (keptFolderID string, err error) {
+func (s *Store) SaveDriveFolder(ctx context.Context, requestID, folderID string) (keptFolderID string, err error) {
 	err = s.pool.QueryRow(ctx,
 		`UPDATE finance_requests SET drive_folder_id = coalesce(drive_folder_id, $2) WHERE id = $1 RETURNING drive_folder_id`,
 		requestID, folderID).Scan(&keptFolderID)
@@ -97,7 +97,7 @@ func (s *Store) AddReceipt(ctx context.Context, n NewReceipt) (movedToReview boo
 	return movedToReview, err
 }
 
-func (s *Store) DeleteReceipt(ctx context.Context, requestID, receiptID, actorID int64) (driveFileID string, err error) {
+func (s *Store) DeleteReceipt(ctx context.Context, requestID, receiptID, actorID string) (driveFileID string, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		r, err := lockFinanceRequest(ctx, tx, requestID)
 		if err != nil {
@@ -129,7 +129,7 @@ func (s *Store) DeleteReceipt(ctx context.Context, requestID, receiptID, actorID
 	return driveFileID, err
 }
 
-func (s *Store) ReceiptFile(ctx context.Context, requestID, receiptID int64) (contentType, driveFileID string, err error) {
+func (s *Store) ReceiptFile(ctx context.Context, requestID, receiptID string) (contentType, driveFileID string, err error) {
 	err = s.pool.QueryRow(ctx,
 		`SELECT content_type, drive_file_id FROM finance_receipts WHERE id = $1 AND request_id = $2`, receiptID, requestID,
 	).Scan(&contentType, &driveFileID)

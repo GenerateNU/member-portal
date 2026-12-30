@@ -119,7 +119,7 @@ type UserWithCapabilities struct {
 }
 
 type UserIDInput struct {
-	UserID int64 `path:"userId" minimum:"1"`
+	UserID string `path:"userId" format:"uuid"`
 }
 
 type UserWithCapabilitiesOutput struct{ Body UserWithCapabilities }
@@ -150,7 +150,7 @@ func withoutManagerFields(u store.User) store.User {
 	return u
 }
 
-func (h *handlers) userByID(ctx context.Context, id int64) (store.User, error) {
+func (h *handlers) userByID(ctx context.Context, id string) (store.User, error) {
 	u, err := h.deps.Store.GetUser(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.User{}, errUserNotFound()
@@ -168,7 +168,7 @@ func (h *handlers) exemptAlwaysAdminFromExpiry(u store.User) store.User {
 	return u
 }
 
-func (h *handlers) userWithCapabilities(ctx context.Context, id int64) (*UserWithCapabilitiesOutput, error) {
+func (h *handlers) userWithCapabilities(ctx context.Context, id string) (*UserWithCapabilitiesOutput, error) {
 	u, err := h.userByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -217,7 +217,7 @@ func (h *handlers) setAccountExpiry(ctx context.Context, in *ExpiryInput) (*User
 }
 
 // updatedUser turns the result of a store update into the response: the user as they are now.
-func (h *handlers) updatedUser(ctx context.Context, id int64, found bool, err error) (*UserOutput, error) {
+func (h *handlers) updatedUser(ctx context.Context, id string, found bool, err error) (*UserOutput, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +251,7 @@ func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, err
 
 func errUserNotFound() error { return huma.Error404NotFound("user not found") }
 
-func (h *handlers) requireUserExists(ctx context.Context, id int64) error {
+func (h *handlers) requireUserExists(ctx context.Context, id string) error {
 	ok, err := h.deps.Store.UserExists(ctx, id)
 	if err != nil {
 		return err
