@@ -53,6 +53,12 @@ Access is granted per user as capabilities (e.g. `finance_dashboard`) with optio
 - `access_admin`, and so every executive director, can put anyone in any branch, and so can holders of both `manage_branches` and `edit_all_branches`, within the ranking above. Others with `manage_branches` can only add people without a branch to their own, or remove people from it, and can't change their own branch.
 - `ALWAYS_ADMIN_EMAILS` (comma-separated emails, set in the environment, not the database) always hold `access_admin` and are the only accounts that never expire: they can't be given an expiry, and any stray `expires_at` on them is ignored. Members granted `access_admin` or `grant_any_capability` can expire like anyone else.
 
+## Finance
+
+Members request orders and reimbursements at `/requests` (labelled FinOps in the app); finance reviews them at `/finance` and manages budgets at `/finance/budgets`.
+
+- Everyone holds `request_funds`. Its modifier is `view_all_orders`.
+
 ## Database
 
 Goose migrations live in `api/internal/db/migrations`. Locally they run when the API starts. Production is a Neon database; use its direct connection string, not the `-pooler` one. There they run as a deploy step (`bun run migrate:production`, part of `deploy:api`) before the new image ships, so a migration must work with the code that is already live.
