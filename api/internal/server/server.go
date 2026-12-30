@@ -13,6 +13,7 @@ import (
 	"github.com/GenerateNU/member-portal/api/internal/portal"
 	"github.com/GenerateNU/member-portal/api/internal/server/handlers"
 	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
+	"github.com/GenerateNU/member-portal/api/internal/slack"
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
@@ -21,6 +22,7 @@ type Deps struct {
 	Store        *store.Store
 	Auth         auth.Authenticator
 	Portal       *portal.Client
+	Slack        *slack.Client
 	ReceiptFiles handlers.ReceiptFiles
 }
 
@@ -36,6 +38,7 @@ func New(deps Deps) (*fiber.App, huma.API) {
 		Config:           deps.Config,
 		Store:            deps.Store,
 		Portal:           deps.Portal,
+		Slack:            deps.Slack,
 		ReceiptFiles:     deps.ReceiptFiles,
 		CapabilityLookup: capabilityLookup,
 	})

@@ -4,6 +4,7 @@ import { Container, getRandom } from "@cloudflare/containers";
 const INSTANCES = 1;
 
 type EnvWithOptionalSecrets = Env & {
+  SLACK_BOT_TOKEN?: string;
   GOOGLE_DRIVE_CREDENTIALS_JSON?: string;
 };
 
@@ -23,6 +24,8 @@ export class ApiContainer extends Container<EnvWithOptionalSecrets> {
       PORTAL_URL: env.PORTAL_URL,
       ALWAYS_ADMIN_EMAILS: env.ALWAYS_ADMIN_EMAILS,
       MEMBER_PORTAL_URL: env.MEMBER_PORTAL_URL,
+      SLACK_FINANCE_CHANNEL_ID: env.SLACK_FINANCE_CHANNEL_ID,
+      SLACK_BOT_TOKEN: env.SLACK_BOT_TOKEN ?? "",
       GOOGLE_DRIVE_RECEIPTS_FOLDER_ID: env.GOOGLE_DRIVE_RECEIPTS_FOLDER_ID,
       GOOGLE_DRIVE_CREDENTIALS_JSON: env.GOOGLE_DRIVE_CREDENTIALS_JSON ?? "",
     };

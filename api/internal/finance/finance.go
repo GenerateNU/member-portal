@@ -64,6 +64,14 @@ func (s Status) Finished() bool { return slices.Contains(finishedStatuses, s) }
 
 func (s Status) RequiresReceipt() bool { return s == InReview || s == Approved || s == Paid }
 
+func (s Status) Label() string {
+	return map[Status]string{
+		PendingReview: "pending review", MissingReceipt: "missing a receipt", InReview: "in review",
+		Approved: "approved", Ordered: "ordered", Arrived: "ready for pickup", Paid: "paid",
+		Rejected: "rejected", Cancelled: "cancelled",
+	}[s]
+}
+
 func (k Kind) FinanceCanSetStatus(s Status) bool {
 	if k == Order {
 		return slices.Contains(orderStatuses, s)
