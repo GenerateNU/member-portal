@@ -50,6 +50,24 @@ func (h *handlers) registerFinanceRequests(api huma.API) {
 		DefaultStatus: http.StatusCreated,
 	}, capability.RequestFunds), h.createReimbursement)
 
+	huma.Register(api, middleware.WithCapability(huma.Operation{
+		OperationID: "edit-order",
+		Method:      http.MethodPut,
+		Path:        "/api/finance/orders/{requestId}",
+		Summary:     "Edit your own order before finance decides on it",
+		Tags:        []string{"Finance"},
+		Errors:      []int{http.StatusNotFound, http.StatusConflict},
+	}, capability.RequestFunds), h.editOrder)
+
+	huma.Register(api, middleware.WithCapability(huma.Operation{
+		OperationID: "edit-reimbursement",
+		Method:      http.MethodPut,
+		Path:        "/api/finance/reimbursements/{requestId}",
+		Summary:     "Edit your own reimbursement before finance decides on it",
+		Tags:        []string{"Finance"},
+		Errors:      []int{http.StatusNotFound, http.StatusConflict},
+	}, capability.RequestFunds), h.editReimbursement)
+
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "list-finance-requests",
 		Method:      http.MethodGet,
@@ -58,6 +76,14 @@ func (h *handlers) registerFinanceRequests(api huma.API) {
 		Description: "`scope=mine` lists the caller's own. `scope=orders` lists everyone's orders and needs view_all_orders. `scope=all` lists everything and needs finance_dashboard.",
 		Tags:        []string{"Finance"},
 	}, capability.RequestFunds, capability.FinanceDashboard), h.listFinanceRequests)
+
+	huma.Register(api, middleware.WithCapability(huma.Operation{
+		OperationID: "count-finance-requests",
+		Method:      http.MethodGet,
+		Path:        "/api/finance/request-count",
+		Summary:     "How many orders and reimbursements match, up to a limit",
+		Tags:        []string{"Finance"},
+	}, capability.FinanceDashboard), h.countFinanceRequests)
 
 	huma.Register(api, middleware.WithCapability(huma.Operation{
 		OperationID: "export-finance-requests",
@@ -124,11 +150,12 @@ type NewRequestForm struct {
 type NewRequestFormOutput struct{ Body NewRequestForm }
 
 func (h *handlers) getNewRequestForm(ctx context.Context, _ *struct{}) (*NewRequestFormOutput, error) {
-	canUseRestricted, err := h.canUseRestrictedBudgets(ctx)
+	canChargeAnyBudget, err := h.canChargeAnyBudget(ctx)
 	if err != nil {
 		return nil, err
 	}
-	budgets, err := h.deps.Store.ChargeableBudgets(ctx, canUseRestricted)
+	me, _ := auth.UserFromContext(ctx)
+	budgets, err := h.deps.Store.ChargeableBudgets(ctx, store.BudgetCharger{MemberID: me.ID, CanChargeAnyBudget: canChargeAnyBudget})
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +163,6 @@ func (h *handlers) getNewRequestForm(ctx context.Context, _ *struct{}) (*NewRequ
 	if err != nil {
 		return nil, err
 	}
-	me, _ := auth.UserFromContext(ctx)
 	address, err := h.deps.Store.LastMailingAddress(ctx, me.ID)
 	if err != nil {
 		return nil, err
@@ -146,43 +172,57 @@ func (h *handlers) getNewRequestForm(ctx context.Context, _ *struct{}) (*NewRequ
 	}}, nil
 }
 
-func (h *handlers) canUseRestrictedBudgets(ctx context.Context) (bool, error) {
+func (h *handlers) canChargeAnyBudget(ctx context.Context) (bool, error) {
 	set, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
-	return set.HasAny(capability.FinanceDashboard, capability.RequestFunds.WithModifier(capability.UseRestrictedBudgets)), err
+	return set.HasAny(capability.AccessAdmin, capability.FinanceDashboard), err
 }
 
-type OrderInput struct {
-	Body struct {
-		BudgetID      int64  `json:"budgetId" minimum:"1"`
-		ProductURL    string `json:"productUrl" maxLength:"2000"`
-		Description   string `json:"description" minLength:"3" maxLength:"500"`
-		Vendor        string `json:"vendor" minLength:"1" maxLength:"100"`
-		UnitCostCents int64  `json:"unitCostCents" minimum:"1" maximum:"10000000"`
-		Quantity      int32  `json:"quantity" minimum:"1" maximum:"10000"`
+type OrderFields struct {
+	BudgetID      int64  `json:"budgetId" minimum:"1"`
+	ProductURL    string `json:"productUrl" maxLength:"2000"`
+	Description   string `json:"description" minLength:"3" maxLength:"500"`
+	Vendor        string `json:"vendor" minLength:"1" maxLength:"100"`
+	UnitCostCents int64  `json:"unitCostCents" minimum:"1" maximum:"10000000"`
+	Quantity      int32  `json:"quantity" minimum:"1" maximum:"10000"`
+}
+
+func (f OrderFields) validated() (store.FinanceRequestFields, error) {
+	productURL, err := url.Parse(strings.TrimSpace(f.ProductURL))
+	if err != nil || (productURL.Scheme != "https" && productURL.Scheme != "http") || productURL.Host == "" {
+		return store.FinanceRequestFields{}, huma.Error422UnprocessableEntity("the product link must be a full web address, starting with https://")
 	}
+	link, vendor := productURL.String(), strings.TrimSpace(f.Vendor)
+	if vendor == "" {
+		return store.FinanceRequestFields{}, huma.Error422UnprocessableEntity("the vendor can't be blank")
+	}
+	description, err := validatedDescription(f.Description)
+	return store.FinanceRequestFields{
+		BudgetID:       f.BudgetID,
+		Description:    description,
+		RequestedCents: f.UnitCostCents * int64(f.Quantity),
+		ProductURL:     &link,
+		Vendor:         &vendor,
+		UnitCostCents:  &f.UnitCostCents,
+		Quantity:       &f.Quantity,
+	}, err
+}
+
+func validatedDescription(description string) (string, error) {
+	description = strings.TrimSpace(description)
+	if description == "" {
+		return "", huma.Error422UnprocessableEntity("the description can't be blank")
+	}
+	return description, nil
 }
 
 type FinanceRequestOutput struct{ Body store.FinanceRequestDetails }
 
-func (h *handlers) createOrder(ctx context.Context, in *OrderInput) (*FinanceRequestOutput, error) {
-	productURL, err := url.Parse(strings.TrimSpace(in.Body.ProductURL))
-	if err != nil || (productURL.Scheme != "https" && productURL.Scheme != "http") || productURL.Host == "" {
-		return nil, huma.Error422UnprocessableEntity("the product link must be a full web address, starting with https://")
+func (h *handlers) createOrder(ctx context.Context, in *struct{ Body OrderFields }) (*FinanceRequestOutput, error) {
+	fields, err := in.Body.validated()
+	if err != nil {
+		return nil, err
 	}
-	link, vendor := productURL.String(), strings.TrimSpace(in.Body.Vendor)
-	if vendor == "" {
-		return nil, huma.Error422UnprocessableEntity("the vendor can't be blank")
-	}
-	created, err := h.createFinanceRequest(ctx, store.NewFinanceRequest{
-		Kind:           finance.Order,
-		BudgetID:       in.Body.BudgetID,
-		Description:    in.Body.Description,
-		RequestedCents: in.Body.UnitCostCents * int64(in.Body.Quantity),
-		ProductURL:     &link,
-		Vendor:         &vendor,
-		UnitCostCents:  &in.Body.UnitCostCents,
-		Quantity:       &in.Body.Quantity,
-	})
+	created, err := h.createFinanceRequest(ctx, finance.Order, fields)
 	if err != nil {
 		return nil, err
 	}
@@ -190,24 +230,38 @@ func (h *handlers) createOrder(ctx context.Context, in *OrderInput) (*FinanceReq
 	return created, nil
 }
 
-type ReimbursementInput struct {
-	Body struct {
-		BudgetID       int64  `json:"budgetId" minimum:"1"`
-		Description    string `json:"description" minLength:"3" maxLength:"500"`
-		TotalCents     int64  `json:"totalCents" minimum:"1" maximum:"10000000"`
-		PurchasedOn    string `json:"purchasedOn" format:"date"`
-		MailingAddress string `json:"mailingAddress" minLength:"5" maxLength:"500" doc:"Where the check is sent."`
-		PreApproved    bool   `json:"preApproved"`
-	}
+type ReimbursementFields struct {
+	BudgetID       int64  `json:"budgetId" minimum:"1"`
+	Description    string `json:"description" minLength:"3" maxLength:"500"`
+	TotalCents     int64  `json:"totalCents" minimum:"1" maximum:"10000000"`
+	PurchasedOn    string `json:"purchasedOn" format:"date"`
+	MailingAddress string `json:"mailingAddress" minLength:"5" maxLength:"500" doc:"Where the check is sent."`
+	PreApproved    bool   `json:"preApproved"`
 }
 
-func (h *handlers) createReimbursement(ctx context.Context, in *ReimbursementInput) (*FinanceRequestOutput, error) {
-	if in.Body.PurchasedOn > finance.TodayInBoston() {
-		return nil, huma.Error422UnprocessableEntity("the purchase date can't be in the future")
+func (f ReimbursementFields) validated() (store.FinanceRequestFields, error) {
+	if f.PurchasedOn > finance.TodayInBoston() {
+		return store.FinanceRequestFields{}, huma.Error422UnprocessableEntity("the purchase date can't be in the future")
 	}
-	address := strings.TrimSpace(in.Body.MailingAddress)
+	address := strings.TrimSpace(f.MailingAddress)
 	if address == "" {
-		return nil, huma.Error422UnprocessableEntity("the mailing address can't be blank")
+		return store.FinanceRequestFields{}, huma.Error422UnprocessableEntity("the mailing address can't be blank")
+	}
+	description, err := validatedDescription(f.Description)
+	return store.FinanceRequestFields{
+		BudgetID:       f.BudgetID,
+		Description:    description,
+		RequestedCents: f.TotalCents,
+		PurchasedOn:    &f.PurchasedOn,
+		MailingAddress: &address,
+		PreApproved:    f.PreApproved,
+	}, err
+}
+
+func (h *handlers) createReimbursement(ctx context.Context, in *struct{ Body ReimbursementFields }) (*FinanceRequestOutput, error) {
+	fields, err := in.Body.validated()
+	if err != nil {
+		return nil, err
 	}
 	me, _ := auth.UserFromContext(ctx)
 	user, err := h.userByID(ctx, me.ID)
@@ -217,35 +271,68 @@ func (h *handlers) createReimbursement(ctx context.Context, in *ReimbursementInp
 	if !me.IsTestUser && (user.NUID == nil || user.FullName == nil) {
 		return nil, huma.Error422UnprocessableEntity("finish your Generate portal profile first: vouchers need your full name and NUID")
 	}
-	return h.createFinanceRequest(ctx, store.NewFinanceRequest{
-		Kind:           finance.Reimbursement,
-		BudgetID:       in.Body.BudgetID,
-		Description:    in.Body.Description,
-		RequestedCents: in.Body.TotalCents,
-		PurchasedOn:    &in.Body.PurchasedOn,
-		MailingAddress: &address,
-		PreApproved:    in.Body.PreApproved,
-	})
+	return h.createFinanceRequest(ctx, finance.Reimbursement, fields)
 }
 
-func (h *handlers) createFinanceRequest(ctx context.Context, n store.NewFinanceRequest) (*FinanceRequestOutput, error) {
-	if n.Description = strings.TrimSpace(n.Description); n.Description == "" {
-		return nil, huma.Error422UnprocessableEntity("the description can't be blank")
-	}
-	canUseRestricted, err := h.canUseRestrictedBudgets(ctx)
+func (h *handlers) createFinanceRequest(ctx context.Context, kind finance.Kind, fields store.FinanceRequestFields) (*FinanceRequestOutput, error) {
+	canChargeAnyBudget, err := h.canChargeAnyBudget(ctx)
 	if err != nil {
 		return nil, err
 	}
 	me, _ := auth.UserFromContext(ctx)
-	n.RequesterID = me.ID
-	id, err := h.deps.Store.CreateFinanceRequest(ctx, n, canUseRestricted)
+	id, err := h.deps.Store.CreateFinanceRequest(ctx, store.NewFinanceRequest{
+		Kind: kind, RequesterID: me.ID, FinanceRequestFields: fields,
+	}, canChargeAnyBudget)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, huma.Error422UnprocessableEntity("you can't charge that budget")
+		return nil, huma.Error422UnprocessableEntity(store.ErrBudgetNotChargeable.Error())
 	}
 	if err != nil {
 		return nil, err
 	}
 	return h.financeRequestOutput(ctx, id)
+}
+
+type EditOrderInput struct {
+	RequestID int64 `path:"requestId" minimum:"1"`
+	Body      OrderFields
+}
+
+func (h *handlers) editOrder(ctx context.Context, in *EditOrderInput) (*FinanceRequestOutput, error) {
+	fields, err := in.Body.validated()
+	if err != nil {
+		return nil, err
+	}
+	return h.editFinanceRequest(ctx, in.RequestID, finance.Order, fields)
+}
+
+type EditReimbursementInput struct {
+	RequestID int64 `path:"requestId" minimum:"1"`
+	Body      ReimbursementFields
+}
+
+func (h *handlers) editReimbursement(ctx context.Context, in *EditReimbursementInput) (*FinanceRequestOutput, error) {
+	fields, err := in.Body.validated()
+	if err != nil {
+		return nil, err
+	}
+	return h.editFinanceRequest(ctx, in.RequestID, finance.Reimbursement, fields)
+}
+
+func (h *handlers) editFinanceRequest(ctx context.Context, requestID int64, kind finance.Kind, fields store.FinanceRequestFields) (*FinanceRequestOutput, error) {
+	me, err := h.requireRequester(ctx, requestID)
+	if err != nil {
+		return nil, err
+	}
+	canChargeAnyBudget, err := h.canChargeAnyBudget(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.deps.Store.EditFinanceRequest(ctx, store.FinanceRequestEdit{
+		RequestID: requestID, Kind: kind, EditorID: me.ID, FinanceRequestFields: fields,
+	}, canChargeAnyBudget); err != nil {
+		return nil, financeRequestError(err)
+	}
+	return h.financeRequestOutput(ctx, requestID)
 }
 
 func (h *handlers) financeRequestOutput(ctx context.Context, id int64) (*FinanceRequestOutput, error) {
@@ -261,7 +348,8 @@ func financeRequestError(err error) error {
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return huma.Error404NotFound("request not found")
-	case errors.Is(err, store.ErrStatusNotAllowed), errors.Is(err, store.ErrReceiptsNotAllowed), errors.Is(err, store.ErrTooManyReceipts):
+	case errors.Is(err, store.ErrStatusNotAllowed), errors.Is(err, store.ErrReceiptsNotAllowed), errors.Is(err, store.ErrTooManyReceipts),
+		errors.Is(err, store.ErrBudgetNotChargeable):
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.Is(err, store.ErrRequestCancelled), errors.Is(err, store.ErrReceiptRequired), errors.Is(err, store.ErrNoLongerInReview),
 		errors.Is(err, store.ErrRequestArchived), errors.Is(err, store.ErrRequestUnfinished),
@@ -323,6 +411,21 @@ func (h *handlers) listFinanceRequests(ctx context.Context, in *ListFinanceReque
 		page.NextBefore = &requests[len(requests)-1].ID
 	}
 	return &FinanceRequestsOutput{Body: page}, nil
+}
+
+type FinanceRequestCount struct {
+	Count int  `json:"count"`
+	More  bool `json:"more" doc:"Counting stopped at count, and more requests match."`
+}
+
+type FinanceRequestCountOutput struct{ Body FinanceRequestCount }
+
+func (h *handlers) countFinanceRequests(ctx context.Context, in *struct{ FinanceRequestFilters }) (*FinanceRequestCountOutput, error) {
+	count, more, err := h.deps.Store.CountFinanceRequests(ctx, in.params())
+	if err != nil {
+		return nil, err
+	}
+	return &FinanceRequestCountOutput{Body: FinanceRequestCount{Count: count, More: more}}, nil
 }
 
 var orderViewers = []capability.Requirement{

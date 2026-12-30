@@ -53,10 +53,17 @@ export type Budget = {
      * null: no allocation is tracked.
      */
     allocatedCents: number | null;
+    /**
+     * The branch's name, or All branches.
+     */
     branch: string;
+    /**
+     * Only members of this branch can charge it. null: every branch can.
+     */
+    branchId: string | null;
     code: string;
     /**
-     * Approved, ordered, arrived and paid requests since spendingSince.
+     * Approved, ordered, arrived and paid requests.
      */
     committedCents: number;
     id: number;
@@ -66,14 +73,21 @@ export type Budget = {
     indexCode: string;
     lineItem: string;
     /**
-     * Requests still awaiting review since spendingSince.
+     * The lowest role that can charge it.
+     */
+    minimumRole: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
+    /**
+     * Requests still awaiting review.
      */
     pendingCents: number;
     /**
-     * Only finance and members with use_restricted_budgets can charge it.
+     * The team's name, or who can charge it when it has no team, such as Chiefs.
      */
-    restricted: boolean;
     team: string;
+    /**
+     * Below chief, only members of the branch's team with this name can charge it, whatever its semester. null: every team can.
+     */
+    teamName: string | null;
 };
 
 export type BudgetFields = {
@@ -89,7 +103,10 @@ export type BudgetFields = {
      * null: no allocation is tracked.
      */
     allocatedCents: number | null;
-    branch: string;
+    /**
+     * Only members of this branch can charge it. null: every branch can.
+     */
+    branchId: string | null;
     code: string;
     /**
      * University index code printed on expense vouchers.
@@ -97,17 +114,26 @@ export type BudgetFields = {
     indexCode: string;
     lineItem: string;
     /**
-     * Only finance and members with use_restricted_budgets can charge it.
+     * The lowest role that can charge it.
      */
-    restricted: boolean;
-    team: string;
+    minimumRole: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
+    /**
+     * Below chief, only members of the branch's team with this name can charge it, whatever its semester. null: every team can.
+     */
+    teamName: string | null;
 };
 
 export type BudgetName = {
+    /**
+     * The branch's name, or All branches.
+     */
     branch: string;
     code: string;
     id: number;
     lineItem: string;
+    /**
+     * The team's name, or who can charge it when it has no team, such as Chiefs.
+     */
     team: string;
 };
 
@@ -306,6 +332,18 @@ export type FinanceRequest = {
     vendor?: string;
 };
 
+export type FinanceRequestCount = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    count: number;
+    /**
+     * Counting stopped at count, and more requests match.
+     */
+    more: boolean;
+};
+
 export type FinanceRequestDetails = {
     /**
      * A URL to the JSON Schema for this object.
@@ -352,7 +390,7 @@ export type FinanceRequestDetails = {
 };
 
 export type FinanceRequestEvent = {
-    action: 'status' | 'archived' | 'restored';
+    action: 'status' | 'archived' | 'restored' | 'edited';
     actorName?: string;
     finalCents?: number;
     id: number;
@@ -382,14 +420,6 @@ export type FinanceSettings = {
      * Shown to everyone requesting an order, such as when orders are placed.
      */
     orderNotice: string;
-    /**
-     * Budget totals count requests submitted from this date on.
-     */
-    spendingSince: string;
-    /**
-     * Printed on expense vouchers.
-     */
-    voucherSupervisor: string;
 };
 
 export type Grant = {
@@ -410,7 +440,7 @@ export type Grant = {
     /**
      * Absent for the capability itself.
      */
-    modifier?: 'view_all_orders' | 'use_restricted_budgets' | 'manage_budgets' | 'manage_claims';
+    modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type GrantRequest = {
@@ -422,7 +452,7 @@ export type GrantRequest = {
     /**
      * Leave out to grant the capability itself.
      */
-    modifier?: 'view_all_orders' | 'use_restricted_budgets' | 'manage_budgets' | 'manage_claims';
+    modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type Health = {
@@ -437,7 +467,17 @@ export type Health = {
 
 export type HeldCapability = {
     capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
-    modifiers: Array<'view_all_orders' | 'use_restricted_budgets' | 'manage_budgets' | 'manage_claims'>;
+    modifiers: Array<'view_all_orders' | 'manage_budgets' | 'manage_claims'>;
+};
+
+export type LinkPreview = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    description?: string;
+    imageUrl?: string;
+    title?: string;
 };
 
 export type MemberActor = {
@@ -454,7 +494,7 @@ export type MemberActor = {
 
 export type ModifierDefinition = {
     description: string;
-    name: 'view_all_orders' | 'use_restricted_budgets' | 'manage_budgets' | 'manage_claims';
+    name: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type NewRequestForm = {
@@ -473,7 +513,7 @@ export type NewRequestForm = {
     orderNotice: string;
 };
 
-export type OrderInputBody = {
+export type OrderFields = {
     /**
      * A URL to the JSON Schema for this object.
      */
@@ -519,7 +559,7 @@ export type Receipt = {
     uploadedAt: string;
 };
 
-export type ReimbursementInputBody = {
+export type ReimbursementFields = {
     /**
      * A URL to the JSON Schema for this object.
      */
@@ -571,7 +611,7 @@ export type SetCapabilityInputBody = {
     /**
      * The modifiers of the capability the user should hold. Empty for the capability alone.
      */
-    modifiers: Array<'view_all_orders' | 'use_restricted_budgets' | 'manage_budgets' | 'manage_claims'>;
+    modifiers: Array<'view_all_orders' | 'manage_budgets' | 'manage_claims'>;
 };
 
 export type SetFinanceRequestArchivedInputBody = {
@@ -724,7 +764,6 @@ export type VoucherDetails = {
     mailingAddress: string;
     payeeName: string;
     payeeNuid: string;
-    supervisor: string;
 };
 
 export type AuthConfigWritable = {
@@ -759,7 +798,10 @@ export type BudgetFieldsWritable = {
      * null: no allocation is tracked.
      */
     allocatedCents: number | null;
-    branch: string;
+    /**
+     * Only members of this branch can charge it. null: every branch can.
+     */
+    branchId: string | null;
     code: string;
     /**
      * University index code printed on expense vouchers.
@@ -767,10 +809,13 @@ export type BudgetFieldsWritable = {
     indexCode: string;
     lineItem: string;
     /**
-     * Only finance and members with use_restricted_budgets can charge it.
+     * The lowest role that can charge it.
      */
-    restricted: boolean;
-    team: string;
+    minimumRole: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
+    /**
+     * Below chief, only members of the branch's team with this name can charge it, whatever its semester. null: every team can.
+     */
+    teamName: string | null;
 };
 
 export type CapabilityHistoryPageWritable = {
@@ -868,6 +913,14 @@ export type ExpiryInputBodyWritable = {
     expiresAt: string | null;
 };
 
+export type FinanceRequestCountWritable = {
+    count: number;
+    /**
+     * Counting stopped at count, and more requests match.
+     */
+    more: boolean;
+};
+
 export type FinanceRequestDetailsWritable = {
     archivedAt?: string;
     budget: BudgetName;
@@ -922,14 +975,6 @@ export type FinanceSettingsWritable = {
      * Shown to everyone requesting an order, such as when orders are placed.
      */
     orderNotice: string;
-    /**
-     * Budget totals count requests submitted from this date on.
-     */
-    spendingSince: string;
-    /**
-     * Printed on expense vouchers.
-     */
-    voucherSupervisor: string;
 };
 
 export type GrantWritable = {
@@ -946,7 +991,7 @@ export type GrantWritable = {
     /**
      * Absent for the capability itself.
      */
-    modifier?: 'view_all_orders' | 'use_restricted_budgets' | 'manage_budgets' | 'manage_claims';
+    modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type GrantRequestWritable = {
@@ -954,13 +999,19 @@ export type GrantRequestWritable = {
     /**
      * Leave out to grant the capability itself.
      */
-    modifier?: 'view_all_orders' | 'use_restricted_budgets' | 'manage_budgets' | 'manage_claims';
+    modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type HealthWritable = {
     database: 'ok' | 'unavailable';
     status: 'ok' | 'degraded';
     testMode: boolean;
+};
+
+export type LinkPreviewWritable = {
+    description?: string;
+    imageUrl?: string;
+    title?: string;
 };
 
 export type NewRequestFormWritable = {
@@ -975,7 +1026,7 @@ export type NewRequestFormWritable = {
     orderNotice: string;
 };
 
-export type OrderInputBodyWritable = {
+export type OrderFieldsWritable = {
     budgetId: number;
     description: string;
     productUrl: string;
@@ -991,7 +1042,7 @@ export type PreferredNameInputBodyWritable = {
     preferredName: string;
 };
 
-export type ReimbursementInputBodyWritable = {
+export type ReimbursementFieldsWritable = {
     budgetId: number;
     description: string;
     /**
@@ -1027,7 +1078,7 @@ export type SetCapabilityInputBodyWritable = {
     /**
      * The modifiers of the capability the user should hold. Empty for the capability alone.
      */
-    modifiers: Array<'view_all_orders' | 'use_restricted_budgets' | 'manage_budgets' | 'manage_claims'>;
+    modifiers: Array<'view_all_orders' | 'manage_budgets' | 'manage_claims'>;
 };
 
 export type SetFinanceRequestArchivedInputBodyWritable = {
@@ -1384,7 +1435,7 @@ export type GetNewRequestFormResponses = {
 export type GetNewRequestFormResponse = GetNewRequestFormResponses[keyof GetNewRequestFormResponses];
 
 export type CreateOrderData = {
-    body: OrderInputBodyWritable;
+    body: OrderFieldsWritable;
     path?: never;
     query?: never;
     url: '/api/finance/orders';
@@ -1420,8 +1471,55 @@ export type CreateOrderResponses = {
 
 export type CreateOrderResponse = CreateOrderResponses[keyof CreateOrderResponses];
 
+export type EditOrderData = {
+    body: OrderFieldsWritable;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/orders/{requestId}';
+};
+
+export type EditOrderErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type EditOrderError = EditOrderErrors[keyof EditOrderErrors];
+
+export type EditOrderResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type EditOrderResponse = EditOrderResponses[keyof EditOrderResponses];
+
 export type CreateReimbursementData = {
-    body: ReimbursementInputBodyWritable;
+    body: ReimbursementFieldsWritable;
     path?: never;
     query?: never;
     url: '/api/finance/reimbursements';
@@ -1456,6 +1554,102 @@ export type CreateReimbursementResponses = {
 };
 
 export type CreateReimbursementResponse = CreateReimbursementResponses[keyof CreateReimbursementResponses];
+
+export type EditReimbursementData = {
+    body: ReimbursementFieldsWritable;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/reimbursements/{requestId}';
+};
+
+export type EditReimbursementErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type EditReimbursementError = EditReimbursementErrors[keyof EditReimbursementErrors];
+
+export type EditReimbursementResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type EditReimbursementResponse = EditReimbursementResponses[keyof EditReimbursementResponses];
+
+export type CountFinanceRequestsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        kind?: 'order' | 'reimbursement';
+        /**
+         * Any of these. Leave out for every status.
+         */
+        status?: Array<'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled'> | null;
+        branch?: string;
+        /**
+         * Matches the number, description, vendor, budget, team or requester.
+         */
+        q?: string;
+        archived?: 'hide' | 'only' | 'include';
+    };
+    url: '/api/finance/request-count';
+};
+
+export type CountFinanceRequestsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CountFinanceRequestsError = CountFinanceRequestsErrors[keyof CountFinanceRequestsErrors];
+
+export type CountFinanceRequestsResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestCount;
+};
+
+export type CountFinanceRequestsResponse = CountFinanceRequestsResponses[keyof CountFinanceRequestsResponses];
 
 export type ListFinanceRequestsData = {
     body?: never;
@@ -1697,6 +1891,49 @@ export type CancelFinanceRequestResponses = {
 };
 
 export type CancelFinanceRequestResponse = CancelFinanceRequestResponses[keyof CancelFinanceRequestResponses];
+
+export type GetProductPreviewData = {
+    body?: never;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/product-preview';
+};
+
+export type GetProductPreviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetProductPreviewError = GetProductPreviewErrors[keyof GetProductPreviewErrors];
+
+export type GetProductPreviewResponses = {
+    /**
+     * OK
+     */
+    200: LinkPreview;
+};
+
+export type GetProductPreviewResponse = GetProductPreviewResponses[keyof GetProductPreviewResponses];
 
 export type UploadReceiptData = {
     body?: {
@@ -2430,7 +2667,7 @@ export type RevokeCapabilityData = {
         /**
          * Leave out to revoke the capability and all its modifiers.
          */
-        modifier?: 'view_all_orders' | 'use_restricted_budgets' | 'manage_budgets' | 'manage_claims';
+        modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
     };
     url: '/api/users/{userId}/grants';
 };

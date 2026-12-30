@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useMemo, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import {
   errorMessage,
   listFinanceRequests,
@@ -27,6 +27,7 @@ export function FinanceRequestList({
   showRequester?: boolean
   empty: ReactNode
 }) {
+  const { pathname, search } = useLocation()
   const requestsQuery = useInfiniteQuery({
     queryKey: listFinanceRequestsInfiniteQueryKey({ query: filters }),
     queryFn: async ({ pageParam, signal }) =>
@@ -55,7 +56,11 @@ export function FinanceRequestList({
       >
         {requests.map((r) => (
           <li key={r.id}>
-            <Link to={`/requests/${r.id}`} className={`${rowClassName} hover:bg-gray-100`}>
+            <Link
+              to={`/requests/${r.id}`}
+              state={{ openedFromPath: pathname + search }}
+              className={`${rowClassName} hover:bg-gray-100`}
+            >
               <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
                 <span className="line-clamp-2 font-semibold break-words">{r.description}</span>
                 <span className="text-sm/[1.3] text-gray-500">

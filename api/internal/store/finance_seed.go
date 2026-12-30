@@ -23,13 +23,13 @@ func (s *Store) seedTestFinanceRequests(ctx context.Context) error {
 	if _, err := s.CreateFinanceRequest(ctx, NewFinanceRequest{
 		Kind: finance.Order, RequesterID: requesterID, BudgetID: materialsBudgetID, Description: "Feather microcontroller boards",
 		RequestedCents: unitCostCents * int64(quantity), ProductURL: &productURL, Vendor: &vendor, UnitCostCents: &unitCostCents, Quantity: &quantity,
-	}, false); err != nil {
+	}, true); err != nil {
 		return err
 	}
 	purchasedOn, address := finance.TodayInBoston(), "360 Huntington Ave, Boston, MA 02115"
 	_, err := s.CreateFinanceRequest(ctx, NewFinanceRequest{
 		Kind: finance.Reimbursement, RequesterID: requesterID, BudgetID: moraleBudgetID, Description: "Pizza for team dinner",
 		RequestedCents: 6240, PurchasedOn: &purchasedOn, MailingAddress: &address,
-	}, false)
+	}, true)
 	return err
 }

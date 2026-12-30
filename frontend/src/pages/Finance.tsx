@@ -1,8 +1,9 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
 import { DownloadIcon, SettingsIcon, SlidersHorizontalIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
-import { errorMessage, exportFinanceRequests, listBudgetsOptions } from '../api/client'
+import { twMerge } from 'tailwind-merge'
+import { countFinanceRequestsOptions, errorMessage, exportFinanceRequests, listBudgetsOptions } from '../api/client'
 import { canViewFinance } from '../capabilities'
 import { FinanceRequestList } from '../finance/FinanceRequestList'
 import { REQUEST_STATUS_LABELS, type RequestKind, type RequestStatus } from '../finance/requests'
@@ -18,18 +19,32 @@ import { SearchInput } from '../ui/SearchInput'
 import { useAuth } from '../useAuth'
 import { useDebounced } from '../hooks/useDebounced'
 
+type FinanceStage = {
+  name: string
+  label: string
+  empty: string
+  statuses: RequestStatus[]
+  kind?: RequestKind
+}
+
+const FINANCE_STAGES: FinanceStage[] = [
+  { name: 'review', label: 'To review', empty: 'Nothing to review.', statuses: ['pending_review', 'in_review'] },
+  { name: 'order', label: 'To order', empty: 'Nothing to order.', statuses: ['approved'], kind: 'order' },
+  { name: 'receive', label: 'To receive', empty: 'Nothing to receive.', statuses: ['ordered'], kind: 'order' },
+  { name: 'pay', label: 'To pay', empty: 'Nothing to pay.', statuses: ['approved'], kind: 'reimbursement' },
+]
+
 const STATUS_GROUPS: Record<string, { label: string; statuses: RequestStatus[]; archived?: 'only' | 'include' }> = {
-  review: { label: 'Needs review', statuses: ['pending_review', 'in_review'] },
+  any: { label: 'Any status', statuses: [] },
   open: {
     label: 'All open',
     statuses: ['pending_review', 'missing_receipt', 'in_review', 'approved', 'ordered'],
   },
-  any: { label: 'Any status', statuses: [] },
   archived: { label: 'Archived', statuses: [], archived: 'only' },
   everything: { label: 'Including archived', statuses: [], archived: 'include' },
 }
 
-const DEFAULT_STATUS_FILTER = 'review'
+const DEFAULT_STATUS_FILTER = 'any'
 
 const STATUS_FILTER_OPTIONS = [
   ...Object.entries(STATUS_GROUPS).map(([value, group]) => ({ value, label: group.label })),
@@ -56,18 +71,28 @@ export function Finance() {
   const allowed = state.status === 'signed-in' && canViewFinance(state.user)
   const budgets = useQuery({ ...listBudgetsOptions(), enabled: allowed })
 
-  const statusFilter = params.get('status') ?? DEFAULT_STATUS_FILTER
-  const kind = (params.get('kind') || undefined) as RequestKind | undefined
+  const showingAll = params.get('stage') === 'all'
+  const stage = showingAll
+    ? undefined
+    : (FINANCE_STAGES.find((s) => s.name === params.get('stage')) ?? FINANCE_STAGES[0]!)
+  const statusFilter = (showingAll && params.get('status')) || DEFAULT_STATUS_FILTER
+  const kindFilter = stage?.kind ? undefined : ((params.get('kind') || undefined) as RequestKind | undefined)
   const branch = params.get('branch') || undefined
-  const appliedFilterCount = [statusFilter !== DEFAULT_STATUS_FILTER, kind, branch].filter(Boolean).length
+  const appliedFilterCount = [statusFilter !== DEFAULT_STATUS_FILTER, kindFilter, branch].filter(Boolean).length
+  const stageCounts = useQueries({
+    queries: FINANCE_STAGES.map(({ kind, statuses }) => ({
+      ...countFinanceRequestsOptions({ query: { kind, status: statuses, branch } }),
+      enabled: allowed,
+    })),
+  })
   const [showingFilters, setShowingFilters] = useState(appliedFilterCount > 0)
-  const statuses = statusesForFilter(statusFilter)
+  const statuses = stage?.statuses ?? statusesForFilter(statusFilter)
   const filters = {
-    kind,
+    kind: stage?.kind ?? kindFilter,
     branch,
     status: statuses.length ? statuses : undefined,
     q: debouncedSearch || undefined,
-    archived: STATUS_GROUPS[statusFilter]?.archived,
+    archived: stage ? undefined : STATUS_GROUPS[statusFilter]?.archived,
   }
 
   const exportCsv = useMutation({
@@ -124,6 +149,32 @@ export function Finance() {
           </div>
         </div>
         {exportCsv.error && <ErrorText>{errorMessage(exportCsv.error)}</ErrorText>}
+        <nav aria-label="Stages" className="flex flex-wrap border-b border-gray-200">
+          {[...FINANCE_STAGES, { name: 'all', label: 'All' }].map(({ name, label }, index) => {
+            const stageCount = stageCounts[index]?.data
+            const isSelected = name === (stage?.name ?? 'all')
+            return (
+              <Link
+                key={name}
+                to={{ search: `?${new URLSearchParams({ stage: name, ...(branch && { branch }) })}` }}
+                replace
+                aria-current={isSelected ? 'page' : undefined}
+                className={twMerge(
+                  'flex-none border-b-4 border-transparent px-3 py-2 font-mono text-sm font-bold text-gray-500 hover:text-ink focus-visible:-outline-offset-2',
+                  isSelected && 'border-blue text-ink',
+                )}
+              >
+                {label}
+                {!!stageCount?.count && (
+                  <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-ink">
+                    {stageCount.count}
+                    {stageCount.more && '+'}
+                  </span>
+                )}
+              </Link>
+            )
+          })}
+        </nav>
         <div className="flex gap-2">
           <SearchInput
             className="min-w-0 grow"
@@ -147,18 +198,22 @@ export function Finance() {
         </div>
         {showingFilters && (
           <div className="grid gap-2 sm:grid-cols-3">
-            <SingleSelect
-              label="Status"
-              options={STATUS_FILTER_OPTIONS}
-              value={statusFilter}
-              onChange={(value) => setFilter('status', value)}
-            />
-            <SingleSelect
-              label="Type"
-              options={KIND_FILTER_OPTIONS}
-              value={kind ?? ''}
-              onChange={(value) => setFilter('kind', value)}
-            />
+            {showingAll && (
+              <SingleSelect
+                label="Status"
+                options={STATUS_FILTER_OPTIONS}
+                value={statusFilter}
+                onChange={(value) => setFilter('status', value)}
+              />
+            )}
+            {!stage?.kind && (
+              <SingleSelect
+                label="Type"
+                options={KIND_FILTER_OPTIONS}
+                value={kindFilter ?? ''}
+                onChange={(value) => setFilter('kind', value)}
+              />
+            )}
             <SingleSelect
               label="Branch"
               options={[
@@ -180,7 +235,7 @@ export function Finance() {
               ? `Nothing matches “${debouncedSearch}”.`
               : appliedFilterCount > 0
                 ? 'Nothing matches these filters.'
-                : 'Nothing needs review.'
+                : (stage?.empty ?? 'No requests yet.')
           }
         />
       </Card>

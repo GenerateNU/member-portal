@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 import {
+  countFinanceRequestsQueryKey,
   getNewRequestFormQueryKey,
   getFinanceRequestQueryKey,
   listBudgetsQueryKey,
@@ -28,23 +29,16 @@ export const REVIEW_STATUSES: Record<RequestKind, RequestStatus[]> = {
   reimbursement: ['missing_receipt', 'in_review', 'approved', 'paid', 'rejected'],
 }
 
-const NEXT_REVIEW_STATUS: Partial<Record<RequestStatus, RequestStatus>> = {
-  pending_review: 'approved',
-  in_review: 'approved',
-  ordered: 'arrived',
-}
-
-export function suggestedNextStatus(request: FinanceRequest): RequestStatus {
-  if (request.status === 'approved') return request.kind === 'order' ? 'ordered' : 'paid'
-  return NEXT_REVIEW_STATUS[request.status] ?? request.status
-}
-
 export function isAwaitingReview(status: RequestStatus) {
   return status === 'pending_review' || status === 'missing_receipt' || status === 'in_review'
 }
 
 export function isFinished(status: RequestStatus) {
   return status === 'arrived' || status === 'paid' || status === 'rejected' || status === 'cancelled'
+}
+
+export function needsRequesterAction(status: RequestStatus) {
+  return status === 'missing_receipt' || status === 'arrived'
 }
 
 const dollarFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
@@ -74,6 +68,7 @@ export function formatDateOnly(date: string) {
 export function showUpdatedRequest(queryClient: QueryClient, request: FinanceRequestDetails) {
   queryClient.setQueryData(getFinanceRequestQueryKey({ path: { requestId: request.id } }), request)
   void queryClient.invalidateQueries({ queryKey: listFinanceRequestsInfiniteQueryKey() })
+  void queryClient.invalidateQueries({ queryKey: countFinanceRequestsQueryKey() })
   void queryClient.invalidateQueries({ queryKey: listBudgetsQueryKey() })
   void queryClient.invalidateQueries({ queryKey: getNewRequestFormQueryKey() })
 }

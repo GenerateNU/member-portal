@@ -116,10 +116,20 @@ func (h *handlers) updateBudget(ctx context.Context, in *UpdateBudgetInput) (*st
 }
 
 func trimBudgetFields(f store.BudgetFields) (store.BudgetFields, error) {
-	for _, field := range []*string{&f.Code, &f.Branch, &f.Team, &f.LineItem, &f.IndexCode} {
+	for _, field := range []*string{&f.Code, &f.LineItem, &f.IndexCode} {
 		if *field = strings.TrimSpace(*field); *field == "" {
-			return f, huma.Error422UnprocessableEntity("code, branch, team, line item and index code can't be blank")
+			return f, huma.Error422UnprocessableEntity("code, line item and index code can't be blank")
 		}
+	}
+	if f.TeamName != nil {
+		teamName := strings.TrimSpace(*f.TeamName)
+		f.TeamName = &teamName
+		if teamName == "" {
+			f.TeamName = nil
+		}
+	}
+	if f.TeamName != nil && f.BranchID == nil {
+		return f, huma.Error422UnprocessableEntity("a budget with a team needs a branch")
 	}
 	return f, nil
 }
@@ -127,6 +137,9 @@ func trimBudgetFields(f store.BudgetFields) (store.BudgetFields, error) {
 func budgetError(err error) error {
 	if errors.Is(err, store.ErrBudgetCodeTaken) {
 		return huma.Error409Conflict(err.Error())
+	}
+	if errors.Is(err, store.ErrUnknownBranch) {
+		return huma.Error422UnprocessableEntity(err.Error())
 	}
 	return err
 }

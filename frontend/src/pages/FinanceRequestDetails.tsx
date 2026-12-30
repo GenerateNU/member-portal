@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { PencilIcon } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
 import {
   cancelFinanceRequestMutation,
@@ -8,6 +9,9 @@ import {
   type FinanceRequestDetails as RequestDetails,
 } from '../api/client'
 import { canViewFinance, holdsModifier } from '../capabilities'
+import { formatDateTime } from '../dates'
+import { CopyRequestLinkButton } from '../finance/CopyRequestLinkButton'
+import { ProductPreview } from '../finance/ProductPreview'
 import { Receipts } from '../finance/Receipts'
 import {
   formatCents,
@@ -18,8 +22,8 @@ import {
   requestAmount,
   showUpdatedRequest,
 } from '../finance/requests'
-import { RequestStatusChip } from '../finance/RequestStatusChip'
-import { ReviewForm } from '../finance/ReviewForm'
+import { RequestReview } from '../finance/RequestReview'
+import { RequestTracker } from '../finance/RequestTracker'
 import { SkeletonGroup, SkeletonLine } from '../Skeleton'
 import { BackButton } from '../ui/BackButton'
 import { Button } from '../ui/Button'
@@ -30,16 +34,20 @@ import { ErrorText } from '../ui/FormControls'
 import { PageHeading, SectionHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
-import { textLinkClassName } from '../ui/sharedClassNames'
+import { iconButtonClassName, textLinkClassName } from '../ui/sharedClassNames'
 import { useAuth } from '../useAuth'
 
-const EVENT_ACTION_LABELS: Record<string, string | undefined> = { archived: 'Archived', restored: 'Restored' }
+const EVENT_ACTION_LABELS: Record<string, string | undefined> = {
+  archived: 'Archived',
+  restored: 'Restored',
+  edited: 'Edited',
+}
 
 export function FinanceRequestDetails() {
   const { state } = useAuth()
   const requestId = Number(useParams().requestId)
   const location = useLocation()
-  const receiptError = (location.state as { receiptError?: string } | null)?.receiptError
+  const { receiptError, openedFromPath } = (location.state ?? {}) as { receiptError?: string; openedFromPath?: string }
   const query = useQuery(getFinanceRequestOptions({ path: { requestId } }))
   if (state.status !== 'signed-in') return null
   const me = state.user
@@ -68,13 +76,11 @@ export function FinanceRequestDetails() {
   const isArchived = request.archivedAt !== undefined
   const canReview = canManageClaims && request.status !== 'cancelled' && !isArchived
 
+  const listPath = openedFromPath ?? (isRequester || !canViewFinance(me) ? '/requests' : '/finance')
+
   return (
     <Page>
-      {isRequester || !canViewFinance(me) ? (
-        <BackButton to="/requests" label="Back to FinOps" />
-      ) : (
-        <BackButton to="/finance" label="Back to finance" />
-      )}
+      <BackButton to={listPath} label={listPath.startsWith('/finance') ? 'Back to finance' : 'Back to FinOps'} />
       {receiptError && (
         <Notice className="whitespace-pre-line">
           Your request was saved, but not every receipt was. Add the missing ones below.{'\n'}
@@ -84,16 +90,35 @@ export function FinanceRequestDetails() {
       {request.archivedAt && <Notice>Archived {new Date(request.archivedAt).toLocaleDateString()}.</Notice>}
       <Card>
         <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <PageHeading>{request.number}</PageHeading>
-            <p className="break-words">{request.description}</p>
+          <div className="min-w-0 break-words">
+            <PageHeading>{request.description}</PageHeading>
           </div>
-          <RequestStatusChip status={request.status} />
+          <div className="flex shrink-0">
+            {isRequester && isAwaitingReview(request.status) && (
+              <Link
+                to={`/requests/${request.id}/edit`}
+                replace
+                state={{ openedFromPath }}
+                className={iconButtonClassName}
+                aria-label="Edit request"
+                title="Edit request"
+              >
+                <PencilIcon size={16} />
+              </Link>
+            )}
+            <CopyRequestLinkButton requestId={request.id} />
+          </div>
         </div>
+        <RequestTracker request={request} />
         <RequestFacts request={request} />
+        {request.productUrl && <ProductPreview requestId={request.id} productUrl={request.productUrl} />}
         <div className="flex flex-wrap gap-2 empty:hidden">
           {request.kind === 'reimbursement' && canViewFinance(me) && (
-            <Link to={`/requests/${request.id}/voucher`} className={buttonClassName({ variant: 'secondary' })}>
+            <Link
+              to={`/requests/${request.id}/voucher`}
+              state={{ openedFromPath }}
+              className={buttonClassName({ variant: 'secondary' })}
+            >
               Voucher
             </Link>
           )}
@@ -104,6 +129,19 @@ export function FinanceRequestDetails() {
         </div>
       </Card>
 
+      {canReview && (
+        <Card>
+          {isRequester ? (
+            <>
+              <SectionHeading>Review</SectionHeading>
+              <p className="text-gray-500">This is your own request, so someone else in finance has to review it.</p>
+            </>
+          ) : (
+            <RequestReview key={request.events.length} request={request} />
+          )}
+        </Card>
+      )}
+
       {request.kind === 'reimbursement' && (
         <Card>
           <SectionHeading>Receipts</SectionHeading>
@@ -111,22 +149,14 @@ export function FinanceRequestDetails() {
         </Card>
       )}
 
-      {canReview && (
-        <Card>
-          <SectionHeading>Review</SectionHeading>
-          {isRequester ? (
-            <p className="text-gray-500">This is your own request, so someone else in finance has to review it.</p>
-          ) : (
-            <ReviewForm key={request.events.length} request={request} />
-          )}
-        </Card>
-      )}
-
       <Card>
         <SectionHeading>History</SectionHeading>
-        <ol className="border-t border-gray-200">
+        <ol>
           {request.events.toReversed().map((event) => (
-            <li key={event.id} className="border-b border-gray-200 py-2.5">
+            <li
+              key={event.id}
+              className="relative ml-1.5 border-l-2 border-gray-200 pb-5 pl-5 before:absolute before:top-1.5 before:-left-[0.4375rem] before:size-3 before:bg-gray-300 first:before:bg-ink last:border-transparent last:pb-0"
+            >
               <p>
                 <span className="font-semibold">
                   {EVENT_ACTION_LABELS[event.action] ?? REQUEST_STATUS_LABELS[event.status]}
@@ -136,7 +166,7 @@ export function FinanceRequestDetails() {
               {event.note && <p className="whitespace-pre-line">{event.note}</p>}
               <p className="text-sm text-gray-500">
                 {event.actorName && `${event.actorName}, `}
-                {new Date(event.occurredAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                {formatDateTime(event.occurredAt)}
               </p>
             </li>
           ))}

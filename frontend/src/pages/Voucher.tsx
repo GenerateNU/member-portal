@@ -1,6 +1,6 @@
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { useLocation, useParams } from 'react-router'
 import { errorMessage, getFinanceRequestOptions, type Receipt } from '../api/client'
 import { fetchReceiptPages } from '../finance/receiptPages'
 import { formatDateOnly, requestAmount } from '../finance/requests'
@@ -18,6 +18,7 @@ const cellClassName = 'border border-ink px-3 py-2 text-left'
 
 export function Voucher() {
   const requestId = Number(useParams().requestId)
+  const location = useLocation()
   const [today] = useState(() => new Date().toLocaleDateString())
   const query = useQuery(getFinanceRequestOptions({ path: { requestId } }))
   const receiptPages = useQueries({
@@ -42,14 +43,11 @@ export function Voucher() {
   return (
     <Page className="print:max-w-none print:p-0">
       <div className="flex items-center gap-4 print:hidden">
-        <BackButton to={`/requests/${request.id}`} label="Back to request" />
+        <BackButton to={`/requests/${request.id}`} state={location.state} label="Back to request" />
         <Button busy={receiptPages.some((pages) => pages.isPending)} onClick={() => window.print()}>
           Print or save as PDF
         </Button>
       </div>
-      {!voucher.supervisor && (
-        <Notice className="print:hidden">No supervisor is set. Add one under Finance, Budgets and settings.</Notice>
-      )}
       {failedReceipts.length > 0 && (
         <Notice className="print:hidden">
           These receipts couldn't be shown, so attach them separately:{' '}
@@ -90,7 +88,7 @@ export function Voucher() {
         </table>
         <div className="mt-8 grid grid-cols-2 gap-8">
           <SignatureLine label="Payee" name={voucher.payeeName} />
-          <SignatureLine label="Supervisor" name={voucher.supervisor} />
+          <SignatureLine label="Supervisor" />
         </div>
       </Card>
       {request.receipts.map((receipt, index) => (
@@ -100,7 +98,7 @@ export function Voucher() {
   )
 }
 
-function SignatureLine({ label, name }: { label: string; name: string }) {
+function SignatureLine({ label, name }: { label: string; name?: string }) {
   return (
     <div className="border-t border-ink pt-2">
       <p>{name || '\u00a0'}</p>

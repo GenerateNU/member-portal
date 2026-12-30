@@ -232,8 +232,8 @@ func TestAnyActiveMemberCanReadMembers(t *testing.T) {
 					c.caller, u, targetID, c.wantNUID, c.wantSupabaseID, c.wantGrants)
 			}
 		}
-		if len(profile.Capabilities) != 1 {
-			t.Errorf("%s read capabilities %+v, want finance_dashboard", c.caller, profile.Capabilities)
+		if len(profile.Capabilities) != 2 || profile.Capabilities[0].Capability != "request_funds" || profile.Capabilities[1].Capability != "finance_dashboard" {
+			t.Errorf("%s read capabilities %+v, want request_funds and finance_dashboard", c.caller, profile.Capabilities)
 		}
 	}
 

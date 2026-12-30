@@ -9,13 +9,17 @@ import {
   getFinanceSettingsQueryKey,
   listBudgetsOptions,
   listBudgetsQueryKey,
+  listTeamsOptions,
   saveFinanceSettingsMutation,
   updateBudgetMutation,
   type Budget,
   type FinanceSettings,
 } from '../api/client'
+import { useBranches } from '../branches'
 import { canViewFinance, holdsModifier } from '../capabilities'
-import { centsFromDollars, dollarsFromCents, formatCents, formatDateOnly } from '../finance/requests'
+import { centsFromDollars, dollarsFromCents, formatCents } from '../finance/requests'
+import { ROLE_LABELS, ROLES_IN_RANK_ORDER } from '../roles'
+import { SingleSelect } from '../SingleSelect'
 import { SkeletonGroup, SkeletonLine } from '../Skeleton'
 import { BackButton } from '../ui/BackButton'
 import { Button } from '../ui/Button'
@@ -41,15 +45,11 @@ export function Budgets() {
   return (
     <Page className="max-w-5xl">
       <BackButton to="/finance" label="Back to finance" />
+      <BudgetCodeGuide />
       {canEdit && settings.data && <SettingsCard settings={settings.data} />}
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <PageHeading>Budgets</PageHeading>
-            {settings.data && (
-              <p className="text-gray-500">Counting requests since {formatDateOnly(settings.data.spendingSince)}</p>
-            )}
-          </div>
+          <PageHeading>Budgets</PageHeading>
           {canEdit && editing !== 'new' && <Button onClick={() => setEditing('new')}>Add budget</Button>}
         </div>
         {editing === 'new' && <BudgetForm onClose={() => setEditing(null)} />}
@@ -83,7 +83,55 @@ export function Budgets() {
   )
 }
 
+const BUDGET_CODE_GUIDE_ROWS = [
+  ['Code', 'HW-CD-01', 'Branch, team and line item'],
+  [
+    'Line item number',
+    '01',
+    '01 Project Materials, 02 Morale, 03 General Events, 05 Merchandise, 50 Discretionary or Pre-Approved, 98 Showcase',
+  ],
+  ['Index code', '390255', 'University account: 390255 client project materials, 368429 everything else'],
+] as const
+
+function BudgetCodeGuide() {
+  const cellClassName = 'border-b border-gray-200 py-2 pr-4 text-left align-top'
+  return (
+    <Card>
+      <SectionHeading>Budget codes</SectionHeading>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr>
+              {['Name', 'Example', 'Meaning'].map((heading) => (
+                <th key={heading} scope="col" className={cellClassName}>
+                  {heading}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {BUDGET_CODE_GUIDE_ROWS.map(([name, example, meaning]) => (
+              <tr key={name}>
+                <th scope="row" className={`${cellClassName} font-semibold`}>
+                  {name}
+                </th>
+                <td className={`${cellClassName} whitespace-nowrap`}>{example}</td>
+                <td className={cellClassName}>{meaning}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}
+
 function BudgetRow({ budget, onEdit }: { budget: Budget; onEdit?: () => void }) {
+  const teams = useQuery(listTeamsOptions())
+  const hasUnknownTeam =
+    budget.teamName !== null &&
+    teams.data?.some((t) => t.branch === budget.branchId && t.name.toLowerCase() === budget.teamName?.toLowerCase()) ===
+      false
   const remaining = budget.allocatedCents === null ? null : budget.allocatedCents - budget.committedCents
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -95,7 +143,8 @@ function BudgetRow({ budget, onEdit }: { budget: Budget; onEdit?: () => void }) 
           {budget.code} · index {budget.indexCode}
         </p>
       </div>
-      {budget.restricted && <Chip>Restricted</Chip>}
+      {budget.minimumRole !== 'member' && <Chip>{ROLE_LABELS[budget.minimumRole]} and above</Chip>}
+      {hasUnknownTeam && <Chip>No such team</Chip>}
       {!budget.active && <Chip>Inactive</Chip>}
       <div className="text-right leading-[1.3]">
         <p className={remaining !== null && remaining < 0 ? 'font-semibold text-red-700' : 'font-semibold'}>
@@ -122,8 +171,6 @@ function BudgetRow({ budget, onEdit }: { budget: Budget; onEdit?: () => void }) 
 }
 
 const BUDGET_TEXT_FIELDS = [
-  ['branch', 'Branch'],
-  ['team', 'Team'],
   ['lineItem', 'Line item'],
   ['code', 'Code'],
   ['indexCode', 'Index code'],
@@ -131,13 +178,16 @@ const BUDGET_TEXT_FIELDS = [
 
 function BudgetForm({ budget, onClose }: { budget?: Budget; onClose: () => void }) {
   const queryClient = useQueryClient()
+  const branches = useBranches()
+  const teams = useQuery(listTeamsOptions())
+  const [branchId, setBranchId] = useState(budget?.branchId ?? '')
+  const [teamName, setTeamName] = useState(budget?.teamName ?? '')
+  const branchTeamNames = [...new Set(teams.data?.filter((t) => t.branch === branchId).map((t) => t.name))].sort()
   const [fields, setFields] = useState({
-    branch: budget?.branch ?? '',
-    team: budget?.team ?? '',
+    minimumRole: budget?.minimumRole ?? 'member',
     lineItem: budget?.lineItem ?? '',
     code: budget?.code ?? '',
     indexCode: budget?.indexCode ?? '',
-    restricted: budget?.restricted ?? false,
     active: budget?.active ?? true,
   })
   const [allocation, setAllocation] = useState(dollarsFromCents(budget?.allocatedCents))
@@ -153,7 +203,12 @@ function BudgetForm({ budget, onClose }: { budget?: Budget; onClose: () => void 
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const body = { ...fields, allocatedCents: centsFromDollars(allocation) }
+    const body = {
+      ...fields,
+      branchId: branchId || null,
+      teamName: teamName.trim() || null,
+      allocatedCents: centsFromDollars(allocation),
+    }
     if (budget) update.mutate({ path: { budgetId: budget.id }, body })
     else create.mutate({ body })
   }
@@ -161,6 +216,43 @@ function BudgetForm({ budget, onClose }: { budget?: Budget; onClose: () => void 
   return (
     <form className="flex flex-col gap-4 bg-gray-100 p-4" onSubmit={submit}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+        <Field label="Branch">
+          <SingleSelect
+            label="Branch"
+            options={[
+              { value: '', label: 'All branches' },
+              ...(branches.data?.map((b) => ({ value: b.id, label: b.name })) ?? []),
+            ]}
+            value={branchId}
+            onChange={(id) => {
+              setBranchId(id)
+              setTeamName('')
+            }}
+          />
+        </Field>
+        <Field label="Team">
+          <Input
+            maxLength={100}
+            list="budget-team-names"
+            placeholder="All teams"
+            disabled={!branchId}
+            value={teamName}
+            onChange={(e) => setTeamName(e.target.value)}
+          />
+        </Field>
+        <datalist id="budget-team-names">
+          {branchTeamNames.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+        <Field label="Lowest role">
+          <SingleSelect
+            label="Lowest role"
+            options={ROLES_IN_RANK_ORDER.map((role) => ({ value: role, label: ROLE_LABELS[role] }))}
+            value={fields.minimumRole}
+            onChange={(minimumRole) => setFields({ ...fields, minimumRole })}
+          />
+        </Field>
         {BUDGET_TEXT_FIELDS.map(([name, label]) => (
           <Field key={name} label={label}>
             <Input
@@ -191,16 +283,7 @@ function BudgetForm({ budget, onClose }: { budget?: Budget; onClose: () => void 
             checked={fields.active}
             onChange={(e) => setFields({ ...fields, active: e.target.checked })}
           />
-          Members can charge it
-        </label>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            className="accent-blue"
-            checked={fields.restricted}
-            onChange={(e) => setFields({ ...fields, restricted: e.target.checked })}
-          />
-          Restricted
+          Active
         </label>
       </div>
       <div className="flex gap-2">
@@ -219,12 +302,11 @@ function BudgetForm({ budget, onClose }: { budget?: Budget; onClose: () => void 
 function SettingsCard({ settings }: { settings: FinanceSettings }) {
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<Partial<FinanceSettings>>({})
-  const { orderNotice, voucherSupervisor, spendingSince } = { ...settings, ...draft }
+  const { orderNotice } = { ...settings, ...draft }
   const save = useMutation({
     ...saveFinanceSettingsMutation(),
     onSuccess: async () => {
       void queryClient.invalidateQueries({ queryKey: getNewRequestFormQueryKey() })
-      void queryClient.invalidateQueries({ queryKey: listBudgetsQueryKey() })
       await queryClient.invalidateQueries({ queryKey: getFinanceSettingsQueryKey() })
       setDraft({})
     },
@@ -232,7 +314,7 @@ function SettingsCard({ settings }: { settings: FinanceSettings }) {
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    save.mutate({ body: { orderNotice, voucherSupervisor, spendingSince } })
+    save.mutate({ body: { orderNotice } })
   }
 
   return (
@@ -247,23 +329,6 @@ function SettingsCard({ settings }: { settings: FinanceSettings }) {
             onChange={(e) => setDraft({ ...draft, orderNotice: e.target.value })}
           />
         </Field>
-        <div className="flex flex-wrap gap-4">
-          <Field label="Voucher supervisor">
-            <Input
-              maxLength={200}
-              value={voucherSupervisor}
-              onChange={(e) => setDraft({ ...draft, voucherSupervisor: e.target.value })}
-            />
-          </Field>
-          <Field label="Count spending since" hint="Move this to the start of each new term.">
-            <Input
-              type="date"
-              required
-              value={spendingSince}
-              onChange={(e) => setDraft({ ...draft, spendingSince: e.target.value })}
-            />
-          </Field>
-        </div>
         <div>
           <Button type="submit" busy={save.isPending} disabled={Object.keys(draft).length === 0}>
             Save settings

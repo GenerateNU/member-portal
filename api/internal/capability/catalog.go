@@ -22,9 +22,8 @@ const (
 	ManageBranches     Capability = "manage_branches"
 	ManageTeams        Capability = "manage_teams"
 
-	RequestFunds         Capability = "request_funds"
-	ViewAllOrders        Modifier   = "view_all_orders"
-	UseRestrictedBudgets Modifier   = "use_restricted_budgets"
+	RequestFunds  Capability = "request_funds"
+	ViewAllOrders Modifier   = "view_all_orders"
 
 	FinanceDashboard Capability = "finance_dashboard"
 	ManageBudgets    Modifier   = "manage_budgets"
@@ -90,12 +89,11 @@ var List = []Definition{
 		Default:     true,
 		Modifiers: []ModifierDefinition{
 			{Name: ViewAllOrders, Description: "See every team's orders."},
-			{Name: UseRestrictedBudgets, Description: "Charge restricted budgets, such as Management's."},
 		},
 	},
 	{
 		Name:        FinanceDashboard,
-		Description: "See everyone's orders, reimbursements and receipts, and every budget's balance.",
+		Description: "See everyone's orders, reimbursements and receipts, and every budget's balance, and charge any budget.",
 		Modifiers: []ModifierDefinition{
 			{Name: ManageBudgets, Description: "Create and edit budgets, and change finance settings."},
 			{Name: ManageClaims, Description: "Review everyone's orders and reimbursements, and change their status."},

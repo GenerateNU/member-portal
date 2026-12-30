@@ -9,18 +9,20 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/GenerateNU/member-portal/api/internal/finance"
+	"github.com/GenerateNU/member-portal/api/internal/role"
 )
 
 var (
-	ErrStatusNotAllowed   = errors.New("this kind of request can't have that status")
-	ErrRequestCancelled   = errors.New("the requester cancelled this request")
-	ErrReceiptRequired    = errors.New("this request has no receipt yet")
-	ErrNoLongerInReview   = errors.New("this request is no longer awaiting review")
-	ErrTooManyReceipts    = errors.New("this request already has the most receipts it can hold")
-	ErrRequestArchived    = errors.New("this request is archived: restore it first")
-	ErrRequestUnfinished  = errors.New("only finished requests can be archived")
-	ErrReceiptsNotAllowed = errors.New("orders don't take receipts")
-	ErrRequestChanged     = errors.New("this request changed since you opened it: reload the page and review it again")
+	ErrStatusNotAllowed    = errors.New("this kind of request can't have that status")
+	ErrRequestCancelled    = errors.New("the requester cancelled this request")
+	ErrReceiptRequired     = errors.New("this request has no receipt yet")
+	ErrNoLongerInReview    = errors.New("this request is no longer awaiting review")
+	ErrTooManyReceipts     = errors.New("this request already has the most receipts it can hold")
+	ErrRequestArchived     = errors.New("this request is archived: restore it first")
+	ErrRequestUnfinished   = errors.New("only finished requests can be archived")
+	ErrReceiptsNotAllowed  = errors.New("orders don't take receipts")
+	ErrBudgetNotChargeable = errors.New("you can't charge that budget")
+	ErrRequestChanged      = errors.New("this request changed since you opened it: reload the page and review it again")
 )
 
 type FinanceRequest struct {
@@ -48,11 +50,11 @@ type FinanceRequest struct {
 const financeRequestColumns = `r.id, r.kind, r.status, r.description, r.requested_cents, r.final_cents,
 	r.product_url, r.vendor, r.unit_cost_cents, r.quantity, r.purchased_on::text, r.pre_approved, r.created_at, r.archived_at,
 	r.requester_id, coalesce(users.preferred_name, users.full_name, users.email, ''), coalesce(users.email, ''),
-	b.id, b.code, b.branch, b.team, b.line_item`
+	b.id, b.code, ` + budgetBranchLabel + `, ` + budgetTeamLabel + `, b.line_item`
 
 const financeRequestTables = `finance_requests r
 	JOIN users ON users.id = r.requester_id
-	JOIN finance_budgets b ON b.id = r.budget_id`
+	JOIN (` + budgetTables + `) ON b.id = r.budget_id`
 
 func (r *FinanceRequest) scanTargets() []any {
 	return []any{&r.ID, &r.Kind, &r.Status, &r.Description, &r.RequestedCents, &r.FinalCents,
@@ -80,6 +82,28 @@ type ListFinanceRequestsParams struct {
 	Limit       int
 }
 
+const financeRequestsMatchingFilters = financeRequestTables + `
+	WHERE ($1 = 0 OR r.requester_id = $1)
+		AND ($2 = '' OR r.kind = $2)
+		AND (cardinality($3::text[]) = 0 OR r.status = ANY($3))
+		AND ($4 = '' OR ` + budgetBranchLabel + ` = $4)
+		AND ($5 = '' OR concat_ws(' ', CASE r.kind WHEN 'order' THEN 'ORD-' ELSE 'RMB-' END || r.id, r.description,
+			r.vendor, b.code, ` + budgetTeamLabel + `, users.preferred_name, users.full_name, users.email) ILIKE '%' || $5 || '%')
+		AND ($6 = 'include' OR (r.archived_at IS NOT NULL) = ($6 = 'only'))`
+
+func (p ListFinanceRequestsParams) filterArgs() []any {
+	return []any{p.RequesterID, string(p.Kind), statusNames(p.Statuses), p.Branch, escapeLike(strings.TrimSpace(p.Search)), string(p.Archived)}
+}
+
+const maxCountedFinanceRequests = 99
+
+func (s *Store) CountFinanceRequests(ctx context.Context, p ListFinanceRequestsParams) (count int, more bool, err error) {
+	err = s.pool.QueryRow(ctx,
+		`SELECT count(*) FROM (SELECT 1 FROM `+financeRequestsMatchingFilters+` LIMIT $7) AS counted`,
+		append(p.filterArgs(), maxCountedFinanceRequests+1)...).Scan(&count)
+	return min(count, maxCountedFinanceRequests), count > maxCountedFinanceRequests, err
+}
+
 func (s *Store) ListFinanceRequests(ctx context.Context, p ListFinanceRequestsParams) (requests []FinanceRequest, more bool, err error) {
 	var limit *int
 	if p.Limit > 0 {
@@ -87,17 +111,10 @@ func (s *Store) ListFinanceRequests(ctx context.Context, p ListFinanceRequestsPa
 		limit = &fetched
 	}
 	rows, err := s.pool.Query(ctx,
-		`SELECT `+financeRequestColumns+` FROM `+financeRequestTables+`
-		 WHERE ($1 = 0 OR r.requester_id = $1)
-			AND ($2 = '' OR r.kind = $2)
-			AND (cardinality($3::text[]) = 0 OR r.status = ANY($3))
-			AND ($4 = '' OR b.branch = $4)
-			AND ($5 = '' OR concat_ws(' ', CASE r.kind WHEN 'order' THEN 'ORD-' ELSE 'RMB-' END || r.id, r.description,
-				r.vendor, b.code, b.team, users.preferred_name, users.full_name, users.email) ILIKE '%' || $5 || '%')
-			AND ($6 = 0 OR r.id < $6)
-			AND ($8 = 'include' OR (r.archived_at IS NOT NULL) = ($8 = 'only'))
-		 ORDER BY r.id DESC LIMIT $7`,
-		p.RequesterID, string(p.Kind), statusNames(p.Statuses), p.Branch, escapeLike(strings.TrimSpace(p.Search)), p.Before, limit, string(p.Archived))
+		`SELECT `+financeRequestColumns+` FROM `+financeRequestsMatchingFilters+`
+			AND ($7 = 0 OR r.id < $7)
+		 ORDER BY r.id DESC LIMIT $8`,
+		append(p.filterArgs(), p.Before, limit)...)
 	if err != nil {
 		return nil, false, err
 	}
@@ -115,7 +132,7 @@ func (s *Store) ListFinanceRequests(ctx context.Context, p ListFinanceRequestsPa
 
 type FinanceRequestEvent struct {
 	ID         int64          `json:"id"`
-	Action     string         `json:"action" enum:"status,archived,restored"`
+	Action     string         `json:"action" enum:"status,archived,restored,edited"`
 	Status     finance.Status `json:"status"`
 	FinalCents *int64         `json:"finalCents,omitempty"`
 	Note       string         `json:"note,omitempty"`
@@ -139,7 +156,6 @@ type VoucherDetails struct {
 	MailingAddress string `json:"mailingAddress"`
 	IndexCode      string `json:"indexCode"`
 	AccountCode    string `json:"accountCode"`
-	Supervisor     string `json:"supervisor"`
 }
 
 type FinanceRequestDetails struct {
@@ -157,10 +173,10 @@ func (s *Store) GetFinanceRequest(ctx context.Context, id int64) (FinanceRequest
 	voucher := VoucherDetails{AccountCode: finance.VoucherAccountCode}
 	err := s.pool.QueryRow(ctx,
 		`SELECT `+financeRequestColumns+`, coalesce(users.full_name, users.email, ''), coalesce(users.nuid, ''),
-			coalesce(r.mailing_address, ''), b.index_code, settings.voucher_supervisor, r.drive_folder_id
-		 FROM `+financeRequestTables+` CROSS JOIN finance_settings settings WHERE r.id = $1`, id,
+			coalesce(r.mailing_address, ''), b.index_code, r.drive_folder_id
+		 FROM `+financeRequestTables+` WHERE r.id = $1`, id,
 	).Scan(append(d.scanTargets(), &voucher.PayeeName, &voucher.PayeeNUID, &voucher.MailingAddress,
-		&voucher.IndexCode, &voucher.Supervisor, &d.DriveFolderID)...)
+		&voucher.IndexCode, &d.DriveFolderID)...)
 	if err != nil {
 		return d, err
 	}
@@ -199,8 +215,12 @@ func (s *Store) LastMailingAddress(ctx context.Context, userID int64) (string, e
 }
 
 type NewFinanceRequest struct {
-	Kind           finance.Kind
-	RequesterID    int64
+	Kind        finance.Kind
+	RequesterID int64
+	FinanceRequestFields
+}
+
+type FinanceRequestFields struct {
 	BudgetID       int64
 	Description    string
 	RequestedCents int64
@@ -214,23 +234,80 @@ type NewFinanceRequest struct {
 }
 
 // CreateFinanceRequest returns pgx.ErrNoRows when the budget can't be charged.
-func (s *Store) CreateFinanceRequest(ctx context.Context, n NewFinanceRequest, canUseRestrictedBudgets bool) (id int64, err error) {
+func (s *Store) CreateFinanceRequest(ctx context.Context, n NewFinanceRequest, canChargeAnyBudget bool) (id int64, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		status := n.Kind.InitialStatus()
 		if err := tx.QueryRow(ctx,
 			`INSERT INTO finance_requests (kind, status, requester_id, budget_id, description, requested_cents,
 				product_url, vendor, unit_cost_cents, quantity, purchased_on, mailing_address, pre_approved)
 			 SELECT $1, $2, $3, b.id, $5, $6, $7, $8, $9, $10, $11::text::date, $12, $13
-			 FROM finance_budgets b WHERE b.id = $4 AND b.active AND ($14 OR NOT b.restricted)
+			 FROM finance_budgets b WHERE b.id = $4 AND `+chargeableBudgetCondition("$3", "$14", "$15")+`
 			 RETURNING id`,
 			n.Kind, status, n.RequesterID, n.BudgetID, n.Description, n.RequestedCents,
 			n.ProductURL, n.Vendor, n.UnitCostCents, n.Quantity, n.PurchasedOn, n.MailingAddress, n.PreApproved,
-			canUseRestrictedBudgets).Scan(&id); err != nil {
+			canChargeAnyBudget, role.Ranked).Scan(&id); err != nil {
 			return err
 		}
 		return recordFinanceRequestEvent(ctx, tx, id, status, nil, "", n.RequesterID)
 	})
 	return id, err
+}
+
+type FinanceRequestEdit struct {
+	RequestID int64
+	Kind      finance.Kind
+	EditorID  int64
+	FinanceRequestFields
+}
+
+// EditFinanceRequest returns ErrBudgetNotChargeable when moving the request to a budget that can't be charged. Keeping
+// its current budget is always allowed.
+func (s *Store) EditFinanceRequest(ctx context.Context, edit FinanceRequestEdit, canChargeAnyBudget bool) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		r, err := lockFinanceRequest(ctx, tx, edit.RequestID)
+		switch {
+		case err != nil:
+			return err
+		case r.kind != edit.Kind:
+			return pgx.ErrNoRows
+		case !r.status.AwaitingReview():
+			return ErrNoLongerInReview
+		}
+		var isUnchanged bool
+		if err := tx.QueryRow(ctx,
+			`SELECT (budget_id, description, requested_cents, product_url, vendor, unit_cost_cents, quantity, purchased_on,
+					mailing_address, pre_approved)
+				IS NOT DISTINCT FROM ($2::bigint, $3::text, $4::bigint, $5::text, $6::text, $7::bigint, $8::integer,
+					$9::text::date, $10::text, $11::boolean)
+			 FROM finance_requests WHERE id = $1`,
+			edit.RequestID, edit.BudgetID, edit.Description, edit.RequestedCents, edit.ProductURL,
+			edit.Vendor, edit.UnitCostCents, edit.Quantity, edit.PurchasedOn, edit.MailingAddress,
+			edit.PreApproved).Scan(&isUnchanged); err != nil {
+			return err
+		}
+		if isUnchanged {
+			return nil
+		}
+		updated, err := tx.Exec(ctx,
+			`UPDATE finance_requests r SET budget_id = b.id, description = $3, requested_cents = $4, product_url = $5,
+				vendor = $6, unit_cost_cents = $7, quantity = $8, purchased_on = $9::text::date, mailing_address = $10,
+				pre_approved = $11
+			 FROM finance_budgets b
+			 WHERE r.id = $1 AND b.id = $2 AND (b.id = r.budget_id OR `+chargeableBudgetCondition("$13", "$12", "$14")+`)`,
+			edit.RequestID, edit.BudgetID, edit.Description, edit.RequestedCents, edit.ProductURL,
+			edit.Vendor, edit.UnitCostCents, edit.Quantity, edit.PurchasedOn, edit.MailingAddress,
+			edit.PreApproved, canChargeAnyBudget, edit.EditorID, role.Ranked)
+		if err != nil {
+			return err
+		}
+		if updated.RowsAffected() == 0 {
+			return ErrBudgetNotChargeable
+		}
+		_, err = tx.Exec(ctx,
+			`INSERT INTO finance_request_events (request_id, action, status, actor_id) VALUES ($1, 'edited', $2, $3)`,
+			edit.RequestID, r.status, edit.EditorID)
+		return err
+	})
 }
 
 func recordFinanceRequestEvent(ctx context.Context, tx pgx.Tx, id int64, status finance.Status, finalCents *int64, note string, actorID int64) error {

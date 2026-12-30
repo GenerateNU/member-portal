@@ -57,12 +57,15 @@ Access is granted per user as capabilities (e.g. `finance_dashboard`) with optio
 
 Members request orders and reimbursements at `/requests` (labelled FinOps in the app); finance reviews them at `/finance` and manages budgets at `/finance/budgets`.
 
-- Everyone holds `request_funds`. Its modifiers are `view_all_orders` and `use_restricted_budgets`.
+- Everyone holds `request_funds`. Its modifier is `view_all_orders`.
+- A budget has an optional branch, an optional team name and a lowest role. Members and leads can charge budgets of their own team, chiefs and directors those of every team in their branch. A budget without a team is open to its whole branch, and one without a branch to every branch, always from the lowest role up. `finance_dashboard` and `access_admin` can charge any active budget.
+- A budget's team matches by name, ignoring case, in any semester. Renaming a team means renaming it on its budgets too.
 - `finance_dashboard` sees every request and budget. Add `manage_claims` to change statuses and `manage_budgets` to edit budgets and settings. Nobody can review their own request.
-- Orders and reimbursements share `finance_requests`; every status change is kept in `finance_request_events`. Money is stored in cents.
+- Orders and reimbursements share `finance_requests`; every status change and edit is kept in `finance_request_events`. Requesters can edit or cancel until finance decides. Money is stored in cents.
 - Orders and reimbursements are never deleted; a database trigger refuses it. Finance archives finished ones, which hides them from lists but keeps them in budget totals.
 - Receipts are stored in Google Drive, up to 5 MB each after the browser compresses them. Postgres (`finance_receipts`) keeps only their Drive IDs. Image and PDF receipts print with the voucher.
-- A budget's spent amount counts approved, ordered, arrived and paid requests submitted since the "Count spending since" setting.
+- A budget's spent amount counts approved, ordered, arrived and paid requests.
+- Orders show a preview of their product page. The API fetches it, refusing addresses that aren't public. Some stores block this, and their orders show only the link.
 - Slack is optional. Set `SLACK_BOT_TOKEN`, `SLACK_FINANCE_CHANNEL_ID` and `MEMBER_PORTAL_URL` to notify finance of requests ready for review and requesters of status changes.
 
 ### Google Drive

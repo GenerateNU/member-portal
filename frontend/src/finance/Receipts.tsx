@@ -33,9 +33,9 @@ export function Receipts({ request, isRequester }: { request: FinanceRequestDeta
           {canChange ? 'Finance reviews this once you add an itemized receipt.' : 'No receipts.'}
         </p>
       ) : (
-        <ul className="border-t border-gray-200">
+        <ul className="flex flex-col gap-4">
           {request.receipts.map((receipt) => (
-            <li key={receipt.id} className="flex flex-col gap-2 border-b border-gray-200 py-2">
+            <li key={receipt.id} className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-4">
                 <OpenReceiptButton requestId={request.id} receipt={receipt} />
                 {canChange && (
