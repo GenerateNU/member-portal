@@ -112,6 +112,7 @@
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
+              "request_funds",
               "finance_dashboard"
             ],
             "type": "string"
@@ -459,6 +460,7 @@
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
+              "request_funds",
               "finance_dashboard"
             ],
             "type": "string"
@@ -483,7 +485,8 @@
           "modifier": {
             "description": "Absent for the capability itself.",
             "enum": [
-              "create_claims",
+              "view_all_orders",
+              "manage_budgets",
               "manage_claims"
             ],
             "type": "string"
@@ -517,6 +520,7 @@
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
+              "request_funds",
               "finance_dashboard"
             ],
             "type": "string"
@@ -524,7 +528,8 @@
           "modifier": {
             "description": "Leave out to grant the capability itself.",
             "enum": [
-              "create_claims",
+              "view_all_orders",
+              "manage_budgets",
               "manage_claims"
             ],
             "type": "string"
@@ -584,6 +589,7 @@
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
+              "request_funds",
               "finance_dashboard"
             ],
             "type": "string"
@@ -591,7 +597,8 @@
           "modifiers": {
             "items": {
               "enum": [
-                "create_claims",
+                "view_all_orders",
+                "manage_budgets",
                 "manage_claims"
               ],
               "type": "string"
@@ -637,7 +644,8 @@
           },
           "name": {
             "enum": [
-              "create_claims",
+              "view_all_orders",
+              "manage_budgets",
               "manage_claims"
             ],
             "type": "string"
@@ -756,7 +764,8 @@
             "description": "The modifiers of the capability the user should hold. Empty for the capability alone.",
             "items": {
               "enum": [
-                "create_claims",
+                "view_all_orders",
+                "manage_budgets",
                 "manage_claims"
               ],
               "type": "string"
@@ -1818,6 +1827,7 @@
                 "edit_all_branches",
                 "manage_branches",
                 "manage_teams",
+                "request_funds",
                 "finance_dashboard"
               ],
               "type": "string"
@@ -2150,6 +2160,7 @@
                 "edit_all_branches",
                 "manage_branches",
                 "manage_teams",
+                "request_funds",
                 "finance_dashboard"
               ],
               "type": "string"
@@ -2163,7 +2174,8 @@
             "schema": {
               "description": "Leave out to revoke the capability and all its modifiers.",
               "enum": [
-                "create_claims",
+                "view_all_orders",
+                "manage_budgets",
                 "manage_claims"
               ],
               "type": "string"

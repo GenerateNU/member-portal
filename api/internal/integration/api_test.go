@@ -227,8 +227,8 @@ func TestAnyActiveMemberCanReadMembers(t *testing.T) {
 					c.caller, u, targetID, c.wantNUID, c.wantSupabaseID, c.wantGrants)
 			}
 		}
-		if len(profile.Capabilities) != 1 {
-			t.Errorf("%s read capabilities %+v, want finance_dashboard", c.caller, profile.Capabilities)
+		if len(profile.Capabilities) != 2 || profile.Capabilities[0].Capability != "request_funds" || profile.Capabilities[1].Capability != "finance_dashboard" {
+			t.Errorf("%s read capabilities %+v, want request_funds and finance_dashboard", c.caller, profile.Capabilities)
 		}
 	}
 
@@ -281,19 +281,19 @@ func TestGrantAndRevokeCapability(t *testing.T) {
 	id := signIn(t, email).ID
 	grants := userPath(id, "/grants")
 
-	request(t, adminEmail, http.MethodPut, grants, `{"capability":"finance_dashboard","modifier":"create_claims"}`, http.StatusUnprocessableEntity, nil)
+	request(t, adminEmail, http.MethodPut, grants, `{"capability":"finance_dashboard","modifier":"manage_claims"}`, http.StatusUnprocessableEntity, nil)
 	request(t, adminEmail, http.MethodPut, grants, `{"capability":"finance_dashboard"}`, http.StatusOK, nil)
-	request(t, adminEmail, http.MethodPut, grants, `{"capability":"finance_dashboard","modifier":"create_claims"}`, http.StatusOK, nil)
+	request(t, adminEmail, http.MethodPut, grants, `{"capability":"finance_dashboard","modifier":"manage_claims"}`, http.StatusOK, nil)
 
 	held := signIn(t, email).Capabilities
-	if len(held) != 1 || held[0].Capability != "finance_dashboard" || len(held[0].Modifiers) != 1 || held[0].Modifiers[0] != "create_claims" {
-		t.Fatalf("capabilities = %+v, want finance_dashboard with create_claims", held)
+	if len(held) != 2 || held[0].Capability != "request_funds" || held[1].Capability != "finance_dashboard" || len(held[1].Modifiers) != 1 || held[1].Modifiers[0] != "manage_claims" {
+		t.Fatalf("capabilities = %+v, want request_funds, and finance_dashboard with manage_claims", held)
 	}
 
 	request(t, adminEmail, http.MethodDelete, grants+"?capability=finance_dashboard", "", http.StatusNoContent, nil)
 	request(t, adminEmail, http.MethodDelete, grants+"?capability=finance_dashboard", "", http.StatusNotFound, nil)
-	if held := signIn(t, email).Capabilities; len(held) != 0 {
-		t.Errorf("capabilities after revoke = %+v, want none", held)
+	if held := signIn(t, email).Capabilities; len(held) != 1 || held[0].Capability != "request_funds" {
+		t.Errorf("capabilities after revoke = %+v, want only request_funds", held)
 	}
 
 	var history struct {
@@ -324,11 +324,11 @@ func TestSetCapabilityReplacesModifiers(t *testing.T) {
 	id := signIn(t, email).ID
 	path := userPath(id, "/capabilities/finance_dashboard")
 
-	for _, modifier := range []string{"create_claims", "manage_claims"} {
+	for _, modifier := range []string{"manage_budgets", "manage_claims"} {
 		request(t, adminEmail, http.MethodPut, path, fmt.Sprintf(`{"modifiers":[%q]}`, modifier), http.StatusOK, nil)
 		held := signIn(t, email).Capabilities
-		if len(held) != 1 || held[0].Capability != "finance_dashboard" || len(held[0].Modifiers) != 1 || held[0].Modifiers[0] != modifier {
-			t.Fatalf("capabilities = %+v, want finance_dashboard with only %s", held, modifier)
+		if len(held) != 2 || held[0].Capability != "request_funds" || held[1].Capability != "finance_dashboard" || len(held[1].Modifiers) != 1 || held[1].Modifiers[0] != modifier {
+			t.Fatalf("capabilities = %+v, want request_funds, and finance_dashboard with only %s", held, modifier)
 		}
 	}
 
@@ -343,7 +343,7 @@ func TestSetCapabilityReplacesModifiers(t *testing.T) {
 	for _, event := range history.Events {
 		events = append(events, event.Actor.Kind+" "+event.Action+" "+event.Modifier)
 	}
-	want := "member granted manage_claims,member revoked create_claims,member granted create_claims,member granted "
+	want := "member granted manage_claims,member revoked manage_budgets,member granted manage_budgets,member granted "
 	if got := strings.Join(events, ","); got != want {
 		t.Errorf("history = %q, want %q", got, want)
 	}
@@ -628,8 +628,8 @@ func TestExecutiveDirectorsAreAccessAdmins(t *testing.T) {
 	otherID := signIn(t, "other-executive@generatenu.test").ID
 	setRoleAndBranch(t, otherID, "executive_director", "games")
 	setRoleAndBranch(t, id, "executive_director", "")
-	if held := signIn(t, email).Capabilities; fmt.Sprint(held) != "[{access_admin []} {manage_branches []} {manage_teams []}]" {
-		t.Fatalf("capabilities = %+v, want access_admin, manage_branches and manage_teams", held)
+	if held := signIn(t, email).Capabilities; fmt.Sprint(held) != "[{access_admin []} {manage_branches []} {manage_teams []} {request_funds []}]" {
+		t.Fatalf("capabilities = %+v, want access_admin, manage_branches, manage_teams and request_funds", held)
 	}
 	request(t, email, http.MethodPut, userPath(otherID, "/role"), `{"role":"executive_director"}`, http.StatusOK, nil)
 	request(t, email, http.MethodPut, userPath(otherID, "/expiry"), `{"expiresAt":null}`, http.StatusOK, nil)
