@@ -1,4 +1,4 @@
-import { ChevronUpIcon, HouseIcon, LogOutIcon, ReceiptIcon, UserIcon, UsersIcon } from 'lucide-react'
+import { ChevronUpIcon, HouseIcon, LandmarkIcon, LogOutIcon, ReceiptIcon, UserIcon, UsersIcon } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import { twMerge } from 'tailwind-merge'
@@ -6,7 +6,7 @@ import { useAuth } from './useAuth'
 import { Avatar } from './Avatar'
 import { Brand } from './Brand'
 import { currentUserDisplayName } from './names'
-import { canRequestFunds } from './capabilities'
+import { canRequestFunds, canViewFinance } from './capabilities'
 import { usePopover } from './hooks/usePopover'
 import { Spinner } from './Skeleton'
 import { Chip } from './ui/Chip'
@@ -57,6 +57,12 @@ export function Sidebar() {
           <NavLink to="/requests" title="FinOps" className={navLinkClassName}>
             <ReceiptIcon />
             <span className={revealWhenExpanded}>FinOps</span>
+          </NavLink>
+        )}
+        {canViewFinance(user) && (
+          <NavLink to="/finance" title="Finance" className={navLinkClassName}>
+            <LandmarkIcon />
+            <span className={revealWhenExpanded}>Finance</span>
           </NavLink>
         )}
         {!user.expired && (
