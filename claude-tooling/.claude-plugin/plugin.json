@@ -1,0 +1,5 @@
+{
+  "name": "member-portal-tooling",
+  "version": "0.1.0",
+  "description": "Working rules for agents in the member-portal repo, with evals for the failures they are meant to prevent"
+}
