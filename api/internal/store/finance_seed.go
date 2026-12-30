@@ -11,6 +11,14 @@ func (s *Store) seedTestFinanceRequests(ctx context.Context) error {
 	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM finance_requests)`).Scan(&hasRequests); err != nil || hasRequests {
 		return err
 	}
+	if _, err := s.pool.Exec(ctx,
+		`INSERT INTO finance_budgets (code, branch_id, team_name, minimum_role, line_item, index_code) VALUES
+			('HW-CD-01', 'hardware', 'Cicada Health', 'member', 'Project Materials', '390255'),
+			('SW-IF-02', 'software', 'Infra', 'member', 'Morale', '368429')
+		 ON CONFLICT (code) DO NOTHING`,
+	); err != nil {
+		return err
+	}
 	var requesterID, materialsBudgetID, moraleBudgetID int64
 	if err := s.pool.QueryRow(ctx,
 		`SELECT (SELECT id FROM users WHERE email = 'ada@generatenu.test'),

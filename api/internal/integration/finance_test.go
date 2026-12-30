@@ -59,8 +59,13 @@ func budgetByCode(t *testing.T, code string) budget {
 
 func createBudget(t *testing.T, code string) budget {
 	t.Helper()
+	return createBudgetWithMinimumRole(t, code, "member")
+}
+
+func createBudgetWithMinimumRole(t *testing.T, code, minimumRole string) budget {
+	t.Helper()
 	request(t, signInFinanceReviewer(t), http.MethodPost, "/api/finance/budgets",
-		fmt.Sprintf(`{"code":%q,"branchId":null,"teamName":null,"minimumRole":"member","lineItem":"Materials","indexCode":"390255","active":true,"allocatedCents":100000}`, code),
+		fmt.Sprintf(`{"code":%q,"branchId":null,"teamName":null,"minimumRole":%q,"lineItem":"Materials","indexCode":"390255","active":true,"allocatedCents":100000}`, code, minimumRole),
 		http.StatusCreated, nil)
 	return budgetByCode(t, code)
 }
@@ -112,7 +117,7 @@ func TestFinanceRequestsArePrivate(t *testing.T) {
 func TestOrderRejectsBadLinksAndBudgets(t *testing.T) {
 	const email = "bad-order@generatenu.test"
 	id := signIn(t, email).ID
-	directorsOnly := budgetByCode(t, "MG-DR-50")
+	directorsOnly := createBudgetWithMinimumRole(t, "TEST-BAD-DIRECTORS", "director")
 	open := createBudget(t, "TEST-BAD")
 	for _, badLink := range []string{"javascript:alert(1)", "https://a:99999/", "https://:443/"} {
 		request(t, email, http.MethodPost, "/api/finance/orders", orderBody(open.ID, badLink), http.StatusUnprocessableEntity, nil)
