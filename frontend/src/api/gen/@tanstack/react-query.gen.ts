@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { cancelFinanceRequest, createBudget, createOrder, createReimbursement, createTeam, editOrder, editReimbursement, getAuthConfig, getFinanceRequest, getFinanceSettings, getHealth, getMe, getNewRequestForm, getUser, grantCapability, listBranches, listBudgets, listCapabilities, listCapabilityHistory, listFinanceRequests, listTeams, listUsers, type Options, reviewFinanceRequest, revokeCapability, saveFinanceSettings, setAccountExpiry, setBranch, setCapability, setFinanceRequestArchived, setPreferredName, setRole, setTeam, updateBudget } from '../sdk.gen';
-import type { CancelFinanceRequestData, CancelFinanceRequestError, CancelFinanceRequestResponse, CreateBudgetData, CreateBudgetError, CreateBudgetResponse, CreateOrderData, CreateOrderError, CreateOrderResponse, CreateReimbursementData, CreateReimbursementError, CreateReimbursementResponse, CreateTeamData, CreateTeamError, CreateTeamResponse, EditOrderData, EditOrderError, EditOrderResponse, EditReimbursementData, EditReimbursementError, EditReimbursementResponse, GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetFinanceRequestData, GetFinanceRequestError, GetFinanceRequestResponse, GetFinanceSettingsData, GetFinanceSettingsError, GetFinanceSettingsResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetNewRequestFormData, GetNewRequestFormError, GetNewRequestFormResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListBranchesData, ListBranchesError, ListBranchesResponse, ListBudgetsData, ListBudgetsError, ListBudgetsResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListFinanceRequestsData, ListFinanceRequestsError, ListFinanceRequestsResponse, ListTeamsData, ListTeamsError, ListTeamsResponse, ListUsersData, ListUsersError, ListUsersResponse, ReviewFinanceRequestData, ReviewFinanceRequestError, ReviewFinanceRequestResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SaveFinanceSettingsData, SaveFinanceSettingsError, SaveFinanceSettingsResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetBranchData, SetBranchError, SetBranchResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetFinanceRequestArchivedData, SetFinanceRequestArchivedError, SetFinanceRequestArchivedResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse, SetTeamData, SetTeamError, SetTeamResponse, UpdateBudgetData, UpdateBudgetError, UpdateBudgetResponse } from '../types.gen';
+import { cancelFinanceRequest, countFinanceRequests, createBudget, createOrder, createReimbursement, createTeam, editOrder, editReimbursement, exportFinanceRequests, getAuthConfig, getFinanceRequest, getFinanceSettings, getHealth, getMe, getNewRequestForm, getUser, grantCapability, listBranches, listBudgets, listCapabilities, listCapabilityHistory, listFinanceRequests, listTeams, listUsers, type Options, reviewFinanceRequest, revokeCapability, saveFinanceSettings, setAccountExpiry, setBranch, setCapability, setFinanceRequestArchived, setPreferredName, setRole, setTeam, updateBudget } from '../sdk.gen';
+import type { CancelFinanceRequestData, CancelFinanceRequestError, CancelFinanceRequestResponse, CountFinanceRequestsData, CountFinanceRequestsError, CountFinanceRequestsResponse, CreateBudgetData, CreateBudgetError, CreateBudgetResponse, CreateOrderData, CreateOrderError, CreateOrderResponse, CreateReimbursementData, CreateReimbursementError, CreateReimbursementResponse, CreateTeamData, CreateTeamError, CreateTeamResponse, EditOrderData, EditOrderError, EditOrderResponse, EditReimbursementData, EditReimbursementError, EditReimbursementResponse, ExportFinanceRequestsData, ExportFinanceRequestsError, ExportFinanceRequestsResponse, GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetFinanceRequestData, GetFinanceRequestError, GetFinanceRequestResponse, GetFinanceSettingsData, GetFinanceSettingsError, GetFinanceSettingsResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetNewRequestFormData, GetNewRequestFormError, GetNewRequestFormResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListBranchesData, ListBranchesError, ListBranchesResponse, ListBudgetsData, ListBudgetsError, ListBudgetsResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListFinanceRequestsData, ListFinanceRequestsError, ListFinanceRequestsResponse, ListTeamsData, ListTeamsError, ListTeamsResponse, ListUsersData, ListUsersError, ListUsersResponse, ReviewFinanceRequestData, ReviewFinanceRequestError, ReviewFinanceRequestResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SaveFinanceSettingsData, SaveFinanceSettingsError, SaveFinanceSettingsResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetBranchData, SetBranchError, SetBranchResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetFinanceRequestArchivedData, SetFinanceRequestArchivedError, SetFinanceRequestArchivedResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse, SetTeamData, SetTeamError, SetTeamResponse, UpdateBudgetData, UpdateBudgetError, UpdateBudgetResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -249,6 +249,26 @@ export const editReimbursementMutation = (options?: Partial<Options<EditReimburs
     return mutationOptions;
 };
 
+export const countFinanceRequestsQueryKey = (options?: Options<CountFinanceRequestsData>) => createQueryKey('countFinanceRequests', options);
+
+/**
+ * How many orders and reimbursements match, up to a limit
+ *
+ * Requires the finance_dashboard capability.
+ */
+export const countFinanceRequestsOptions = (options?: Options<CountFinanceRequestsData>) => queryOptions<CountFinanceRequestsResponse, CountFinanceRequestsError, CountFinanceRequestsResponse, ReturnType<typeof countFinanceRequestsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await countFinanceRequests({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: countFinanceRequestsQueryKey(options)
+});
+
 export const listFinanceRequestsQueryKey = (options?: Options<ListFinanceRequestsData>) => createQueryKey('listFinanceRequests', options);
 
 /**
@@ -333,6 +353,26 @@ export const listFinanceRequestsInfiniteOptions = (options?: Options<ListFinance
     });
     return opts as Omit<typeof opts, 'initialData'>;
 };
+
+export const exportFinanceRequestsQueryKey = (options?: Options<ExportFinanceRequestsData>) => createQueryKey('exportFinanceRequests', options);
+
+/**
+ * Every matching order and reimbursement as CSV
+ *
+ * Requires the finance_dashboard capability.
+ */
+export const exportFinanceRequestsOptions = (options?: Options<ExportFinanceRequestsData>) => queryOptions<ExportFinanceRequestsResponse, ExportFinanceRequestsError, ExportFinanceRequestsResponse, ReturnType<typeof exportFinanceRequestsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await exportFinanceRequests({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: exportFinanceRequestsQueryKey(options)
+});
 
 export const getFinanceRequestQueryKey = (options: Options<GetFinanceRequestData>) => createQueryKey('getFinanceRequest', options);
 

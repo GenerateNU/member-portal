@@ -81,6 +81,10 @@ func RequestNumber(k Kind, id int64) string {
 	return fmt.Sprintf("RMB-%d", id)
 }
 
+func FormatDollars(cents int64) string {
+	return fmt.Sprintf("%d.%02d", cents/100, cents%100)
+}
+
 func TodayInBoston() string {
 	boston, err := time.LoadLocation("America/New_York")
 	if err != nil {

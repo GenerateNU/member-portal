@@ -332,6 +332,18 @@ export type FinanceRequest = {
     vendor?: string;
 };
 
+export type FinanceRequestCount = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    count: number;
+    /**
+     * Counting stopped at count, and more requests match.
+     */
+    more: boolean;
+};
+
 export type FinanceRequestDetails = {
     /**
      * A URL to the JSON Schema for this object.
@@ -876,6 +888,14 @@ export type ExpiryInputBodyWritable = {
      * null: the account never expires. A time in the past expires it now.
      */
     expiresAt: string | null;
+};
+
+export type FinanceRequestCountWritable = {
+    count: number;
+    /**
+     * Counting stopped at count, and more requests match.
+     */
+    more: boolean;
 };
 
 export type FinanceRequestDetailsWritable = {
@@ -1552,6 +1572,55 @@ export type EditReimbursementResponses = {
 
 export type EditReimbursementResponse = EditReimbursementResponses[keyof EditReimbursementResponses];
 
+export type CountFinanceRequestsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        kind?: 'order' | 'reimbursement';
+        /**
+         * Any of these. Leave out for every status.
+         */
+        status?: Array<'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled'> | null;
+        branch?: string;
+        /**
+         * Matches the number, description, vendor, budget, team or requester.
+         */
+        q?: string;
+        archived?: 'hide' | 'only' | 'include';
+    };
+    url: '/api/finance/request-count';
+};
+
+export type CountFinanceRequestsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CountFinanceRequestsError = CountFinanceRequestsErrors[keyof CountFinanceRequestsErrors];
+
+export type CountFinanceRequestsResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestCount;
+};
+
+export type CountFinanceRequestsResponse = CountFinanceRequestsResponses[keyof CountFinanceRequestsResponses];
+
 export type ListFinanceRequestsData = {
     body?: never;
     path?: never;
@@ -1606,6 +1675,55 @@ export type ListFinanceRequestsResponses = {
 };
 
 export type ListFinanceRequestsResponse = ListFinanceRequestsResponses[keyof ListFinanceRequestsResponses];
+
+export type ExportFinanceRequestsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        kind?: 'order' | 'reimbursement';
+        /**
+         * Any of these. Leave out for every status.
+         */
+        status?: Array<'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled'> | null;
+        branch?: string;
+        /**
+         * Matches the number, description, vendor, budget, team or requester.
+         */
+        q?: string;
+        archived?: 'hide' | 'only' | 'include';
+    };
+    url: '/api/finance/requests.csv';
+};
+
+export type ExportFinanceRequestsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ExportFinanceRequestsError = ExportFinanceRequestsErrors[keyof ExportFinanceRequestsErrors];
+
+export type ExportFinanceRequestsResponses = {
+    /**
+     * OK
+     */
+    200: Blob | File;
+};
+
+export type ExportFinanceRequestsResponse = ExportFinanceRequestsResponses[keyof ExportFinanceRequestsResponses];
 
 export type GetFinanceRequestData = {
     body?: never;
