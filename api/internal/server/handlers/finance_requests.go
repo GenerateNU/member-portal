@@ -46,6 +46,33 @@ func (h *handlers) registerFinanceRequests(api huma.API) {
 		DefaultStatus: http.StatusCreated,
 	}, capability.RequestFunds), h.createReimbursement)
 
+	huma.Register(api, middleware.WithCapability(huma.Operation{
+		OperationID: "edit-order",
+		Method:      http.MethodPut,
+		Path:        "/api/finance/orders/{requestId}",
+		Summary:     "Edit your own order before finance decides on it",
+		Tags:        []string{"Finance"},
+		Errors:      []int{http.StatusNotFound, http.StatusConflict},
+	}, capability.RequestFunds), h.editOrder)
+
+	huma.Register(api, middleware.WithCapability(huma.Operation{
+		OperationID: "edit-reimbursement",
+		Method:      http.MethodPut,
+		Path:        "/api/finance/reimbursements/{requestId}",
+		Summary:     "Edit your own reimbursement before finance decides on it",
+		Tags:        []string{"Finance"},
+		Errors:      []int{http.StatusNotFound, http.StatusConflict},
+	}, capability.RequestFunds), h.editReimbursement)
+
+	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+		OperationID: "list-finance-requests",
+		Method:      http.MethodGet,
+		Path:        "/api/finance/requests",
+		Summary:     "Orders and reimbursements, newest first, a page at a time",
+		Description: "`scope=mine` lists the caller's own. `scope=orders` lists everyone's orders and needs view_all_orders. `scope=all` lists everything and needs finance_dashboard.",
+		Tags:        []string{"Finance"},
+	}, capability.RequestFunds, capability.FinanceDashboard), h.listFinanceRequests)
+
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "get-finance-request",
 		Method:      http.MethodGet,
@@ -54,6 +81,15 @@ func (h *handlers) registerFinanceRequests(api huma.API) {
 		Tags:        []string{"Finance"},
 		Errors:      []int{http.StatusNotFound},
 	}, capability.RequestFunds, capability.FinanceDashboard), h.getFinanceRequest)
+
+	huma.Register(api, middleware.WithCapability(huma.Operation{
+		OperationID: "cancel-finance-request",
+		Method:      http.MethodPost,
+		Path:        "/api/finance/requests/{requestId}/cancel",
+		Summary:     "Cancel your own request before finance decides on it",
+		Tags:        []string{"Finance"},
+		Errors:      []int{http.StatusNotFound, http.StatusConflict},
+	}, capability.RequestFunds), h.cancelFinanceRequest)
 }
 
 type NewRequestForm struct {
@@ -207,6 +243,49 @@ func (h *handlers) createFinanceRequest(ctx context.Context, kind finance.Kind, 
 	return h.financeRequestOutput(ctx, id)
 }
 
+type EditOrderInput struct {
+	RequestID int64 `path:"requestId" minimum:"1"`
+	Body      OrderFields
+}
+
+func (h *handlers) editOrder(ctx context.Context, in *EditOrderInput) (*FinanceRequestOutput, error) {
+	fields, err := in.Body.validated()
+	if err != nil {
+		return nil, err
+	}
+	return h.editFinanceRequest(ctx, in.RequestID, finance.Order, fields)
+}
+
+type EditReimbursementInput struct {
+	RequestID int64 `path:"requestId" minimum:"1"`
+	Body      ReimbursementFields
+}
+
+func (h *handlers) editReimbursement(ctx context.Context, in *EditReimbursementInput) (*FinanceRequestOutput, error) {
+	fields, err := in.Body.validated()
+	if err != nil {
+		return nil, err
+	}
+	return h.editFinanceRequest(ctx, in.RequestID, finance.Reimbursement, fields)
+}
+
+func (h *handlers) editFinanceRequest(ctx context.Context, requestID int64, kind finance.Kind, fields store.FinanceRequestFields) (*FinanceRequestOutput, error) {
+	me, err := h.requireRequester(ctx, requestID)
+	if err != nil {
+		return nil, err
+	}
+	canChargeAnyBudget, err := h.canChargeAnyBudget(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.deps.Store.EditFinanceRequest(ctx, store.FinanceRequestEdit{
+		RequestID: requestID, Kind: kind, EditorID: me.ID, FinanceRequestFields: fields,
+	}, canChargeAnyBudget); err != nil {
+		return nil, financeRequestError(err)
+	}
+	return h.financeRequestOutput(ctx, requestID)
+}
+
 func (h *handlers) financeRequestOutput(ctx context.Context, id int64) (*FinanceRequestOutput, error) {
 	details, err := h.deps.Store.GetFinanceRequest(ctx, id)
 	if err != nil {
@@ -221,8 +300,64 @@ func financeRequestError(err error) error {
 		return huma.Error404NotFound("request not found")
 	case errors.Is(err, store.ErrBudgetNotChargeable):
 		return huma.Error422UnprocessableEntity(err.Error())
+	case errors.Is(err, store.ErrNoLongerInReview):
+		return huma.Error409Conflict(err.Error())
 	}
 	return err
+}
+
+type FinanceRequestFilters struct {
+	Kind     finance.Kind     `query:"kind"`
+	Status   []finance.Status `query:"status,explode" doc:"Any of these. Leave out for every status."`
+	Branch   string           `query:"branch" maxLength:"100"`
+	Q        string           `query:"q" maxLength:"100" doc:"Matches the number, description, vendor, budget, team or requester."`
+	Archived string           `query:"archived" enum:"hide,only,include" default:"hide"`
+}
+
+func (f FinanceRequestFilters) params() store.ListFinanceRequestsParams {
+	return store.ListFinanceRequestsParams{Kind: f.Kind, Statuses: f.Status, Branch: f.Branch, Search: f.Q, Archived: store.ArchivedFilter(f.Archived)}
+}
+
+type ListFinanceRequestsInput struct {
+	FinanceRequestFilters
+	Scope  string `query:"scope" enum:"mine,orders,all" default:"mine"`
+	Before int64  `query:"before" minimum:"1" doc:"The previous page's nextBefore. Leave out for the newest."`
+	Limit  int    `query:"limit" minimum:"1" maximum:"100" default:"25"`
+}
+
+type FinanceRequestsPage struct {
+	Requests   []store.FinanceRequest `json:"requests" nullable:"false"`
+	NextBefore *int64                 `json:"nextBefore,omitempty" doc:"Pass as before for the next page. Absent on the last page."`
+}
+
+type FinanceRequestsOutput struct{ Body FinanceRequestsPage }
+
+func (h *handlers) listFinanceRequests(ctx context.Context, in *ListFinanceRequestsInput) (*FinanceRequestsOutput, error) {
+	params := in.params()
+	params.Before, params.Limit = in.Before, in.Limit
+	switch in.Scope {
+	case "all":
+		if err := h.requireCapability(ctx, capability.FinanceDashboard); err != nil {
+			return nil, err
+		}
+	case "orders":
+		if err := h.requireAnyCapability(ctx, orderViewers...); err != nil {
+			return nil, err
+		}
+		params.Kind = finance.Order
+	default:
+		me, _ := auth.UserFromContext(ctx)
+		params.RequesterID = me.ID
+	}
+	requests, more, err := h.deps.Store.ListFinanceRequests(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	page := FinanceRequestsPage{Requests: requests}
+	if more {
+		page.NextBefore = &requests[len(requests)-1].ID
+	}
+	return &FinanceRequestsOutput{Body: page}, nil
 }
 
 var orderViewers = []capability.Requirement{
@@ -249,4 +384,27 @@ func (h *handlers) getFinanceRequest(ctx context.Context, in *FinanceRequestIDIn
 		return nil, huma.Error404NotFound("request not found")
 	}
 	return out, nil
+}
+
+func (h *handlers) requireRequester(ctx context.Context, requestID int64) (*auth.User, error) {
+	me, _ := auth.UserFromContext(ctx)
+	details, err := h.deps.Store.GetFinanceRequest(ctx, requestID)
+	if err != nil {
+		return nil, financeRequestError(err)
+	}
+	if details.RequesterID != me.ID {
+		return nil, huma.Error404NotFound("request not found")
+	}
+	return me, nil
+}
+
+func (h *handlers) cancelFinanceRequest(ctx context.Context, in *FinanceRequestIDInput) (*FinanceRequestOutput, error) {
+	me, err := h.requireRequester(ctx, in.RequestID)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.deps.Store.CancelFinanceRequest(ctx, in.RequestID, me.ID); err != nil {
+		return nil, financeRequestError(err)
+	}
+	return h.financeRequestOutput(ctx, in.RequestID)
 }
