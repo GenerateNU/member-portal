@@ -30,7 +30,8 @@
     "PORTAL_URL": "https://portal.generatenu.com",
     "ALWAYS_ADMIN_EMAILS": "",
     "MEMBER_PORTAL_URL": "",
-    "SLACK_FINANCE_CHANNEL_ID": ""
+    "SLACK_FINANCE_CHANNEL_ID": "",
+    "GOOGLE_DRIVE_RECEIPTS_FOLDER_ID": ""
   },
   "secrets": { "required": ["DATABASE_URL"] }
 }

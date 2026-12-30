@@ -1,23 +1,27 @@
-import type { ComponentProps } from 'react'
 import type { BudgetName } from '../api/client'
-import { Select } from '../ui/FormControls'
+import { SingleSelect } from '../SingleSelect'
 
-export function BudgetSelect({ budgets, ...props }: ComponentProps<'select'> & { budgets: BudgetName[] }) {
-  const branches = [...new Set(budgets.map((b) => b.branch))]
+export function BudgetSelect({
+  budgets,
+  value,
+  onChange,
+}: {
+  budgets: BudgetName[]
+  value: string
+  onChange: (budgetId: string) => void
+}) {
   return (
-    <Select required {...props}>
-      <option value="">Choose a budget</option>
-      {branches.map((branch) => (
-        <optgroup key={branch} label={branch}>
-          {budgets
-            .filter((b) => b.branch === branch)
-            .map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.team} · {b.lineItem} ({b.code})
-              </option>
-            ))}
-        </optgroup>
-      ))}
-    </Select>
+    <SingleSelect
+      label="Budget"
+      placeholder="Choose a budget"
+      required
+      options={budgets.map((b) => ({
+        value: String(b.id),
+        label: `${b.team} · ${b.lineItem} (${b.code})`,
+        group: b.branch,
+      }))}
+      value={value}
+      onChange={onChange}
+    />
   )
 }

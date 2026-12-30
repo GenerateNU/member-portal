@@ -253,6 +253,7 @@ func (h *handlers) financeRequestOutput(ctx context.Context, id int64) (*Finance
 	if err != nil {
 		return nil, financeRequestError(err)
 	}
+	h.addReceiptLinks(&details)
 	return &FinanceRequestOutput{Body: details}, nil
 }
 

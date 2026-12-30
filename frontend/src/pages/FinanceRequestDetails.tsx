@@ -47,7 +47,7 @@ export function FinanceRequestDetails() {
   if (!query.data) {
     return (
       <Page>
-        <BackButton to="/requests" label="Back to requests" />
+        <BackButton to="/requests" label="Back to FinOps" />
         <Card>
           {query.isError ? (
             <ErrorText>{errorMessage(query.error)}</ErrorText>
@@ -71,7 +71,7 @@ export function FinanceRequestDetails() {
   return (
     <Page>
       {isRequester || !canViewFinance(me) ? (
-        <BackButton to="/requests" label="Back to requests" />
+        <BackButton to="/requests" label="Back to FinOps" />
       ) : (
         <BackButton to="/finance" label="Back to finance" />
       )}

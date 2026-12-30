@@ -15,6 +15,8 @@ func TestValidate(t *testing.T) {
 		{"database, no test mode", Config{AppEnv: "production", DatabaseURL: "postgres://x"}, false},
 		{"no database in development", Config{AppEnv: "development"}, false},
 		{"no database in production", Config{AppEnv: "production"}, true},
+		{"Drive credentials without a folder", Config{TestMode: true, GoogleDriveCredentialsJSON: "{}"}, true},
+		{"Drive credentials with a folder", Config{TestMode: true, GoogleDriveCredentialsJSON: "{}", GoogleDriveReceiptsFolderID: "x"}, false},
 		{"test mode in production", Config{AppEnv: "production", TestMode: true, DatabaseURL: "postgres://x"}, true},
 	}
 	for _, c := range cases {

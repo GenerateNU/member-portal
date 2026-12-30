@@ -9,6 +9,7 @@ import {
 } from '../api/client'
 import { Button } from '../ui/Button'
 import { ErrorText } from '../ui/FormControls'
+import { textLinkClassName } from '../ui/sharedClassNames'
 import { fetchReceiptFile, RECEIPT_FILE_TYPES, uploadReceipts } from './receiptFiles'
 import { isAwaitingReview, showUpdatedRequest } from './requests'
 
@@ -38,22 +39,38 @@ export function Receipts({ request, isRequester }: { request: FinanceRequestDeta
       ) : (
         <ul className="border-t border-gray-200">
           {request.receipts.map((receipt) => (
-            <li key={receipt.id} className="flex items-center justify-between gap-4 border-b border-gray-200 py-2">
-              <OpenReceiptButton requestId={request.id} receipt={receipt} />
-              {canChange && (
-                <Button
-                  variant="secondary"
-                  size="small"
-                  busy={remove.isPending && remove.variables.path.receiptId === receipt.id}
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate({ path: { requestId: request.id, receiptId: receipt.id } })}
-                >
-                  Remove
-                </Button>
+            <li key={receipt.id} className="flex flex-col gap-2 border-b border-gray-200 py-2">
+              <div className="flex items-center justify-between gap-4">
+                <OpenReceiptButton requestId={request.id} receipt={receipt} />
+                {canChange && (
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    busy={remove.isPending && remove.variables.path.receiptId === receipt.id}
+                    disabled={remove.isPending}
+                    onClick={() => remove.mutate({ path: { requestId: request.id, receiptId: receipt.id } })}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+              {receipt.previewUrl && (
+                <iframe
+                  src={receipt.previewUrl}
+                  title={`Preview of ${receipt.filename}`}
+                  loading="lazy"
+                  allow="fullscreen"
+                  className="h-120 w-full border border-gray-200"
+                />
               )}
             </li>
           ))}
         </ul>
+      )}
+      {request.receiptsFolderUrl && (
+        <a className={textLinkClassName} href={request.receiptsFolderUrl} target="_blank" rel="noreferrer">
+          Open folder in Google Drive
+        </a>
       )}
       {canChange && (
         <div>

@@ -20,6 +20,7 @@ type Deps struct {
 	Store            *store.Store
 	Portal           *portal.Client
 	Slack            *slack.Client
+	ReceiptFiles     ReceiptFiles
 	CapabilityLookup *capability.CapabilityLookup
 }
 

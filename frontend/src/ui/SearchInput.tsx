@@ -1,19 +1,22 @@
+import { SearchIcon, XIcon } from 'lucide-react'
 import { useRef } from 'react'
-import { SearchIcon, XIcon } from '../icons'
+import { twMerge } from 'tailwind-merge'
 import { Spinner } from '../Skeleton'
 import { Input } from './FormControls'
 
-const endClassName = 'absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center text-gray-500'
+const inputEndClassName = 'absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center text-gray-500'
 
 /** A search box with a button to clear it, which a spinner replaces while `searching`. Escape clears it too. */
 export function SearchInput({
+  className,
   label,
   placeholder,
   value,
   onChange,
   searching,
-  maxLength,
+  maxLength = 100,
 }: {
+  className?: string
   label: string
   placeholder: string
   value: string
@@ -24,7 +27,7 @@ export function SearchInput({
   const input = useRef<HTMLInputElement>(null)
 
   return (
-    <div className="relative">
+    <div className={twMerge('relative', className)}>
       <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-500" />
       <Input
         className="w-full px-10 [&::-webkit-search-cancel-button]:appearance-none"
@@ -45,14 +48,14 @@ export function SearchInput({
         spellCheck={false}
       />
       {searching ? (
-        <span className={endClassName} role="status" aria-label="Searching">
+        <span className={inputEndClassName} role="status" aria-label="Searching">
           <Spinner />
         </span>
       ) : (
         value && (
           <button
             type="button"
-            className={`${endClassName} hover:bg-gray-100 hover:text-ink focus-visible:outline-offset-0`}
+            className={`${inputEndClassName} hover:bg-gray-100 hover:text-ink focus-visible:outline-offset-0`}
             aria-label="Clear search"
             title="Clear search"
             onClick={() => {
@@ -60,7 +63,7 @@ export function SearchInput({
               input.current?.focus()
             }}
           >
-            <XIcon />
+            <XIcon size={16} />
           </button>
         )
       )}

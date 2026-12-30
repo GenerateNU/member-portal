@@ -55,15 +55,26 @@ Access is granted per user as capabilities (e.g. `finance_dashboard`) with optio
 
 ## Finance
 
-Members request orders and reimbursements at `/requests`; finance reviews them at `/finance` and manages budgets at `/finance/budgets`.
+Members request orders and reimbursements at `/requests` (labelled FinOps in the app); finance reviews them at `/finance` and manages budgets at `/finance/budgets`.
 
 - Everyone holds `request_funds`. Its modifiers are `view_all_orders` and `use_restricted_budgets`.
 - `finance_dashboard` sees every request and budget. Add `manage_claims` to change statuses and `manage_budgets` to edit budgets and settings. Nobody can review their own request.
 - Orders and reimbursements share `finance_requests`; every status change is kept in `finance_request_events`. Money is stored in cents.
 - Orders and reimbursements are never deleted; a database trigger refuses it. Finance archives finished ones, which hides them from lists but keeps them in budget totals.
-- Receipts are stored in Postgres (`finance_receipts`), up to 5 MB each. The browser shrinks images before uploading. Image and PDF receipts print with the voucher.
+- Receipts are stored in Google Drive, up to 5 MB each after the browser compresses them. Postgres (`finance_receipts`) keeps only their Drive IDs. Image and PDF receipts print with the voucher.
 - A budget's spent amount counts approved, ordered, arrived and paid requests submitted since the "Count spending since" setting.
 - Slack is optional. Set `SLACK_BOT_TOKEN`, `SLACK_FINANCE_CHANNEL_ID` and `MEMBER_PORTAL_URL` to notify finance of requests ready for review and requesters of status changes.
+
+### Google Drive
+
+Each reimbursement gets its own folder, created with its first receipt. Anyone with a folder's link can view and edit it. Files added directly in Drive don't appear in the app.
+
+Set `GOOGLE_DRIVE_RECEIPTS_FOLDER_ID` to the parent folder's ID (the end of its URL) and `GOOGLE_DRIVE_CREDENTIALS_JSON` to one of:
+
+- **A service account key**, when the parent folder is in a Workspace shared drive. Add the service account to the shared drive as a content manager. It can't upload to a regular folder, because service accounts have no storage.
+- **An `authorized_user` file**, for a regular Google account that owns the parent folder. Create a desktop OAuth client, publish its consent screen (in testing mode, access expires after 7 days), sign in as that account with `gcloud auth application-default login --client-id-file=client.json --scopes=https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/cloud-platform`, then use the file it writes.
+
+Sharing outside the organization must be allowed, or creating folders fails. Without credentials, development stores receipts in `api/.devdata/receipts` and production refuses uploads.
 
 ## Database
 
@@ -77,4 +88,4 @@ cd api/worker && bunx wrangler login && bunx wrangler secret put DATABASE_URL
 bun run deploy     # or deploy:api / deploy:web
 ```
 
-Production vars are in `api/worker/wrangler.jsonc`. For Slack, also run `bunx wrangler secret put SLACK_BOT_TOKEN` in `api/worker`.
+Production vars are in `api/worker/wrangler.jsonc`. For Slack, also run `bunx wrangler secret put SLACK_BOT_TOKEN` in `api/worker`. For receipts, set `GOOGLE_DRIVE_RECEIPTS_FOLDER_ID` there and run `bunx wrangler secret put GOOGLE_DRIVE_CREDENTIALS_JSON`.

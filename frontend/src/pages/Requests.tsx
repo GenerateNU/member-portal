@@ -1,14 +1,14 @@
+import { ArchiveIcon, PlusIcon, UsersIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { canViewAllOrders } from '../capabilities'
 import { FinanceRequestList } from '../finance/FinanceRequestList'
-import { PlusIcon } from '../icons'
+import { useIsLoadingFinanceRequests } from '../finance/useIsLoadingFinanceRequests'
 import { Button } from '../ui/Button'
-import { buttonClassName } from '../ui/buttonClassName'
 import { Card } from '../ui/Card'
-import { Input } from '../ui/FormControls'
-import { PageHeading } from '../ui/Heading'
+import { PageHeading, SectionHeading } from '../ui/Heading'
 import { Page } from '../ui/Page'
+import { SearchInput } from '../ui/SearchInput'
 import { useAuth } from '../useAuth'
 import { useDebounced } from '../hooks/useDebounced'
 
@@ -17,6 +17,8 @@ export function Requests() {
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounced(search.trim(), 250)
+  const loadingRequests = useIsLoadingFinanceRequests()
+  const searching = search.trim() !== debouncedSearch || (search !== '' && loadingRequests)
   if (state.status !== 'signed-in') return null
 
   const canSwitch = canViewAllOrders(state.user)
@@ -25,43 +27,58 @@ export function Requests() {
 
   return (
     <Page>
+      <PageHeading>FinOps</PageHeading>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <NewRequestLink to="/requests/new/reimbursement" title="New reimbursement" />
+        <NewRequestLink to="/requests/new/order" title="New order" />
+      </div>
       <Card>
-        <PageHeading>
-          {(showingArchived ? 'Archived: ' : '') + (showingAllOrders ? 'All orders' : 'My requests')}
-        </PageHeading>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/requests/new/order" className={buttonClassName()}>
-            <PlusIcon width={16} height={16} />
-            Order
-          </Link>
-          <Link to="/requests/new/reimbursement" className={buttonClassName()}>
-            <PlusIcon width={16} height={16} />
-            Reimbursement
-          </Link>
-          {canSwitch && (
-            <Button variant="secondary" onClick={() => setParams(showingAllOrders ? {} : { show: 'all-orders' })}>
-              {showingAllOrders ? 'Show my requests' : 'Show all orders'}
+        <div className="flex items-center justify-between gap-4">
+          <SectionHeading>
+            {showingAllOrders
+              ? showingArchived
+                ? 'All archived orders'
+                : 'All orders'
+              : showingArchived
+                ? 'Your archived requests'
+                : 'Your requests'}
+          </SectionHeading>
+          <div className="flex flex-none gap-2">
+            {canSwitch && (
+              <Button
+                variant={showingAllOrders ? 'primary' : 'secondary'}
+                className="p-2"
+                aria-label="Show all orders"
+                aria-pressed={showingAllOrders}
+                title={showingAllOrders ? 'Show your requests' : 'Show all orders'}
+                onClick={() => setParams(showingAllOrders ? {} : { show: 'all-orders' })}
+              >
+                <UsersIcon />
+              </Button>
+            )}
+            <Button
+              variant={showingArchived ? 'primary' : 'secondary'}
+              className="p-2"
+              aria-label="Show archived"
+              aria-pressed={showingArchived}
+              title={showingArchived ? 'Hide archived' : 'Show archived'}
+              onClick={() =>
+                setParams({
+                  ...(showingAllOrders && { show: 'all-orders' }),
+                  ...(!showingArchived && { archived: 'only' }),
+                })
+              }
+            >
+              <ArchiveIcon />
             </Button>
-          )}
-          <Button
-            variant="secondary"
-            onClick={() =>
-              setParams({
-                ...(showingAllOrders && { show: 'all-orders' }),
-                ...(!showingArchived && { archived: 'only' }),
-              })
-            }
-          >
-            {showingArchived ? 'Hide archived' : 'Show archived'}
-          </Button>
+          </div>
         </div>
-        <Input
-          type="search"
-          aria-label="Search requests"
+        <SearchInput
+          label="Search requests"
           placeholder="Search by item, vendor, team or number"
-          maxLength={100}
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={setSearch}
+          searching={searching}
         />
         <FinanceRequestList
           filters={{
@@ -80,5 +97,17 @@ export function Requests() {
         />
       </Card>
     </Page>
+  )
+}
+
+function NewRequestLink({ to, title }: { to: string; title: string }) {
+  return (
+    <Link
+      to={to}
+      className="flex items-center justify-between gap-4 border border-ink bg-ink p-6 font-mono text-xl leading-tight font-bold tracking-tight text-white transition-colors duration-120 hover:border-blue hover:bg-blue"
+    >
+      {title}
+      <PlusIcon className="flex-none text-yellow" />
+    </Link>
   )
 }

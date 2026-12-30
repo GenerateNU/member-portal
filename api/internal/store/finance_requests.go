@@ -128,6 +128,8 @@ type Receipt struct {
 	ContentType string    `json:"contentType"`
 	SizeBytes   int32     `json:"sizeBytes"`
 	UploadedAt  time.Time `json:"uploadedAt"`
+	DriveFileID string    `json:"-"`
+	PreviewURL  string    `json:"previewUrl,omitempty" db:"-" doc:"Google Drive's embeddable viewer. Absent when files are stored locally."`
 }
 
 type VoucherDetails struct {
@@ -144,6 +146,9 @@ type FinanceRequestDetails struct {
 	Events   []FinanceRequestEvent `json:"events" nullable:"false" doc:"Oldest first."`
 	Receipts []Receipt             `json:"receipts" nullable:"false"`
 	Voucher  *VoucherDetails       `json:"voucher,omitempty" doc:"Reimbursements only."`
+
+	DriveFolderID     *string `json:"-"`
+	ReceiptsFolderURL string  `json:"receiptsFolderUrl,omitempty" doc:"The Google Drive folder. Absent until the first receipt."`
 }
 
 func (s *Store) GetFinanceRequest(ctx context.Context, id int64) (FinanceRequestDetails, error) {
@@ -151,10 +156,10 @@ func (s *Store) GetFinanceRequest(ctx context.Context, id int64) (FinanceRequest
 	voucher := VoucherDetails{AccountCode: finance.VoucherAccountCode}
 	err := s.pool.QueryRow(ctx,
 		`SELECT `+financeRequestColumns+`, coalesce(users.full_name, users.email, ''), coalesce(users.nuid, ''),
-			coalesce(r.mailing_address, ''), b.index_code, settings.voucher_supervisor
+			coalesce(r.mailing_address, ''), b.index_code, settings.voucher_supervisor, r.drive_folder_id
 		 FROM `+financeRequestTables+` CROSS JOIN finance_settings settings WHERE r.id = $1`, id,
 	).Scan(append(d.scanTargets(), &voucher.PayeeName, &voucher.PayeeNUID, &voucher.MailingAddress,
-		&voucher.IndexCode, &voucher.Supervisor)...)
+		&voucher.IndexCode, &voucher.Supervisor, &d.DriveFolderID)...)
 	if err != nil {
 		return d, err
 	}
@@ -173,7 +178,7 @@ func (s *Store) GetFinanceRequest(ctx context.Context, id int64) (FinanceRequest
 		return d, err
 	}
 	rows, err = s.pool.Query(ctx,
-		`SELECT id, filename, content_type, size_bytes, uploaded_at FROM finance_receipts WHERE request_id = $1 ORDER BY id`, id)
+		`SELECT id, filename, content_type, size_bytes, uploaded_at, drive_file_id FROM finance_receipts WHERE request_id = $1 ORDER BY id`, id)
 	if err != nil {
 		return d, err
 	}
@@ -333,26 +338,53 @@ type NewReceipt struct {
 	RequestID   int64
 	Filename    string
 	ContentType string
-	Content     []byte
+	SizeBytes   int
+	DriveFileID string
 	UploaderID  int64
+}
+
+func (r lockedFinanceRequest) checkAcceptsReceipt() error {
+	switch {
+	case r.kind != finance.Reimbursement:
+		return ErrReceiptsNotAllowed
+	case !r.status.AwaitingReview():
+		return ErrNoLongerInReview
+	case r.receipts >= finance.MaxReceipts:
+		return ErrTooManyReceipts
+	}
+	return nil
+}
+
+func (s *Store) CheckAcceptsReceipt(ctx context.Context, requestID int64) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		r, err := lockFinanceRequest(ctx, tx, requestID)
+		if err != nil {
+			return err
+		}
+		return r.checkAcceptsReceipt()
+	})
+}
+
+// SaveDriveFolder keeps the folder another upload already saved, and returns the one kept.
+func (s *Store) SaveDriveFolder(ctx context.Context, requestID int64, folderID string) (keptFolderID string, err error) {
+	err = s.pool.QueryRow(ctx,
+		`UPDATE finance_requests SET drive_folder_id = coalesce(drive_folder_id, $2) WHERE id = $1 RETURNING drive_folder_id`,
+		requestID, folderID).Scan(&keptFolderID)
+	return keptFolderID, err
 }
 
 func (s *Store) AddReceipt(ctx context.Context, n NewReceipt) (movedToReview bool, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		r, err := lockFinanceRequest(ctx, tx, n.RequestID)
-		switch {
-		case err != nil:
+		if err != nil {
 			return err
-		case r.kind != finance.Reimbursement:
-			return ErrReceiptsNotAllowed
-		case !r.status.AwaitingReview():
-			return ErrNoLongerInReview
-		case r.receipts >= finance.MaxReceipts:
-			return ErrTooManyReceipts
+		}
+		if err := r.checkAcceptsReceipt(); err != nil {
+			return err
 		}
 		if _, err := tx.Exec(ctx,
-			`INSERT INTO finance_receipts (request_id, filename, content_type, size_bytes, content) VALUES ($1, $2, $3, $4, $5)`,
-			n.RequestID, n.Filename, n.ContentType, len(n.Content), n.Content); err != nil {
+			`INSERT INTO finance_receipts (request_id, filename, content_type, size_bytes, drive_file_id) VALUES ($1, $2, $3, $4, $5)`,
+			n.RequestID, n.Filename, n.ContentType, n.SizeBytes, n.DriveFileID); err != nil {
 			return err
 		}
 		if r.status != finance.MissingReceipt {
@@ -367,8 +399,8 @@ func (s *Store) AddReceipt(ctx context.Context, n NewReceipt) (movedToReview boo
 	return movedToReview, err
 }
 
-func (s *Store) DeleteReceipt(ctx context.Context, requestID, receiptID, actorID int64) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+func (s *Store) DeleteReceipt(ctx context.Context, requestID, receiptID, actorID int64) (driveFileID string, err error) {
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		r, err := lockFinanceRequest(ctx, tx, requestID)
 		if err != nil {
 			return err
@@ -376,12 +408,10 @@ func (s *Store) DeleteReceipt(ctx context.Context, requestID, receiptID, actorID
 		if !r.status.AwaitingReview() {
 			return ErrNoLongerInReview
 		}
-		tag, err := tx.Exec(ctx, `DELETE FROM finance_receipts WHERE id = $1 AND request_id = $2`, receiptID, requestID)
-		if err != nil {
+		if err := tx.QueryRow(ctx,
+			`DELETE FROM finance_receipts WHERE id = $1 AND request_id = $2 RETURNING drive_file_id`, receiptID, requestID,
+		).Scan(&driveFileID); err != nil {
 			return err
-		}
-		if tag.RowsAffected() == 0 {
-			return pgx.ErrNoRows
 		}
 		if r.receipts > 1 || r.status == finance.MissingReceipt {
 			return nil
@@ -391,11 +421,12 @@ func (s *Store) DeleteReceipt(ctx context.Context, requestID, receiptID, actorID
 		}
 		return recordFinanceRequestEvent(ctx, tx, requestID, finance.MissingReceipt, nil, "", actorID)
 	})
+	return driveFileID, err
 }
 
-func (s *Store) ReceiptContent(ctx context.Context, requestID, receiptID int64) (contentType string, content []byte, err error) {
+func (s *Store) ReceiptFile(ctx context.Context, requestID, receiptID int64) (contentType, driveFileID string, err error) {
 	err = s.pool.QueryRow(ctx,
-		`SELECT content_type, content FROM finance_receipts WHERE id = $1 AND request_id = $2`, receiptID, requestID,
-	).Scan(&contentType, &content)
-	return contentType, content, err
+		`SELECT content_type, drive_file_id FROM finance_receipts WHERE id = $1 AND request_id = $2`, receiptID, requestID,
+	).Scan(&contentType, &driveFileID)
+	return contentType, driveFileID, err
 }

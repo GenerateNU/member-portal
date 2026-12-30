@@ -1,3 +1,4 @@
+import { ChevronUpIcon, HouseIcon, LandmarkIcon, LogOutIcon, ReceiptIcon, UserIcon, UsersIcon } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import { twMerge } from 'tailwind-merge'
@@ -8,7 +9,6 @@ import { currentUserDisplayName } from './names'
 import { canRequestFunds, canViewFinance } from './capabilities'
 import { usePopover } from './hooks/usePopover'
 import { Spinner } from './Skeleton'
-import { ChevronIcon, HomeIcon, LandmarkIcon, LogOutIcon, ReceiptIcon, UserIcon, UsersIcon } from './icons'
 import { Chip } from './ui/Chip'
 
 const revealWhenExpanded =
@@ -50,13 +50,13 @@ export function Sidebar() {
 
       <nav className="flex gap-1 md:flex-col" aria-label="Main">
         <NavLink to="/" end title="Home" className={navLinkClassName}>
-          <HomeIcon />
+          <HouseIcon />
           <span className={revealWhenExpanded}>Home</span>
         </NavLink>
         {canRequestFunds(user) && (
-          <NavLink to="/requests" title="Requests" className={navLinkClassName}>
+          <NavLink to="/requests" title="FinOps" className={navLinkClassName}>
             <ReceiptIcon />
-            <span className={revealWhenExpanded}>Requests</span>
+            <span className={revealWhenExpanded}>FinOps</span>
           </NavLink>
         )}
         {canViewFinance(user) && (
@@ -122,7 +122,10 @@ export function Sidebar() {
             {name !== user.email && <span className="truncate text-sm/tight text-gray-500">{user.email}</span>}
           </span>
           <span className={twMerge('hidden pr-1 md:flex', revealWhenExpanded)}>
-            <ChevronIcon className="rotate-180 transition-[rotate] duration-200 group-aria-expanded/profile:rotate-0" />
+            <ChevronUpIcon
+              size={16}
+              className="rotate-180 transition-[rotate] duration-200 group-aria-expanded/profile:rotate-0"
+            />
           </span>
         </button>
       </div>

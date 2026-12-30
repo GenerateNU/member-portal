@@ -9,6 +9,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -177,13 +179,42 @@ func TestReimbursementNeedsReceipt(t *testing.T) {
 
 	receiptPath := requestPath(r.ID, fmt.Sprintf("/receipts/%d", r.Receipts[0].ID))
 	request(t, finance, http.MethodGet, receiptPath, "", http.StatusOK, nil)
+	if got := countStoredReceipts(t, r.ID); got != 1 {
+		t.Errorf("%d files stored after one accepted upload, want 1", got)
+	}
 	request(t, email, http.MethodDelete, receiptPath, "", http.StatusOK, &r)
 	if r.Status != "missing_receipt" || len(r.Receipts) != 0 {
 		t.Errorf("after deleting the only receipt = %+v, want missing_receipt", r)
 	}
+	if got := countStoredReceipts(t, r.ID); got != 0 {
+		t.Errorf("%d files stored after deleting the receipt, want 0", got)
+	}
 	uploadReceipt(t, email, r.ID, pngBytes)
+	if got := countStoredReceipts(t, r.ID); got != 1 {
+		t.Errorf("%d files in the request's folder after uploading again, want 1", got)
+	}
 	request(t, finance, http.MethodPut, requestPath(r.ID, "/status"), `{"status":"paid"}`, http.StatusOK, &r)
 	request(t, email, http.MethodDelete, requestPath(r.ID, fmt.Sprintf("/receipts/%d", r.Receipts[0].ID)), "", http.StatusConflict, nil)
+	if status := uploadReceipt(t, email, r.ID, pngBytes); status != http.StatusConflict {
+		t.Errorf("uploading to a paid request = %d, want 409", status)
+	}
+	if err := os.RemoveAll(receiptsDir); err != nil {
+		t.Fatal(err)
+	}
+	request(t, finance, http.MethodGet, requestPath(r.ID, fmt.Sprintf("/receipts/%d", r.Receipts[0].ID)), "", http.StatusNotFound, nil)
+}
+
+func countStoredReceipts(t *testing.T, requestID int64) int {
+	t.Helper()
+	var folderID string
+	if err := database.Pool.QueryRow(t.Context(), `SELECT drive_folder_id FROM finance_requests WHERE id = $1`, requestID).Scan(&folderID); err != nil {
+		t.Fatal(err)
+	}
+	files, err := os.ReadDir(filepath.Join(receiptsDir, folderID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(files)
 }
 
 func TestFinanceRequestsArePrivate(t *testing.T) {

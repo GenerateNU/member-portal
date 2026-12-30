@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { errorMessage, reviewFinanceRequestMutation, type FinanceRequestDetails } from '../api/client'
+import { SingleSelect } from '../SingleSelect'
 import { Button } from '../ui/Button'
-import { ErrorText, Field, Input, Select, Textarea } from '../ui/FormControls'
+import { ErrorText, Field, Input, Textarea } from '../ui/FormControls'
 import {
   centsFromDollars,
   dollarsFromCents,
@@ -35,13 +36,12 @@ export function ReviewForm({ request }: { request: FinanceRequestDetails }) {
     <form className="flex flex-col gap-4" onSubmit={submit}>
       <div className="flex flex-wrap gap-4">
         <Field label="Status">
-          <Select value={status} onChange={(e) => setStatus(e.target.value as RequestStatus)}>
-            {REVIEW_STATUSES[request.kind].map((s) => (
-              <option key={s} value={s}>
-                {REQUEST_STATUS_LABELS[s]}
-              </option>
-            ))}
-          </Select>
+          <SingleSelect
+            label="Status"
+            options={REVIEW_STATUSES[request.kind].map((s) => ({ value: s, label: REQUEST_STATUS_LABELS[s] }))}
+            value={status}
+            onChange={setStatus}
+          />
         </Field>
         <Field label="Final cost" hint="With shipping and tax. Counts against the budget.">
           <Input
@@ -55,7 +55,7 @@ export function ReviewForm({ request }: { request: FinanceRequestDetails }) {
           />
         </Field>
       </div>
-      <Field label={status === 'rejected' ? 'Note' : 'Note (optional)'} hint="The requester sees this.">
+      <Field label={status === 'rejected' ? 'Note' : 'Note (optional)'}>
         <Textarea
           rows={2}
           maxLength={1000}

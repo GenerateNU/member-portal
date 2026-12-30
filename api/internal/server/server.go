@@ -18,11 +18,12 @@ import (
 )
 
 type Deps struct {
-	Config config.Config
-	Store  *store.Store
-	Auth   auth.Authenticator
-	Portal *portal.Client
-	Slack  *slack.Client
+	Config       config.Config
+	Store        *store.Store
+	Auth         auth.Authenticator
+	Portal       *portal.Client
+	Slack        *slack.Client
+	ReceiptFiles handlers.ReceiptFiles
 }
 
 func New(deps Deps) (*fiber.App, huma.API) {
@@ -38,6 +39,7 @@ func New(deps Deps) (*fiber.App, huma.API) {
 		Store:            deps.Store,
 		Portal:           deps.Portal,
 		Slack:            deps.Slack,
+		ReceiptFiles:     deps.ReceiptFiles,
 		CapabilityLookup: capabilityLookup,
 	})
 	return app, api

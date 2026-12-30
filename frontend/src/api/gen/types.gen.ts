@@ -334,6 +334,10 @@ export type FinanceRequestDetails = {
     purchasedOn?: string;
     quantity?: number;
     receipts: Array<Receipt>;
+    /**
+     * The Google Drive folder. Absent until the first receipt.
+     */
+    receiptsFolderUrl?: string;
     requestedCents: number;
     requesterEmail: string;
     requesterId: number;
@@ -507,6 +511,10 @@ export type Receipt = {
     contentType: string;
     filename: string;
     id: number;
+    /**
+     * Google Drive's embeddable viewer. Absent when files are stored locally.
+     */
+    previewUrl?: string;
     sizeBytes: number;
     uploadedAt: string;
 };
@@ -880,6 +888,10 @@ export type FinanceRequestDetailsWritable = {
     purchasedOn?: string;
     quantity?: number;
     receipts: Array<Receipt>;
+    /**
+     * The Google Drive folder. Absent until the first receipt.
+     */
+    receiptsFolderUrl?: string;
     requestedCents: number;
     requesterEmail: string;
     requesterId: number;
@@ -1718,6 +1730,14 @@ export type UploadReceiptErrors = {
      * Internal Server Error
      */
     500: ErrorModel;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorModel;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorModel;
 };
 
 export type UploadReceiptError = UploadReceiptErrors[keyof UploadReceiptErrors];
@@ -1766,6 +1786,10 @@ export type DeleteReceiptErrors = {
      * Internal Server Error
      */
     500: ErrorModel;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorModel;
 };
 
 export type DeleteReceiptError = DeleteReceiptErrors[keyof DeleteReceiptErrors];
@@ -1810,6 +1834,14 @@ export type DownloadReceiptErrors = {
      * Internal Server Error
      */
     500: ErrorModel;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorModel;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorModel;
 };
 
 export type DownloadReceiptError = DownloadReceiptErrors[keyof DownloadReceiptErrors];

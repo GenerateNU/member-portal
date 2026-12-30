@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { createReimbursement, errorMessage, getNewRequestFormOptions } from '../api/client'
 import { BudgetSelect } from '../finance/BudgetSelect'
+import { ChosenReceiptPreviews } from '../finance/ChosenReceiptPreviews'
 import { rememberBudget, rememberedBudget } from '../finance/rememberedBudget'
 import { RECEIPT_FILE_TYPES, uploadReceipts } from '../finance/receiptFiles'
 import { centsFromDollars, showUpdatedRequest } from '../finance/requests'
@@ -73,9 +74,17 @@ export function NewReimbursement() {
 
   return (
     <Page>
-      <BackButton to="/requests" label="Back to requests" />
+      <BackButton to="/requests" label="Back to FinOps" />
       <Card>
-        <PageHeading>Request a reimbursement</PageHeading>
+        <div>
+          <PageHeading>New reimbursement</PageHeading>
+          <p className="text-gray-500">
+            Haven't bought it yet?{' '}
+            <Link to="/requests/new/order" replace className={textLinkClassName}>
+              Request an order
+            </Link>
+          </p>
+        </div>
         {!state.user.profile && (
           <Notice>
             <a className={textLinkClassName} href={state.config.portalUrl}>
@@ -113,7 +122,7 @@ export function NewReimbursement() {
             </Field>
           </div>
           <Field label="Budget">
-            <BudgetSelect budgets={budgets} value={budgetId} onChange={(e) => setChosenBudgetId(e.target.value)} />
+            <BudgetSelect budgets={budgets} value={budgetId} onChange={setChosenBudgetId} />
           </Field>
           {asksForPreApproval && (
             <label className="flex items-start gap-2.5">
@@ -143,11 +152,13 @@ export function NewReimbursement() {
           >
             <Input
               type="file"
+              className="file:mr-3 file:border file:border-ink file:px-2.5 file:py-1 file:font-mono file:text-[0.8125rem] file:font-bold hover:file:border-blue hover:file:bg-blue hover:file:text-white"
               accept={RECEIPT_FILE_TYPES}
               multiple
               onChange={(e) => setReceipts([...(e.target.files ?? [])])}
             />
           </Field>
+          <ChosenReceiptPreviews files={receipts} />
           <div>
             <Button type="submit" busy={create.isPending} disabled={!options.data}>
               Submit reimbursement

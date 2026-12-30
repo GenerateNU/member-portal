@@ -16,7 +16,7 @@ import { RequestStatusChip } from './RequestStatusChip'
 
 export type RequestFilters = Omit<NonNullable<ListFinanceRequestsData['query']>, 'before' | 'limit'>
 
-const rowClassName = 'flex items-start gap-4 border-b border-gray-200 px-2 py-3'
+const rowClassName = 'flex flex-col gap-2 border-b border-gray-200 px-2 py-3 sm:flex-row sm:items-start sm:gap-4'
 
 export function FinanceRequestList({
   filters,
@@ -57,15 +57,12 @@ export function FinanceRequestList({
           <li key={r.id}>
             <Link to={`/requests/${r.id}`} className={`${rowClassName} hover:bg-gray-100`}>
               <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
-                <span className="truncate font-semibold">{r.description}</span>
+                <span className="line-clamp-2 font-semibold break-words">{r.description}</span>
                 <span className="text-sm/[1.3] text-gray-500">
-                  {r.number}
-                  {showRequester && ` · ${r.requesterName}`}
-                  {r.vendor && ` · ${r.vendor}`}
-                  {` · ${r.budget.team} ${r.budget.lineItem} · ${new Date(r.createdAt).toLocaleDateString()}`}
+                  {showRequester ? r.requesterName : new Date(r.createdAt).toLocaleDateString()} · {r.budget.team}
                 </span>
               </span>
-              <span className="flex flex-none flex-col items-end gap-1.5">
+              <span className="flex flex-none items-center justify-between gap-1.5 sm:flex-col sm:items-end">
                 <span className="font-mono text-sm leading-none font-bold">{requestAmount(r)}</span>
                 <RequestStatusChip status={r.status} />
               </span>
@@ -82,7 +79,7 @@ export function FinanceRequestList({
           </Button>
         </ErrorText>
       )}
-      <div ref={listEndRef} aria-hidden="true" />
+      <div ref={listEndRef} className="-mt-4" aria-hidden="true" />
     </>
   )
 }

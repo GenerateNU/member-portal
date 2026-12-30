@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { createOrderMutation, errorMessage, getNewRequestFormOptions } from '../api/client'
 import { BudgetSelect } from '../finance/BudgetSelect'
 import { rememberBudget, rememberedBudget } from '../finance/rememberedBudget'
@@ -13,6 +13,7 @@ import { ErrorText, Field, Input } from '../ui/FormControls'
 import { PageHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
+import { textLinkClassName } from '../ui/sharedClassNames'
 
 export function NewOrder() {
   const navigate = useNavigate()
@@ -54,9 +55,17 @@ export function NewOrder() {
 
   return (
     <Page>
-      <BackButton to="/requests" label="Back to requests" />
+      <BackButton to="/requests" label="Back to FinOps" />
       <Card>
-        <PageHeading>Request an order</PageHeading>
+        <div>
+          <PageHeading>New order</PageHeading>
+          <p className="text-gray-500">
+            Already paid for it?{' '}
+            <Link to="/requests/new/reimbursement" replace className={textLinkClassName}>
+              Request a reimbursement
+            </Link>
+          </p>
+        </div>
         {options.data?.orderNotice && <Notice className="whitespace-pre-line">{options.data.orderNotice}</Notice>}
         {options.error && <ErrorText>{errorMessage(options.error)}</ErrorText>}
         <form className="flex flex-col gap-4" onSubmit={submit}>
@@ -120,7 +129,7 @@ export function NewOrder() {
             </Field>
           </div>
           <Field label="Budget">
-            <BudgetSelect budgets={budgets} value={budgetId} onChange={(e) => setChosenBudgetId(e.target.value)} />
+            <BudgetSelect budgets={budgets} value={budgetId} onChange={setChosenBudgetId} />
           </Field>
           <div className="flex items-center gap-4">
             <Button type="submit" busy={create.isPending} disabled={!options.data}>
