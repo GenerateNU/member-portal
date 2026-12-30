@@ -1,6 +1,7 @@
 package finance
 
 import (
+	"fmt"
 	"slices"
 	"time"
 	_ "time/tzdata"
@@ -71,6 +72,10 @@ func (k Kind) InitialStatus() Status {
 		return PendingReview
 	}
 	return MissingReceipt
+}
+
+func FormatDollars(cents int64) string {
+	return fmt.Sprintf("%d.%02d", cents/100, cents%100)
 }
 
 func TodayInBoston() string {

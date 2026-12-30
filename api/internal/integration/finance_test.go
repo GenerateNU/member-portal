@@ -3,11 +3,16 @@
 package integration
 
 import (
+	"encoding/csv"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
 )
 
 type financeRequest struct {
@@ -249,6 +254,8 @@ func TestFinanceRequestsArePrivate(t *testing.T) {
 	request(t, other, http.MethodPost, requestPath(order.ID, "/cancel"), "", http.StatusNotFound, nil)
 	request(t, other, http.MethodGet, "/api/finance/requests?scope=orders", "", http.StatusForbidden, nil)
 	request(t, other, http.MethodGet, "/api/finance/requests?scope=all", "", http.StatusForbidden, nil)
+	request(t, other, http.MethodGet, "/api/finance/requests.csv", "", http.StatusForbidden, nil)
+	request(t, other, http.MethodGet, "/api/finance/request-count", "", http.StatusForbidden, nil)
 	request(t, other, http.MethodGet, "/api/finance/budgets", "", http.StatusForbidden, nil)
 
 	request(t, adminEmail, http.MethodPut, userPath(otherID, "/capabilities/request_funds"), `{"modifiers":["view_all_orders"]}`, http.StatusOK, nil)
@@ -307,6 +314,41 @@ func TestBudgetCodesAreUnique(t *testing.T) {
 	request(t, finance, http.MethodPut, fmt.Sprintf("/api/finance/budgets/%d", b.ID), body, http.StatusConflict, nil)
 }
 
+func TestExportFinanceRequestsAsCSV(t *testing.T) {
+	finance := signInFinanceReviewer(t)
+	b := createBudget(t, "TEST-EXPORT")
+	email := "export-requester@generatenu.test"
+	signInWithProfile(t, email, "000000077")
+	var order, reimbursement financeRequest
+	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com/driver"), http.StatusCreated, &order)
+	request(t, email, http.MethodPost, "/api/finance/reimbursements", reimbursementBody(b.ID, "2026-01-15"), http.StatusCreated, &reimbursement)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/finance/requests.csv?q=TEST-EXPORT", nil)
+	req.Header.Set("Authorization", "Bearer "+finance)
+	res, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	exported, err := csv.NewReader(res.Body).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(exported) != 3 {
+		t.Fatalf("exported %d lines, want a heading and 2 requests", len(exported))
+	}
+	for i, want := range []map[string]string{
+		{"Member portal link": memberPortalURL + fmt.Sprintf("/requests/%d", reimbursement.ID), "Vendor": "", "Quantity": "", "Unit cost": "", "Requested": "50.00", "Final": "", "Purchased on": "2026-01-15", "Archived": ""},
+		{"Member portal link": memberPortalURL + fmt.Sprintf("/requests/%d", order.ID), "Vendor": "Pololu", "Quantity": "4", "Unit cost": "12.50", "Requested": "50.00", "Final": "", "Purchased on": "", "Archived": ""},
+	} {
+		for heading, cell := range want {
+			if got := exported[i+1][slices.Index(exported[0], heading)]; got != cell {
+				t.Errorf("%s: %s = %q, want %q", want["Member portal link"], heading, got, cell)
+			}
+		}
+	}
+}
+
 func TestFinanceSettings(t *testing.T) {
 	finance := signInFinanceReviewer(t)
 	request(t, finance, http.MethodPut, "/api/finance/settings",
@@ -321,6 +363,43 @@ func TestFinanceSettings(t *testing.T) {
 	if options.OrderNotice != "Orders go out on Fridays" {
 		t.Errorf("orderNotice = %q", options.OrderNotice)
 	}
+}
+
+func TestCountingFinanceRequestsStopsAtLimit(t *testing.T) {
+	const email = "count@generatenu.test"
+	signIn(t, email)
+	finance := signInFinanceReviewer(t)
+	b := createBudget(t, "TEST-COUNT")
+	var order financeRequest
+	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com"), http.StatusCreated, &order)
+
+	type requestCount struct {
+		Count int
+		More  bool
+	}
+	checkCount := func(status string, want requestCount) {
+		t.Helper()
+		var got requestCount
+		request(t, finance, http.MethodGet, "/api/finance/request-count?kind=order&q=TEST-COUNT&status="+status, "", http.StatusOK, &got)
+		if got != want {
+			t.Errorf("count of %s = %+v, want %+v", status, got, want)
+		}
+	}
+	addCopies := func(copies int) {
+		t.Helper()
+		if _, err := database.Pool.Exec(t.Context(), `
+			INSERT INTO finance_requests (kind, status, requester_id, budget_id, description, requested_cents, product_url, vendor, unit_cost_cents, quantity)
+			SELECT kind, status, requester_id, budget_id, description, requested_cents, product_url, vendor, unit_cost_cents, quantity
+			FROM finance_requests, generate_series(1, $2) WHERE id = $1`, order.ID, copies); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkCount("approved", requestCount{})
+	checkCount("pending_review", requestCount{Count: 1})
+	addCopies(98)
+	checkCount("pending_review", requestCount{Count: 99})
+	addCopies(1)
+	checkCount("pending_review", requestCount{Count: 99, More: true})
 }
 
 func TestFinishedRequestsAreArchivedNotDeleted(t *testing.T) {

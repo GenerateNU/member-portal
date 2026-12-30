@@ -1,10 +1,15 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
+	"encoding/csv"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -71,6 +76,23 @@ func (h *handlers) registerFinanceRequests(api huma.API) {
 		Tags:        []string{"Finance"},
 	}, capability.RequestFunds, capability.FinanceDashboard), h.listFinanceRequests)
 
+	huma.Register(api, middleware.WithCapability(huma.Operation{
+		OperationID: "count-finance-requests",
+		Method:      http.MethodGet,
+		Path:        "/api/finance/request-count",
+		Summary:     "How many orders and reimbursements match, up to a limit",
+		Tags:        []string{"Finance"},
+	}, capability.FinanceDashboard), h.countFinanceRequests)
+
+	huma.Register(api, middleware.WithCapability(huma.Operation{
+		OperationID: "export-finance-requests",
+		Method:      http.MethodGet,
+		Path:        "/api/finance/requests.csv",
+		Summary:     "Every matching order and reimbursement as CSV",
+		Tags:        []string{"Finance"},
+		Responses:   binaryResponse("text/csv"),
+	}, capability.FinanceDashboard), h.exportFinanceRequests)
+
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "get-finance-request",
 		Method:      http.MethodGet,
@@ -108,6 +130,14 @@ func (h *handlers) registerFinanceRequests(api huma.API) {
 		Tags:        []string{"Finance"},
 		Errors:      []int{http.StatusNotFound, http.StatusConflict},
 	}, capability.FinanceDashboard.WithModifier(capability.ManageClaims)), h.setFinanceRequestArchived)
+}
+
+func binaryResponse(contentTypes ...string) map[string]*huma.Response {
+	content := map[string]*huma.MediaType{}
+	for _, contentType := range contentTypes {
+		content[contentType] = &huma.MediaType{Schema: &huma.Schema{Type: huma.TypeString, Format: "binary"}}
+	}
+	return map[string]*huma.Response{"200": {Description: "OK", Content: content}}
 }
 
 type FinanceRequestOutput struct{ Body store.FinanceRequestDetails }
@@ -241,8 +271,115 @@ func (h *handlers) listFinanceRequests(ctx context.Context, in *ListFinanceReque
 	return &FinanceRequestsOutput{Body: page}, nil
 }
 
+type FinanceRequestCount struct {
+	Count int  `json:"count"`
+	More  bool `json:"more" doc:"Counting stopped at count, and more requests match."`
+}
+
+type FinanceRequestCountOutput struct{ Body FinanceRequestCount }
+
+func (h *handlers) countFinanceRequests(ctx context.Context, in *struct{ FinanceRequestFilters }) (*FinanceRequestCountOutput, error) {
+	count, more, err := h.deps.Store.CountFinanceRequests(ctx, in.params())
+	if err != nil {
+		return nil, err
+	}
+	return &FinanceRequestCountOutput{Body: FinanceRequestCount{Count: count, More: more}}, nil
+}
+
 var orderViewers = []capability.Requirement{
 	capability.FinanceDashboard, capability.RequestFunds.WithModifier(capability.ViewAllOrders),
+}
+
+type FileOutput struct {
+	ContentType        string `header:"Content-Type"`
+	ContentDisposition string `header:"Content-Disposition"`
+	ContentTypeOptions string `header:"X-Content-Type-Options"`
+	Body               []byte
+}
+
+var exportedColumns = []struct {
+	heading string
+	cell    func(store.FinanceRequest) string
+}{
+	{"Type", func(r store.FinanceRequest) string { return string(r.Kind) }},
+	{"Status", func(r store.FinanceRequest) string { return string(r.Status) }},
+	{"Submitted", func(r store.FinanceRequest) string { return formatTimestamp(r.CreatedAt) }},
+	{"Requester", func(r store.FinanceRequest) string { return r.RequesterName }},
+	{"Email", func(r store.FinanceRequest) string { return r.RequesterEmail }},
+	{"Budget", func(r store.FinanceRequest) string { return r.Budget.Code }},
+	{"Branch", func(r store.FinanceRequest) string { return r.Budget.Branch }},
+	{"Team", func(r store.FinanceRequest) string { return r.Budget.Team }},
+	{"Line item", func(r store.FinanceRequest) string { return r.Budget.LineItem }},
+	{"Description", func(r store.FinanceRequest) string { return r.Description }},
+	{"Vendor", func(r store.FinanceRequest) string { return valueOrEmpty(r.Vendor) }},
+	{"Link", func(r store.FinanceRequest) string { return valueOrEmpty(r.ProductURL) }},
+	{"Quantity", func(r store.FinanceRequest) string { return formatOrEmpty(r.Quantity, formatQuantity) }},
+	{"Unit cost", func(r store.FinanceRequest) string { return formatOrEmpty(r.UnitCostCents, finance.FormatDollars) }},
+	{"Requested", func(r store.FinanceRequest) string { return finance.FormatDollars(r.RequestedCents) }},
+	{"Final", func(r store.FinanceRequest) string { return formatOrEmpty(r.FinalCents, finance.FormatDollars) }},
+	{"Purchased on", func(r store.FinanceRequest) string { return valueOrEmpty(r.PurchasedOn) }},
+	{"Archived", func(r store.FinanceRequest) string { return formatOrEmpty(r.ArchivedAt, formatTimestamp) }},
+}
+
+func formatTimestamp(timestamp time.Time) string { return timestamp.Format(time.RFC3339) }
+
+func formatQuantity(quantity int32) string { return strconv.Itoa(int(quantity)) }
+
+func (h *handlers) exportFinanceRequests(ctx context.Context, in *struct{ FinanceRequestFilters }) (*FileOutput, error) {
+	requests, _, err := h.deps.Store.ListFinanceRequests(ctx, in.params())
+	if err != nil {
+		return nil, err
+	}
+	var file bytes.Buffer
+	headings := []string{"Member portal link"}
+	for _, column := range exportedColumns {
+		headings = append(headings, column.heading)
+	}
+	csvRows := [][]string{headings}
+	for _, request := range requests {
+		cells := []string{h.memberPortalRequestURL(request.ID)}
+		for _, column := range exportedColumns {
+			cells = append(cells, escapeSpreadsheetFormula(column.cell(request)))
+		}
+		csvRows = append(csvRows, cells)
+	}
+	if err := csv.NewWriter(&file).WriteAll(csvRows); err != nil {
+		return nil, err
+	}
+	return &FileOutput{
+		ContentType:        "text/csv; charset=utf-8",
+		ContentDisposition: fmt.Sprintf(`attachment; filename="finance-requests-%s.csv"`, finance.TodayInBoston()),
+		ContentTypeOptions: "nosniff",
+		Body:               file.Bytes(),
+	}, nil
+}
+
+func (h *handlers) memberPortalRequestURL(requestID int64) string {
+	if h.deps.Config.MemberPortalURL == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s/requests/%d", h.deps.Config.MemberPortalURL, requestID)
+}
+
+func formatOrEmpty[T any](value *T, format func(T) string) string {
+	if value == nil {
+		return ""
+	}
+	return format(*value)
+}
+
+func valueOrEmpty(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func escapeSpreadsheetFormula(cell string) string {
+	if cell != "" && strings.ContainsRune("=+-@\t\r", rune(cell[0])) {
+		return "'" + cell
+	}
+	return cell
 }
 
 type FinanceRequestIDInput struct {

@@ -64,6 +64,7 @@ Members request orders and reimbursements at `/requests` (labelled FinOps in the
 - Orders and reimbursements share `finance_requests`; every status change and edit is kept in `finance_request_events`. Requesters can edit or cancel until finance decides. Money is stored in cents.
 - Orders and reimbursements are never deleted; a database trigger refuses it. Finance archives finished ones, which hides them from lists but keeps them in budget totals.
 - A budget's spent amount counts approved, ordered, arrived and paid requests.
+- CSV exports link each request to the member portal at `MEMBER_PORTAL_URL`; the link is blank while that is unset.
 
 ## Database
 
@@ -77,4 +78,4 @@ cd api/worker && bunx wrangler login && bunx wrangler secret put DATABASE_URL
 bun run deploy     # or deploy:api / deploy:web
 ```
 
-Production vars are in `api/worker/wrangler.jsonc`.
+Production vars are in `api/worker/wrangler.jsonc`. Set `MEMBER_PORTAL_URL` there to the address members open.

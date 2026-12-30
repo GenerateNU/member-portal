@@ -18,6 +18,7 @@ export class ApiContainer extends Container<Env> {
       PORTAL_API_URL: env.PORTAL_API_URL,
       PORTAL_URL: env.PORTAL_URL,
       ALWAYS_ADMIN_EMAILS: env.ALWAYS_ADMIN_EMAILS,
+      MEMBER_PORTAL_URL: env.MEMBER_PORTAL_URL,
     };
   }
 }
