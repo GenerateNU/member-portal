@@ -79,7 +79,85 @@ func requestPath(id int64, suffix string) string {
 	return fmt.Sprintf("/api/finance/requests/%d%s", id, suffix)
 }
 
-func TestRequesterEditsAwaitingRequest(t *testing.T) {
+func reviewBody(seen financeRequest, fields string) string {
+	if !strings.Contains(fields, `"finalCents"`) {
+		fields += `,"finalCents":null`
+	}
+	return fmt.Sprintf(`{%s,"lastSeenEventId":%d}`, fields, seen.Events[len(seen.Events)-1].ID)
+}
+
+func review(t *testing.T, email string, id int64, fields string, wantStatus int, out any) {
+	t.Helper()
+	var current financeRequest
+	request(t, email, http.MethodGet, requestPath(id, ""), "", http.StatusOK, &current)
+	request(t, email, http.MethodPut, requestPath(id, "/status"), reviewBody(current, fields), wantStatus, out)
+}
+
+func TestOrderFromRequestToArrival(t *testing.T) {
+	const email = "order@generatenu.test"
+	signIn(t, email)
+	finance := signInFinanceReviewer(t)
+	b := createBudget(t, "TEST-ORDER")
+
+	var order financeRequest
+	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://www.pololu.com/product/1"), http.StatusCreated, &order)
+	if order.Status != "pending_review" || order.RequestedCents != 5000 || order.Number != fmt.Sprintf("ORD-%d", order.ID) {
+		t.Fatalf("order = %+v, want ORD-%d pending review for 5000 cents", order, order.ID)
+	}
+	if got := budgetByCode(t, b.Code); got.PendingCents != 5000 || got.CommittedCents != 0 {
+		t.Errorf("budget before approval = %+v, want 5000 pending", got)
+	}
+
+	review(t, email, order.ID, `"status":"approved"`, http.StatusForbidden, nil)
+	review(t, finance, order.ID, `"status":"paid"`, http.StatusUnprocessableEntity, nil)
+	review(t, finance, order.ID, `"status":"rejected"`, http.StatusUnprocessableEntity, nil)
+	review(t, finance, order.ID, `"status":"ordered","finalCents":5712`, http.StatusOK, nil)
+	review(t, finance, order.ID, `"status":"arrived","finalCents":5712,"note":"On the shelf"`, http.StatusOK, nil)
+	request(t, email, http.MethodPost, requestPath(order.ID, "/cancel"), "", http.StatusConflict, nil)
+
+	request(t, email, http.MethodGet, requestPath(order.ID, ""), "", http.StatusOK, &order)
+	if order.Status != "arrived" || order.FinalCents == nil || *order.FinalCents != 5712 || len(order.Events) != 3 || order.Events[2].Note != "On the shelf" {
+		t.Errorf("order = %+v, want arrived at 5712 cents with three events", order)
+	}
+	if got := budgetByCode(t, b.Code); got.CommittedCents != 5712 || got.PendingCents != 0 {
+		t.Errorf("budget after arrival = %+v, want 5712 committed", got)
+	}
+}
+
+func TestReviewClearsFinalCost(t *testing.T) {
+	const email = "clear-final-cost@generatenu.test"
+	signIn(t, email)
+	finance := signInFinanceReviewer(t)
+	b := createBudget(t, "TEST-CLEAR-COST")
+	var created, order financeRequest
+	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com"), http.StatusCreated, &created)
+	review(t, finance, created.ID, `"status":"approved","finalCents":500000`, http.StatusOK, nil)
+	review(t, finance, created.ID, `"status":"approved","finalCents":null`, http.StatusOK, &order)
+	if order.FinalCents != nil {
+		t.Errorf("final cost after clearing = %d, want none", *order.FinalCents)
+	}
+	if got := budgetByCode(t, b.Code); got.CommittedCents != 5000 {
+		t.Errorf("committed after clearing = %d, want the requested 5000", got.CommittedCents)
+	}
+}
+
+func TestReviewFromOutdatedPageIsRefused(t *testing.T) {
+	const email = "outdated-review@generatenu.test"
+	signIn(t, email)
+	finance := signInFinanceReviewer(t)
+	b := createBudget(t, "TEST-OUTDATED")
+	var seen, order financeRequest
+	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com"), http.StatusCreated, &seen)
+	statusPath := requestPath(seen.ID, "/status")
+	request(t, finance, http.MethodPut, statusPath, reviewBody(seen, `"status":"rejected","note":"Too expensive"`), http.StatusOK, nil)
+	request(t, finance, http.MethodPut, statusPath, reviewBody(seen, `"status":"approved"`), http.StatusConflict, nil)
+	request(t, email, http.MethodGet, requestPath(seen.ID, ""), "", http.StatusOK, &order)
+	if order.Status != "rejected" {
+		t.Errorf("status = %s, want rejected", order.Status)
+	}
+}
+
+func TestRequesterEditsUntilApproval(t *testing.T) {
 	const email, other = "edit@generatenu.test", "edit-other@generatenu.test"
 	signInWithProfile(t, email, "001234569")
 	signIn(t, other)
@@ -118,6 +196,10 @@ func TestRequesterEditsAwaitingRequest(t *testing.T) {
 		t.Errorf("editing an order on its closed budget left %d events, want %d", len(order.Events), eventCount+1)
 	}
 
+	request(t, finance, http.MethodPut, requestPath(order.ID, "/status"), reviewBody(seen, `"status":"approved"`), http.StatusConflict, nil)
+	review(t, finance, order.ID, `"status":"approved"`, http.StatusOK, nil)
+	request(t, email, http.MethodPut, orderPath, edited, http.StatusConflict, nil)
+
 	request(t, email, http.MethodPost, "/api/finance/reimbursements", reimbursementBody(b.ID, "2026-01-02"), http.StatusCreated, &reimbursement)
 	reimbursementPath := fmt.Sprintf("/api/finance/reimbursements/%d", reimbursement.ID)
 	request(t, email, http.MethodPut, reimbursementPath, reimbursementBody(b.ID, "2999-01-01"), http.StatusUnprocessableEntity, nil)
@@ -132,8 +214,9 @@ func TestRequesterEditsAwaitingRequest(t *testing.T) {
 	}
 }
 
-func TestReimbursementNeedsProfileAndPastDate(t *testing.T) {
+func TestReimbursementNeedsReceipt(t *testing.T) {
 	const email = "reimbursement@generatenu.test"
+	finance := signInFinanceReviewer(t)
 	signIn(t, email)
 	b := createBudget(t, "TEST-REIMBURSEMENT")
 	request(t, email, http.MethodPost, "/api/finance/reimbursements", reimbursementBody(b.ID, "2026-01-02"), http.StatusUnprocessableEntity, nil)
@@ -145,6 +228,7 @@ func TestReimbursementNeedsProfileAndPastDate(t *testing.T) {
 	if r.Status != "missing_receipt" || r.Voucher == nil || r.Voucher.PayeeNUID != "007654321" || r.Voucher.IndexCode != "390255" {
 		t.Fatalf("reimbursement = %+v, want missing_receipt with voucher details", r)
 	}
+	review(t, finance, r.ID, `"status":"approved"`, http.StatusConflict, nil)
 }
 
 func TestFinanceRequestsArePrivate(t *testing.T) {
@@ -182,10 +266,11 @@ func TestFinanceRequestsArePrivate(t *testing.T) {
 	}
 }
 
-func TestRequesterCancelsRequest(t *testing.T) {
+func TestNobodyReviewsTheirOwnRequest(t *testing.T) {
 	finance := signInFinanceReviewer(t)
 	var order financeRequest
 	request(t, finance, http.MethodPost, "/api/finance/orders", orderBody(createBudget(t, "TEST-SELF").ID, "https://example.com"), http.StatusCreated, &order)
+	review(t, finance, order.ID, `"status":"approved"`, http.StatusForbidden, nil)
 	request(t, finance, http.MethodPost, requestPath(order.ID, "/cancel"), "", http.StatusOK, &order)
 	if order.Status != "cancelled" {
 		t.Errorf("status = %s, want cancelled", order.Status)
@@ -229,6 +314,50 @@ func TestFinanceSettings(t *testing.T) {
 	request(t, finance, http.MethodGet, "/api/finance/new-request-form", "", http.StatusOK, &options)
 	if options.OrderNotice != "Orders go out on Fridays" {
 		t.Errorf("orderNotice = %q", options.OrderNotice)
+	}
+}
+
+func TestFinishedRequestsAreArchivedNotDeleted(t *testing.T) {
+	const email = "archive@generatenu.test"
+	signIn(t, email)
+	finance := signInFinanceReviewer(t)
+	b := createBudget(t, "TEST-ARCHIVE")
+	var order financeRequest
+	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com"), http.StatusCreated, &order)
+	archivedPath := requestPath(order.ID, "/archived")
+	request(t, finance, http.MethodPut, archivedPath, `{"archived":true}`, http.StatusConflict, nil)
+	review(t, finance, order.ID, `"status":"arrived"`, http.StatusOK, nil)
+	request(t, email, http.MethodPut, archivedPath, `{"archived":true}`, http.StatusForbidden, nil)
+	request(t, finance, http.MethodPut, archivedPath, `{"archived":true}`, http.StatusOK, &order)
+	review(t, finance, order.ID, `"status":"approved"`, http.StatusConflict, nil)
+
+	countListed := func(query string) int {
+		t.Helper()
+		var page struct{ Requests []financeRequest }
+		request(t, email, http.MethodGet, "/api/finance/requests"+query, "", http.StatusOK, &page)
+		return len(page.Requests)
+	}
+	for query, want := range map[string]int{"": 0, "?archived=only": 1, "?archived=include": 1} {
+		if got := countListed(query); got != want {
+			t.Errorf("archived order listed %d times with %q, want %d", got, query, want)
+		}
+	}
+	if got := budgetByCode(t, b.Code); got.CommittedCents != 5000 {
+		t.Errorf("committed after archiving = %d, want 5000", got.CommittedCents)
+	}
+
+	request(t, finance, http.MethodPut, archivedPath, `{"archived":false}`, http.StatusOK, &order)
+	if countListed("") != 1 || countListed("?archived=only") != 0 {
+		t.Error("restored order is still treated as archived")
+	}
+	if last := order.Events[len(order.Events)-1]; last.Action != "restored" || last.Status != "arrived" {
+		t.Errorf("last event = %+v, want restored while arrived", last)
+	}
+
+	for _, statement := range []string{"DELETE FROM finance_requests", "TRUNCATE finance_requests CASCADE"} {
+		if _, err := database.Pool.Exec(t.Context(), statement); err == nil || !strings.Contains(err.Error(), "never deleted") {
+			t.Errorf("%s = %v, want refusal", statement, err)
+		}
 	}
 }
 

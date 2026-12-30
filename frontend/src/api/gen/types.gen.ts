@@ -540,6 +540,26 @@ export type ReimbursementFields = {
     totalCents: number;
 };
 
+export type ReviewFinanceRequestInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * What it really cost. null: not recorded, which clears any recorded amount.
+     */
+    finalCents: number | null;
+    /**
+     * The newest event the reviewer was shown. The review is refused if the request has changed since.
+     */
+    lastSeenEventId: number;
+    /**
+     * Shown to the requester.
+     */
+    note?: string;
+    status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
+};
+
 export type RoleInputBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -557,6 +577,14 @@ export type SetCapabilityInputBody = {
      * The modifiers of the capability the user should hold. Empty for the capability alone.
      */
     modifiers: Array<'view_all_orders' | 'manage_budgets' | 'manage_claims'>;
+};
+
+export type SetFinanceRequestArchivedInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    archived: boolean;
 };
 
 export type SetTeamInputBody = {
@@ -976,6 +1004,22 @@ export type ReimbursementFieldsWritable = {
     totalCents: number;
 };
 
+export type ReviewFinanceRequestInputBodyWritable = {
+    /**
+     * What it really cost. null: not recorded, which clears any recorded amount.
+     */
+    finalCents: number | null;
+    /**
+     * The newest event the reviewer was shown. The review is refused if the request has changed since.
+     */
+    lastSeenEventId: number;
+    /**
+     * Shown to the requester.
+     */
+    note?: string;
+    status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
+};
+
 export type RoleInputBodyWritable = {
     role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
 };
@@ -985,6 +1029,10 @@ export type SetCapabilityInputBodyWritable = {
      * The modifiers of the capability the user should hold. Empty for the capability alone.
      */
     modifiers: Array<'view_all_orders' | 'manage_budgets' | 'manage_claims'>;
+};
+
+export type SetFinanceRequestArchivedInputBodyWritable = {
+    archived: boolean;
 };
 
 export type SetTeamInputBodyWritable = {
@@ -1602,6 +1650,53 @@ export type GetFinanceRequestResponses = {
 
 export type GetFinanceRequestResponse = GetFinanceRequestResponses[keyof GetFinanceRequestResponses];
 
+export type SetFinanceRequestArchivedData = {
+    body: SetFinanceRequestArchivedInputBodyWritable;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/archived';
+};
+
+export type SetFinanceRequestArchivedErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type SetFinanceRequestArchivedError = SetFinanceRequestArchivedErrors[keyof SetFinanceRequestArchivedErrors];
+
+export type SetFinanceRequestArchivedResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type SetFinanceRequestArchivedResponse = SetFinanceRequestArchivedResponses[keyof SetFinanceRequestArchivedResponses];
+
 export type CancelFinanceRequestData = {
     body?: never;
     path: {
@@ -1648,6 +1743,53 @@ export type CancelFinanceRequestResponses = {
 };
 
 export type CancelFinanceRequestResponse = CancelFinanceRequestResponses[keyof CancelFinanceRequestResponses];
+
+export type ReviewFinanceRequestData = {
+    body: ReviewFinanceRequestInputBodyWritable;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/status';
+};
+
+export type ReviewFinanceRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ReviewFinanceRequestError = ReviewFinanceRequestErrors[keyof ReviewFinanceRequestErrors];
+
+export type ReviewFinanceRequestResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type ReviewFinanceRequestResponse = ReviewFinanceRequestResponses[keyof ReviewFinanceRequestResponses];
 
 export type GetFinanceSettingsData = {
     body?: never;
