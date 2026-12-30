@@ -7,6 +7,7 @@ import {
 } from '../api/client'
 import { formatDate, formatDateTime } from '../dates'
 import { CopyRequestLinkButton } from '../finance/CopyRequestLinkButton'
+import { ProductPreview } from '../finance/ProductPreview'
 import {
   budgetLabel,
   formatCents,
@@ -86,6 +87,9 @@ export function FinanceRequestDetails() {
         </div>
         <RequestTracker request={request} />
         <RequestFacts request={request} />
+        {request.productUrl && (
+          <ProductPreview key={request.productUrl} requestId={request.id} productUrl={request.productUrl} />
+        )}
         <div className="flex flex-wrap gap-2 empty:hidden">
           {isRequester && isAwaitingReview(request.status) && <CancelButton requestId={request.id} />}
         </div>
