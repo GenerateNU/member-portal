@@ -28,6 +28,7 @@ import { SkeletonGroup, SkeletonLine } from '../Skeleton'
 import { BackButton } from '../ui/BackButton'
 import { Button } from '../ui/Button'
 import { ErrorMessage } from '../ui/ErrorMessage'
+import { buttonClassName } from '../ui/buttonClassName'
 import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
 import { PageHeading, SectionHeading } from '../ui/Heading'
@@ -118,6 +119,15 @@ export function FinanceRequestDetails() {
           <ProductPreview key={request.productUrl} requestId={request.id} productUrl={request.productUrl} />
         )}
         <div className="flex flex-wrap gap-2 empty:hidden">
+          {request.kind === 'reimbursement' && canViewFinance(me) && (
+            <Link
+              to={`/requests/${request.id}/voucher`}
+              state={{ openedFromPath }}
+              className={buttonClassName({ variant: 'secondary' })}
+            >
+              Voucher
+            </Link>
+          )}
           {isRequester && isAwaitingReview(request.status) && <CancelButton requestId={request.id} />}
           {canManageClaims && isFinished(request.status) && (
             <ArchiveButton requestId={request.id} isArchived={isArchived} />
