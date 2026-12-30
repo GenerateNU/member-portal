@@ -1,6 +1,6 @@
 # Member Portal
 
-React + Vite frontend, Go API (Huma on Fiber), Postgres. Deploys to Cloudflare Workers. Sign-in uses Generate portal (portal.generatenu.com) accounts.
+React + Vite frontend, Go API (Huma on Fiber), Postgres (local in development, [Neon](https://neon.com) in production). Deploys to Cloudflare Workers. Sign-in uses Generate portal (portal.generatenu.com) accounts.
 
 ```
 api/        Go API; worker/ fronts it as a Cloudflare Container
@@ -19,7 +19,7 @@ bun install
 bun run dev        # API on :8080 + Vite on :5173 (or dev:api / dev:web)
 ```
 
-The first run creates `.env` from `.env.example` with `TEST_MODE=true`, which skips auth (every request is `dev@generatenu.test`), seeds sample users, and runs an embedded Postgres in `api/.devdata` when `DATABASE_URL` is empty. Delete `api/.devdata` to reset it. Set `TEST_MODE=false` and a `DATABASE_URL` to test real sign-in.
+The first run creates `.env` from `.env.example` with `TEST_MODE=true`, which skips auth (every request is `dev@generatenu.test`), and seeds sample users. While `DATABASE_URL` is empty, the API runs an embedded Postgres in `api/.devdata`; delete that folder to reset it. No Neon or Supabase account is needed. Set `TEST_MODE=false` to test real sign-in, which needs the portal values from `.env.example`.
 
 In test mode, the floating **Dev** button switches between accounts with different roles and capabilities, and shows the signed-out, expired, loading and error screens. It is left out of production builds. The code lives in `frontend/src/devtools` and `api/internal/devtools`; the latter's package comment says how to remove it.
 
@@ -37,7 +37,7 @@ cd api && go test ./...
 
 ## Auth and access
 
-The frontend signs in against the portal's Supabase project and sends the access token as a bearer token. The API verifies it against the project's JWKS. Wrap a route in `middleware.WithAuth(...)` and read the caller with `auth.UserFromContext(ctx)`.
+Accounts belong to the Generate portal, which uses Supabase for sign-in; none of our data is stored there. The frontend signs in against that project and sends the access token as a bearer token. The API verifies it against the project's JWKS. Wrap a route in `middleware.WithAuth(...)` and read the caller with `auth.UserFromContext(ctx)`.
 
 Access is granted per user as capabilities (e.g. `finance_dashboard`) with optional modifiers (e.g. `manage_claims`), which only count while the capability is held. Portal roles are ignored.
 
@@ -55,7 +55,7 @@ Access is granted per user as capabilities (e.g. `finance_dashboard`) with optio
 
 ## Database
 
-Goose migrations live in `api/internal/db/migrations`. Locally they run when the API starts. In production they run as a deploy step (`bun run migrate:production`, part of `deploy:api`) before the new image ships, so a migration must work with the code that is already live.
+Goose migrations live in `api/internal/db/migrations`. Locally they run when the API starts. Production is a Neon database; use its direct connection string, not the `-pooler` one. There they run as a deploy step (`bun run migrate:production`, part of `deploy:api`) before the new image ships, so a migration must work with the code that is already live.
 
 ## Deploy
 

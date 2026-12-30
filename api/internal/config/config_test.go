@@ -13,7 +13,8 @@ func TestValidate(t *testing.T) {
 	}{
 		{"test mode, no database", Config{AppEnv: "development", TestMode: true}, false},
 		{"database, no test mode", Config{AppEnv: "production", DatabaseURL: "postgres://x"}, false},
-		{"no database, no test mode", Config{AppEnv: "development"}, true},
+		{"no database in development", Config{AppEnv: "development"}, false},
+		{"no database in production", Config{AppEnv: "production"}, true},
 		{"test mode in production", Config{AppEnv: "production", TestMode: true, DatabaseURL: "postgres://x"}, true},
 	}
 	for _, c := range cases {
@@ -25,17 +26,20 @@ func TestValidate(t *testing.T) {
 			t.Errorf("%s: err = %v, wantErr %v", c.name, err, c.wantErr)
 		}
 	}
-	if !(Config{TestMode: true}).UseLocalDB() || (Config{TestMode: true, DatabaseURL: "x"}).UseLocalDB() {
-		t.Error("UseLocalDB should be true only in test mode without DATABASE_URL")
+	if !(Config{}).UseLocalDB() || (Config{DatabaseURL: "x"}).UseLocalDB() || (Config{AppEnv: "production"}).UseLocalDB() {
+		t.Error("UseLocalDB should be true only outside production without DATABASE_URL")
 	}
 }
 
-func TestValidateNamesMissingPortalVariables(t *testing.T) {
-	err := Config{TestMode: true, SupabaseURL: "https://supabase.test"}.validate()
+func TestPortalVariablesAreRequiredOnlyForRealSignIn(t *testing.T) {
+	if err := (Config{TestMode: true}).validate(); err != nil {
+		t.Errorf("test mode without portal variables: %v", err)
+	}
+	err := Config{SupabaseURL: "https://supabase.test"}.validate()
 	if err == nil {
 		t.Fatal("expected an error")
 	}
-	want := "missing required environment variables: SUPABASE_PUBLISHABLE_KEY, PORTAL_API_URL, PORTAL_URL"
+	want := "SUPABASE_PUBLISHABLE_KEY, PORTAL_API_URL, PORTAL_URL"
 	if !strings.Contains(err.Error(), want) {
 		t.Errorf("err = %q, want %q", err, want)
 	}
