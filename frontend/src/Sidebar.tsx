@@ -1,4 +1,4 @@
-import { ChevronUpIcon, HouseIcon, LogOutIcon, UserIcon, UsersIcon } from 'lucide-react'
+import { ChevronUpIcon, HouseIcon, LogOutIcon, ReceiptIcon, UserIcon, UsersIcon } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import { twMerge } from 'tailwind-merge'
@@ -6,12 +6,13 @@ import { useAuth } from './useAuth'
 import { Avatar } from './Avatar'
 import { Brand } from './Brand'
 import { currentUserDisplayName } from './names'
+import { canRequestFunds } from './capabilities'
 import { usePopover } from './hooks/usePopover'
 import { Spinner } from './Skeleton'
 import { Chip } from './ui/Chip'
 
 const revealWhenExpanded =
-  'whitespace-nowrap md:opacity-0 md:transition-opacity md:duration-200 md:group-hover/sidebar:opacity-100 md:group-has-focus-visible/sidebar:opacity-100 md:group-data-open/sidebar:opacity-100'
+  'max-md:sr-only whitespace-nowrap md:opacity-0 md:transition-opacity md:duration-200 md:group-hover/sidebar:opacity-100 md:group-has-focus-visible/sidebar:opacity-100 md:group-data-open/sidebar:opacity-100'
 
 const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
   twMerge(
@@ -52,6 +53,12 @@ export function Sidebar() {
           <HouseIcon />
           <span className={revealWhenExpanded}>Home</span>
         </NavLink>
+        {canRequestFunds(user) && (
+          <NavLink to="/requests" title="FinOps" className={navLinkClassName}>
+            <ReceiptIcon />
+            <span className={revealWhenExpanded}>FinOps</span>
+          </NavLink>
+        )}
         {!user.expired && (
           <NavLink to="/members" title="Members" className={navLinkClassName}>
             <UsersIcon />

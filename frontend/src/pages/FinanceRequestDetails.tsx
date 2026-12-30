@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useParams } from 'react-router'
+import { useLocation, useParams } from 'react-router'
 import {
   cancelFinanceRequestMutation,
   getFinanceRequestOptions,
@@ -42,6 +42,8 @@ const EVENT_ACTION_LABELS: Record<Exclude<RequestEvent['action'], 'status'>, str
 export function FinanceRequestDetails() {
   const { state } = useAuth()
   const requestId = Number(useParams().requestId)
+  const location = useLocation()
+  const { openedFromPath } = (location.state ?? {}) as { openedFromPath?: string }
   const query = useQuery(getFinanceRequestOptions({ path: { requestId } }))
   if (state.status !== 'signed-in') return null
   const me = state.user
@@ -49,7 +51,7 @@ export function FinanceRequestDetails() {
   if (!query.data) {
     return (
       <Page>
-        <BackButton to="/" label="Back to home" />
+        <BackButton to="/requests" label="Back to FinOps" />
         <Card>
           {query.isError ? (
             <ErrorMessage role="alert" error={query.error} />
@@ -67,9 +69,11 @@ export function FinanceRequestDetails() {
   const request = query.data
   const isRequester = request.requesterId === me.id
 
+  const listPath = openedFromPath ?? '/requests'
+
   return (
     <Page>
-      <BackButton to="/" label="Back to home" />
+      <BackButton to={listPath} label="Back to FinOps" />
       {request.archivedAt && <Notice>Archived {formatDate(request.archivedAt)}.</Notice>}
       <Card>
         <div className="flex items-start justify-between gap-4">
