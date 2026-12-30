@@ -54,10 +54,6 @@ export function canManageUsers(user: CurrentUser) {
   )
 }
 
-export function canViewMembers(user: CurrentUser) {
-  return holdsAnyCapability(user, 'view_members') || canManageUsers(user)
-}
-
 export function canManageBranches(user: CurrentUser) {
   return holdsAnyCapability(user, 'access_admin', 'manage_branches')
 }

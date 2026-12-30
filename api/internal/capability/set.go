@@ -11,6 +11,11 @@ type Set struct{ held map[Capability][]Modifier }
 
 func HeldFromGrants(grants []Permission) Set {
 	s := Set{held: map[Capability][]Modifier{}}
+	for _, d := range List {
+		if d.Default {
+			s.held[d.Name] = []Modifier{}
+		}
+	}
 	for _, g := range grants {
 		if g.Modifier == "" && InList(g.Capability, "") {
 			if _, ok := s.held[g.Capability]; !ok {

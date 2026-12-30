@@ -5,7 +5,6 @@ import { useAuth } from './useAuth'
 import { Avatar } from './Avatar'
 import { Brand } from './Brand'
 import { currentUserDisplayName } from './names'
-import { canViewMembers } from './capabilities'
 import { usePopover } from './hooks/usePopover'
 import { Spinner } from './Skeleton'
 import { ChevronIcon, HomeIcon, LogOutIcon, UserIcon, UsersIcon } from './icons'
@@ -53,7 +52,7 @@ export function Sidebar() {
           <HomeIcon />
           <span className={revealWhenExpanded}>Home</span>
         </NavLink>
-        {canViewMembers(user) && (
+        {!user.expired && (
           <NavLink to="/members" title="Members" className={navLinkClassName}>
             <UsersIcon />
             <span className={revealWhenExpanded}>Members</span>

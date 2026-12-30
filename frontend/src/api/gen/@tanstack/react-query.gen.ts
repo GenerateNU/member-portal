@@ -151,7 +151,7 @@ export const listTeamsQueryKey = (options?: Options<ListTeamsData>) => createQue
 /**
  * Every team, newest semester first, then by name
  *
- * Requires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.
+ * Open to any account that hasn't expired.
  */
 export const listTeamsOptions = (options?: Options<ListTeamsData>) => queryOptions<ListTeamsResponse, ListTeamsError, ListTeamsResponse, ReturnType<typeof listTeamsQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -192,9 +192,7 @@ export const listUsersQueryKey = (options?: Options<ListUsersData>) => createQue
 /**
  * Users who have signed in, with their grants, a page at a time
  *
- * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.
- *
- * Requires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.
+ * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Open to any account that hasn't expired. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.
  */
 export const listUsersOptions = (options?: Options<ListUsersData>) => queryOptions<ListUsersResponse, ListUsersError, ListUsersResponse, ReturnType<typeof listUsersQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -243,9 +241,7 @@ export const listUsersInfiniteQueryKey = (options?: Options<ListUsersData>): Que
 /**
  * Users who have signed in, with their grants, a page at a time
  *
- * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.
- *
- * Requires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.
+ * Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Open to any account that hasn't expired. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.
  */
 export const listUsersInfiniteOptions = (options?: Options<ListUsersData>) => {
     const opts = infiniteQueryOptions<ListUsersResponse, ListUsersError, InfiniteData<ListUsersResponse>, QueryKey<Options<ListUsersData>>, number | Pick<QueryKey<Options<ListUsersData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
@@ -277,9 +273,7 @@ export const getUserQueryKey = (options: Options<GetUserData>) => createQueryKey
 /**
  * One user, with their grants and what they hold
  *
- * Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.
- *
- * Requires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.
+ * Open to any account that hasn't expired. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.
  */
 export const getUserOptions = (options: Options<GetUserData>) => queryOptions<GetUserResponse, GetUserError, GetUserResponse, ReturnType<typeof getUserQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

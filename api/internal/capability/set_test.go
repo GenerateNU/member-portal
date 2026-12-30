@@ -28,15 +28,6 @@ func TestHeldFromGrants(t *testing.T) {
 	}
 }
 
-func TestDefaultsNeedAGrant(t *testing.T) {
-	if HeldFromGrants(nil).Has(ViewMembers) {
-		t.Error("view_members must not be held without a grant, or it couldn't be revoked")
-	}
-	if !HeldFromGrants(Defaults()).Has(ViewMembers) {
-		t.Error("expected view_members among the defaults")
-	}
-}
-
 func TestModifierNeedsBase(t *testing.T) {
 	s := HeldFromGrants([]Permission{{FinanceDashboard, ManageClaims}})
 	if s.Has(FinanceDashboard.WithModifier(ManageClaims)) || s.Has(FinanceDashboard) {

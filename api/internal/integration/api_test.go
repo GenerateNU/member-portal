@@ -217,7 +217,7 @@ func TestAnyActiveMemberCanReadMembers(t *testing.T) {
 		caller, wantNUID string
 		wantSupabaseID   bool
 		wantGrants       int
-	}{{reader, "", false, 0}, {adminEmail, "001234567", true, 2}} {
+	}{{reader, "", false, 0}, {adminEmail, "001234567", true, 1}} {
 		var page struct{ Users []readUser }
 		request(t, c.caller, http.MethodGet, "/api/users?q=zebulon", "", http.StatusOK, &page)
 		if len(page.Users) != 1 {
@@ -231,14 +231,15 @@ func TestAnyActiveMemberCanReadMembers(t *testing.T) {
 					c.caller, u, targetID, c.wantNUID, c.wantSupabaseID, c.wantGrants)
 			}
 		}
-		if len(profile.Capabilities) != 2 {
-			t.Errorf("%s read capabilities %+v, want both", c.caller, profile.Capabilities)
+		if len(profile.Capabilities) != 1 {
+			t.Errorf("%s read capabilities %+v, want finance_dashboard", c.caller, profile.Capabilities)
 		}
 	}
 
 	request(t, adminEmail, http.MethodPut, userPath(readerID, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusOK, nil)
 	request(t, reader, http.MethodGet, "/api/users", "", http.StatusForbidden, nil)
 	request(t, reader, http.MethodGet, userPath(targetID, ""), "", http.StatusForbidden, nil)
+	request(t, reader, http.MethodGet, "/api/teams", "", http.StatusForbidden, nil)
 }
 
 func TestExpiredAccountsStayVisible(t *testing.T) {
@@ -257,28 +258,6 @@ func TestExpiredAccountsStayVisible(t *testing.T) {
 		}
 	}
 	request(t, reader, http.MethodGet, userPath(expiredID, ""), "", http.StatusOK, nil)
-}
-
-func TestDefaultCapabilityCanBeRevoked(t *testing.T) {
-	const email = "default-revoked@generatenu.test"
-	id := signIn(t, email).ID
-	grants := userPath(id, "/grants")
-	request(t, email, http.MethodGet, "/api/users", "", http.StatusOK, nil)
-
-	request(t, adminEmail, http.MethodDelete, grants+"?capability=view_members", "", http.StatusNoContent, nil)
-	// Signing in again must not bring it back.
-	if held := signIn(t, email).Capabilities; len(held) != 0 {
-		t.Errorf("capabilities after revoke = %+v, want none", held)
-	}
-	request(t, email, http.MethodGet, "/api/users", "", http.StatusForbidden, nil)
-	request(t, email, http.MethodGet, userPath(id, ""), "", http.StatusForbidden, nil)
-
-	request(t, adminEmail, http.MethodPut, grants, `{"capability":"edit_roles"}`, http.StatusOK, nil)
-	request(t, email, http.MethodGet, "/api/users", "", http.StatusOK, nil)
-	request(t, adminEmail, http.MethodDelete, grants+"?capability=edit_roles", "", http.StatusNoContent, nil)
-
-	request(t, adminEmail, http.MethodPut, grants, `{"capability":"view_members"}`, http.StatusOK, nil)
-	request(t, email, http.MethodGet, "/api/users", "", http.StatusOK, nil)
 }
 
 func TestAlwaysAdminsAreListedAsActive(t *testing.T) {
@@ -311,14 +290,14 @@ func TestGrantAndRevokeCapability(t *testing.T) {
 	request(t, adminEmail, http.MethodPut, grants, `{"capability":"finance_dashboard","modifier":"create_claims"}`, http.StatusOK, nil)
 
 	held := signIn(t, email).Capabilities
-	if fmt.Sprint(held) != "[{view_members []} {finance_dashboard [create_claims]}]" {
-		t.Fatalf("capabilities = %+v, want the default and finance_dashboard with create_claims", held)
+	if len(held) != 1 || held[0].Capability != "finance_dashboard" || len(held[0].Modifiers) != 1 || held[0].Modifiers[0] != "create_claims" {
+		t.Fatalf("capabilities = %+v, want finance_dashboard with create_claims", held)
 	}
 
 	request(t, adminEmail, http.MethodDelete, grants+"?capability=finance_dashboard", "", http.StatusNoContent, nil)
 	request(t, adminEmail, http.MethodDelete, grants+"?capability=finance_dashboard", "", http.StatusNotFound, nil)
-	if held := signIn(t, email).Capabilities; fmt.Sprint(held) != "[{view_members []}]" {
-		t.Errorf("capabilities after revoke = %+v, want only the default", held)
+	if held := signIn(t, email).Capabilities; len(held) != 0 {
+		t.Errorf("capabilities after revoke = %+v, want none", held)
 	}
 
 	var history struct {
@@ -329,8 +308,8 @@ func TestGrantAndRevokeCapability(t *testing.T) {
 	for _, event := range history.Events {
 		actions = append(actions, event.Action)
 	}
-	if got := strings.Join(actions, ","); got != "revoked,revoked,granted,granted,granted" {
-		t.Errorf("history = %s, want revoked,revoked,granted,granted and the default granted", got)
+	if got := strings.Join(actions, ","); got != "revoked,revoked,granted,granted" {
+		t.Errorf("history = %s, want revoked,revoked,granted,granted", got)
 	}
 }
 
@@ -342,8 +321,8 @@ func TestSetCapabilityReplacesModifiers(t *testing.T) {
 	for _, modifier := range []string{"create_claims", "manage_claims"} {
 		request(t, adminEmail, http.MethodPut, path, fmt.Sprintf(`{"modifiers":[%q]}`, modifier), http.StatusOK, nil)
 		held := signIn(t, email).Capabilities
-		if fmt.Sprint(held) != fmt.Sprintf("[{view_members []} {finance_dashboard [%s]}]", modifier) {
-			t.Fatalf("capabilities = %+v, want the default and finance_dashboard with only %s", held, modifier)
+		if len(held) != 1 || held[0].Capability != "finance_dashboard" || len(held[0].Modifiers) != 1 || held[0].Modifiers[0] != modifier {
+			t.Fatalf("capabilities = %+v, want finance_dashboard with only %s", held, modifier)
 		}
 	}
 
@@ -358,7 +337,7 @@ func TestSetCapabilityReplacesModifiers(t *testing.T) {
 	for _, event := range history.Events {
 		events = append(events, event.Actor.Kind+" "+event.Action+" "+event.Modifier)
 	}
-	want := "member granted manage_claims,member revoked create_claims,member granted create_claims,member granted ,system granted "
+	want := "member granted manage_claims,member revoked create_claims,member granted create_claims,member granted "
 	if got := strings.Join(events, ","); got != want {
 		t.Errorf("history = %q, want %q", got, want)
 	}
@@ -643,8 +622,8 @@ func TestExecutiveDirectorsAreAccessAdmins(t *testing.T) {
 	otherID := signIn(t, "other-executive@generatenu.test").ID
 	setRoleAndBranch(t, otherID, "executive_director", "games")
 	setRoleAndBranch(t, id, "executive_director", "")
-	if held := signIn(t, email).Capabilities; fmt.Sprint(held) != "[{access_admin []} {view_members []} {manage_branches []} {manage_teams []}]" {
-		t.Fatalf("capabilities = %+v, want access_admin, the default, manage_branches and manage_teams", held)
+	if held := signIn(t, email).Capabilities; fmt.Sprint(held) != "[{access_admin []} {manage_branches []} {manage_teams []}]" {
+		t.Fatalf("capabilities = %+v, want access_admin, manage_branches and manage_teams", held)
 	}
 	request(t, email, http.MethodPut, userPath(otherID, "/role"), `{"role":"executive_director"}`, http.StatusOK, nil)
 	request(t, email, http.MethodPut, userPath(otherID, "/expiry"), `{"expiresAt":null}`, http.StatusOK, nil)

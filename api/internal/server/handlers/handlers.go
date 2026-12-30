@@ -110,6 +110,20 @@ func (h *handlers) callerEditScope(ctx context.Context) (editScope, error) {
 
 const memberManagersNote = "Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty."
 
+const activeAccountNote = "Open to any account that hasn't expired."
+
+func (h *handlers) requireActiveAccount(ctx context.Context) error {
+	me, _ := auth.UserFromContext(ctx)
+	caller, err := h.userByID(ctx, me.ID)
+	if err != nil {
+		return err
+	}
+	if caller.Expired && !me.IsTestUser {
+		return huma.Error403Forbidden("your account has expired")
+	}
+	return nil
+}
+
 // requireRole checks that the caller ranks at least as high as minimum. access_admin counts as every role, and an
 // expired account as none.
 func (h *handlers) requireRole(ctx context.Context, minimum role.Role, message string) error {

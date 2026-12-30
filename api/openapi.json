@@ -81,7 +81,6 @@
         "additionalProperties": false,
         "properties": {
           "default": {
-            "description": "Granted to every account when it is created. It can be revoked like any other.",
             "type": "boolean"
           },
           "description": {
@@ -110,7 +109,6 @@
               "grant_any_capability",
               "edit_account_expiry",
               "edit_roles",
-              "view_members",
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
@@ -270,7 +268,7 @@
             "type": "string"
           },
           "capabilities": {
-            "description": "What the user may do: their grants, or nothing once the account has expired. A modifier is listed only while its capability is held.",
+            "description": "What the user may do: their grants plus defaults, or nothing once the account has expired. A modifier is listed only while its capability is held.",
             "items": {
               "$ref": "#/components/schemas/HeldCapability"
             },
@@ -458,7 +456,6 @@
               "grant_any_capability",
               "edit_account_expiry",
               "edit_roles",
-              "view_members",
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
@@ -517,7 +514,6 @@
               "grant_any_capability",
               "edit_account_expiry",
               "edit_roles",
-              "view_members",
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
@@ -585,7 +581,6 @@
               "grant_any_capability",
               "edit_account_expiry",
               "edit_roles",
-              "view_members",
               "edit_all_branches",
               "manage_branches",
               "manage_teams",
@@ -960,7 +955,7 @@
             "type": "string"
           },
           "capabilities": {
-            "description": "What the user holds right now: their grants, or nothing once the account has expired.",
+            "description": "What the user holds right now: their grants plus defaults, or nothing once the account has expired.",
             "items": {
               "$ref": "#/components/schemas/HeldCapability"
             },
@@ -1346,7 +1341,7 @@
     },
     "/api/teams": {
       "get": {
-        "description": "Requires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
+        "description": "Open to any account that hasn't expired.",
         "operationId": "list-teams",
         "responses": {
           "200": {
@@ -1491,7 +1486,7 @@
     },
     "/api/users": {
       "get": {
-        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.\n\nRequires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
+        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Open to any account that hasn't expired. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.",
         "operationId": "list-users",
         "parameters": [
           {
@@ -1609,7 +1604,7 @@
     },
     "/api/users/{userId}": {
       "get": {
-        "description": "Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.\n\nRequires the view_members capability or the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
+        "description": "Open to any account that hasn't expired. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.",
         "operationId": "get-user",
         "parameters": [
           {
@@ -1820,7 +1815,6 @@
                 "grant_any_capability",
                 "edit_account_expiry",
                 "edit_roles",
-                "view_members",
                 "edit_all_branches",
                 "manage_branches",
                 "manage_teams",
@@ -2153,7 +2147,6 @@
                 "grant_any_capability",
                 "edit_account_expiry",
                 "edit_roles",
-                "view_members",
                 "edit_all_branches",
                 "manage_branches",
                 "manage_teams",

@@ -18,7 +18,6 @@ const (
 	GrantAnyCapability Capability = "grant_any_capability"
 	EditAccountExpiry  Capability = "edit_account_expiry"
 	EditRoles          Capability = "edit_roles"
-	ViewMembers        Capability = "view_members"
 	EditAllBranches    Capability = "edit_all_branches"
 	ManageBranches     Capability = "manage_branches"
 	ManageTeams        Capability = "manage_teams"
@@ -38,7 +37,7 @@ type Definition struct {
 	Name        Capability           `json:"name"`
 	Description string               `json:"description"`
 	Modifiers   []ModifierDefinition `json:"modifiers" nullable:"false"`
-	Default     bool                 `json:"default" doc:"Granted to every account when it is created. It can be revoked like any other."`
+	Default     bool                 `json:"default"`
 
 	// Members are granted it when their role reaches this one, and can have it revoked like any other.
 	GrantedFromRole role.Role `json:"grantedFromRole,omitempty" doc:"Granted automatically on reaching this role, and removed on dropping below it. Absent if no role brings it."`
@@ -62,14 +61,8 @@ var List = []Definition{
 	},
 	{
 		Name:        EditRoles,
-		Description: "See members, and set their role from their profile.",
+		Description: "See members and set their role from their profile.",
 		Modifiers:   []ModifierDefinition{},
-	},
-	{
-		Name:        ViewMembers,
-		Description: "See members and their profiles.",
-		Modifiers:   []ModifierDefinition{},
-		Default:     true,
 	},
 	{
 		Name:        EditAllBranches,
@@ -98,21 +91,6 @@ var List = []Definition{
 	},
 }
 
-// Defaults are granted to an account when it is created. Accounts that already exist are not backfilled: as of
-// 2026-12-27, when view_members was added, nothing had been deployed. Once something is, a new default needs a
-// migration that grants it to them.
-func Defaults() []Permission {
-	var out []Permission
-	for _, d := range List {
-		if d.Default {
-			out = append(out, d.Name.Permission())
-		}
-	}
-	return out
-}
-
-// GrantedWithRole lists what a member is granted for having a role. Accounts that already hold a role are not backfilled:
-// as of 2026-12-27, when manage_branches and manage_teams were added, nothing had been deployed.
 func GrantedWithRole(r role.Role) []Permission {
 	var out []Permission
 	for _, d := range List {

@@ -22,28 +22,26 @@ var memberEditors = []capability.Requirement{
 	capability.ManageBranches, capability.ManageTeams,
 }
 
-// memberViewers includes the editors, so revoking view_members can't stop them finding the members they edit.
-var memberViewers = append([]capability.Requirement{capability.ViewMembers}, memberEditors...)
-
 func (h *handlers) registerUsers(api huma.API) {
-	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+	huma.Register(api, middleware.WithAuth(huma.Operation{
 		OperationID: "list-users",
 		Method:      http.MethodGet,
 		Path:        "/api/users",
 		Summary:     "Users who have signed in, with their grants, a page at a time",
-		Description: "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. " + memberManagersNote,
+		Description: "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. " + activeAccountNote + " " + memberManagersNote,
 		Tags:        []string{"Access"},
-	}, memberViewers...), h.listUsers)
+		Errors:      []int{http.StatusForbidden},
+	}), h.listUsers)
 
-	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+	huma.Register(api, middleware.WithAuth(huma.Operation{
 		OperationID: "get-user",
 		Method:      http.MethodGet,
 		Path:        "/api/users/{userId}",
 		Summary:     "One user, with their grants and what they hold",
-		Description: memberManagersNote,
+		Description: activeAccountNote + " " + memberManagersNote,
 		Tags:        []string{"Access"},
-		Errors:      []int{http.StatusNotFound},
-	}, memberViewers...), h.getUser)
+		Errors:      []int{http.StatusForbidden, http.StatusNotFound},
+	}), h.getUser)
 
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "set-account-expiry",
@@ -84,6 +82,9 @@ type UsersOutput struct {
 }
 
 func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOutput, error) {
+	if err := h.requireActiveAccount(ctx); err != nil {
+		return nil, err
+	}
 	held, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
 	if err != nil {
 		return nil, err
@@ -114,7 +115,7 @@ func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOut
 
 type UserWithCapabilities struct {
 	store.User
-	Capabilities []capability.Held `json:"capabilities" nullable:"false" doc:"What the user holds right now: their grants, or nothing once the account has expired."`
+	Capabilities []capability.Held `json:"capabilities" nullable:"false" doc:"What the user holds right now: their grants plus defaults, or nothing once the account has expired."`
 }
 
 type UserIDInput struct {
@@ -124,6 +125,9 @@ type UserIDInput struct {
 type UserWithCapabilitiesOutput struct{ Body UserWithCapabilities }
 
 func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapabilitiesOutput, error) {
+	if err := h.requireActiveAccount(ctx); err != nil {
+		return nil, err
+	}
 	held, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
 	if err != nil {
 		return nil, err

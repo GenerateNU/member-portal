@@ -25,21 +25,10 @@ func (s *Store) EnsureUser(ctx context.Context, supabaseID, email string) (int64
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		// Insert only when missing: ON CONFLICT on every request would burn an identity value each time.
-		// One statement, so no other request can see the account without its default capabilities.
 		err = s.pool.QueryRow(ctx,
-			`WITH ensured AS (
-				INSERT INTO users (supabase_id, email) VALUES ($1, NULLIF($2, ''))
-				ON CONFLICT (supabase_id) DO UPDATE SET email = EXCLUDED.email
-				RETURNING id
-			), added AS (
-				INSERT INTO capability_grants (user_id, capability, modifier, granted_by_kind)
-				SELECT ensured.id, d, '', $4 FROM ensured, unnest($3::text[]) AS d
-				ON CONFLICT DO NOTHING
-				RETURNING user_id, capability, modifier, granted_by_kind, granted_by
-			), logged AS (
-				`+logGranted+`
-			)
-			SELECT id FROM ensured`, supabaseID, email, defaultCapabilityNames(), ActorKindSystem,
+			`INSERT INTO users (supabase_id, email) VALUES ($1, NULLIF($2, ''))
+			 ON CONFLICT (supabase_id) DO UPDATE SET email = EXCLUDED.email
+			 RETURNING id`, supabaseID, email,
 		).Scan(&id)
 		return id, err
 	case err != nil:
@@ -48,14 +37,6 @@ func (s *Store) EnsureUser(ctx context.Context, supabaseID, email string) (int64
 		_, err = s.pool.Exec(ctx, `UPDATE users SET email = $2 WHERE id = $1`, id, email)
 	}
 	return id, err
-}
-
-func defaultCapabilityNames() []string {
-	var names []string
-	for _, p := range capability.Defaults() {
-		names = append(names, string(p.Capability))
-	}
-	return names
 }
 
 func (s *Store) SavePortalProfile(ctx context.Context, id int64, nuid, fullName string) error {
@@ -445,7 +426,7 @@ func (s *Store) SeedTestUsers(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		for _, g := range slices.Concat(capability.Defaults(), capability.GrantedWithRole(u.role), u.grants) {
+		for _, g := range slices.Concat(capability.GrantedWithRole(u.role), u.grants) {
 			if _, err := s.AddGrant(ctx, id, g.Capability, g.Modifier, ChangedBySystem); err != nil {
 				return err
 			}
