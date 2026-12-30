@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createBudget, createTeam, getAuthConfig, getFinanceSettings, getHealth, getMe, getNewRequestForm, getUser, grantCapability, listBranches, listBudgets, listCapabilities, listCapabilityHistory, listTeams, listUsers, type Options, revokeCapability, saveFinanceSettings, setAccountExpiry, setBranch, setCapability, setPreferredName, setRole, setTeam, updateBudget } from '../sdk.gen';
-import type { CreateBudgetData, CreateBudgetError, CreateBudgetResponse, CreateTeamData, CreateTeamError, CreateTeamResponse, GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetFinanceSettingsData, GetFinanceSettingsError, GetFinanceSettingsResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetNewRequestFormData, GetNewRequestFormError, GetNewRequestFormResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListBranchesData, ListBranchesError, ListBranchesResponse, ListBudgetsData, ListBudgetsError, ListBudgetsResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListTeamsData, ListTeamsError, ListTeamsResponse, ListUsersData, ListUsersError, ListUsersResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SaveFinanceSettingsData, SaveFinanceSettingsError, SaveFinanceSettingsResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetBranchData, SetBranchError, SetBranchResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse, SetTeamData, SetTeamError, SetTeamResponse, UpdateBudgetData, UpdateBudgetError, UpdateBudgetResponse } from '../types.gen';
+import { createBudget, createOrder, createReimbursement, createTeam, getAuthConfig, getFinanceRequest, getFinanceSettings, getHealth, getMe, getNewRequestForm, getUser, grantCapability, listBranches, listBudgets, listCapabilities, listCapabilityHistory, listTeams, listUsers, type Options, revokeCapability, saveFinanceSettings, setAccountExpiry, setBranch, setCapability, setPreferredName, setRole, setTeam, updateBudget } from '../sdk.gen';
+import type { CreateBudgetData, CreateBudgetError, CreateBudgetResponse, CreateOrderData, CreateOrderError, CreateOrderResponse, CreateReimbursementData, CreateReimbursementError, CreateReimbursementResponse, CreateTeamData, CreateTeamError, CreateTeamResponse, GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetFinanceRequestData, GetFinanceRequestError, GetFinanceRequestResponse, GetFinanceSettingsData, GetFinanceSettingsError, GetFinanceSettingsResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetNewRequestFormData, GetNewRequestFormError, GetNewRequestFormResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListBranchesData, ListBranchesError, ListBranchesResponse, ListBudgetsData, ListBudgetsError, ListBudgetsResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListTeamsData, ListTeamsError, ListTeamsResponse, ListUsersData, ListUsersError, ListUsersResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SaveFinanceSettingsData, SaveFinanceSettingsError, SaveFinanceSettingsResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetBranchData, SetBranchError, SetBranchResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse, SetTeamData, SetTeamError, SetTeamResponse, UpdateBudgetData, UpdateBudgetError, UpdateBudgetResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -169,6 +169,66 @@ export const getNewRequestFormOptions = (options?: Options<GetNewRequestFormData
         return data;
     },
     queryKey: getNewRequestFormQueryKey(options)
+});
+
+/**
+ * Request an order
+ *
+ * Requires the request_funds capability.
+ */
+export const createOrderMutation = (options?: Partial<Options<CreateOrderData>>): UseMutationOptions<CreateOrderResponse, CreateOrderError, Options<CreateOrderData>> => {
+    const mutationOptions: UseMutationOptions<CreateOrderResponse, CreateOrderError, Options<CreateOrderData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createOrder({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Request a reimbursement
+ *
+ * It waits for a receipt before finance reviews it.
+ *
+ * Requires the request_funds capability.
+ */
+export const createReimbursementMutation = (options?: Partial<Options<CreateReimbursementData>>): UseMutationOptions<CreateReimbursementResponse, CreateReimbursementError, Options<CreateReimbursementData>> => {
+    const mutationOptions: UseMutationOptions<CreateReimbursementResponse, CreateReimbursementError, Options<CreateReimbursementData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createReimbursement({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getFinanceRequestQueryKey = (options: Options<GetFinanceRequestData>) => createQueryKey('getFinanceRequest', options);
+
+/**
+ * One request, with its history and receipts
+ *
+ * Requires the request_funds capability or the finance_dashboard capability.
+ */
+export const getFinanceRequestOptions = (options: Options<GetFinanceRequestData>) => queryOptions<GetFinanceRequestResponse, GetFinanceRequestError, GetFinanceRequestResponse, ReturnType<typeof getFinanceRequestQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getFinanceRequest({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getFinanceRequestQueryKey(options)
 });
 
 export const getFinanceSettingsQueryKey = (options?: Options<GetFinanceSettingsData>) => createQueryKey('getFinanceSettings', options);
