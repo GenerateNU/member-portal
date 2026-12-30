@@ -19,7 +19,6 @@ const (
 	EditAccountExpiry  Capability = "edit_account_expiry"
 	EditRoles          Capability = "edit_roles"
 	ViewMembers        Capability = "view_members"
-	ViewAllMembers     Capability = "view_all_members"
 	EditAllBranches    Capability = "edit_all_branches"
 	ManageBranches     Capability = "manage_branches"
 	ManageTeams        Capability = "manage_teams"
@@ -53,30 +52,24 @@ var List = []Definition{
 	},
 	{
 		Name:        GrantAnyCapability,
-		Description: "See active members, and grant or revoke any capability or modifier from their profile, access_admin and this one included.",
+		Description: "See members, and grant or revoke any capability or modifier from their profile, access_admin and this one included.",
 		Modifiers:   []ModifierDefinition{},
 	},
 	{
 		Name:        EditAccountExpiry,
-		Description: "See active members and when their accounts expire, and set or clear that date from their profile.",
+		Description: "See members and when their accounts expire, and set or clear that date from their profile.",
 		Modifiers:   []ModifierDefinition{},
 	},
 	{
 		Name:        EditRoles,
-		Description: "See active members, and set their role from their profile.",
+		Description: "See members, and set their role from their profile.",
 		Modifiers:   []ModifierDefinition{},
 	},
 	{
 		Name:        ViewMembers,
-		Description: "See active members and their profiles.",
+		Description: "See members and their profiles.",
 		Modifiers:   []ModifierDefinition{},
 		Default:     true,
-	},
-	{
-		Name:            ViewAllMembers,
-		Description:     "See every member and their profile, expired accounts included.",
-		Modifiers:       []ModifierDefinition{},
-		GrantedFromRole: role.Chief,
 	},
 	{
 		Name:        EditAllBranches,
@@ -85,13 +78,13 @@ var List = []Definition{
 	},
 	{
 		Name:            ManageBranches,
-		Description:     "See active members, and set which branch they are in.",
+		Description:     "See members, and set which branch they are in.",
 		Modifiers:       []ModifierDefinition{},
 		GrantedFromRole: role.Chief,
 	},
 	{
 		Name:            ManageTeams,
-		Description:     "See active members, create teams, and set which team members are on.",
+		Description:     "See members, create teams, and set which team members are on.",
 		Modifiers:       []ModifierDefinition{},
 		GrantedFromRole: role.Chief,
 	},
@@ -119,7 +112,7 @@ func Defaults() []Permission {
 }
 
 // GrantedWithRole lists what a member is granted for having a role. Accounts that already hold a role are not backfilled:
-// as of 2026-12-27, when view_all_members, manage_branches and manage_teams were added, nothing had been deployed.
+// as of 2026-12-27, when manage_branches and manage_teams were added, nothing had been deployed.
 func GrantedWithRole(r role.Role) []Permission {
 	var out []Permission
 	for _, d := range List {

@@ -7,7 +7,6 @@ import { formatDate } from '../dates'
 import { useDebounced } from '../hooks/useDebounced'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import { SearchIcon, XIcon } from '../icons'
-import { canViewAllMembers } from '../capabilities'
 import { MemberLink } from '../MemberLink'
 import { memberDisplayName } from '../names'
 import { ROLE_LABELS } from '../roles'
@@ -43,12 +42,11 @@ export function Members() {
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DELAY_MS)
 
   const [shown, setShown] = useState<Shown>('all')
-  const canSeeExpired = state.status === 'signed-in' && canViewAllMembers(state.user)
 
   const query = {
     q: debouncedSearch || undefined,
     limit: PAGE_SIZE,
-    includeExpired: (canSeeExpired && shown === 'all') || undefined,
+    activeOnly: shown === 'active' || undefined,
   }
   const usersQuery = useInfiniteQuery({
     queryKey: listUsersInfiniteQueryKey({ query }),
@@ -122,15 +120,13 @@ export function Members() {
               )
             )}
           </div>
-          {canSeeExpired && (
-            <Select
-              className="grow basis-40 sm:grow-0"
-              label="Members shown"
-              value={shown}
-              options={SHOWN_OPTIONS}
-              onChange={setShown}
-            />
-          )}
+          <Select
+            className="grow basis-40 sm:grow-0"
+            label="Members shown"
+            value={shown}
+            options={SHOWN_OPTIONS}
+            onChange={setShown}
+          />
         </div>
         {usersQuery.isPending ? (
           <MembersSkeleton />

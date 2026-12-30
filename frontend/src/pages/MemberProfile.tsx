@@ -102,9 +102,7 @@ export function MemberProfile() {
           <Detail term="Team">
             {canEditTeam ? <TeamEditor user={user} /> : user.team ? teamLabel(user.team) : 'None'}
           </Detail>
-          <Detail term="Expiry">
-            {canEditExpiry ? <AccountExpiryEditor me={me} user={user} /> : describeExpiry(user)}
-          </Detail>
+          <Detail term="Expiry">{canEditExpiry ? <AccountExpiryEditor user={user} /> : describeExpiry(user)}</Detail>
         </DetailList>
       </Card>
 

@@ -8,7 +8,7 @@ import (
 )
 
 func TestGrantedWithRole(t *testing.T) {
-	fromChief := []Permission{{Capability: ViewAllMembers}, {Capability: ManageBranches}, {Capability: ManageTeams}}
+	fromChief := []Permission{{Capability: ManageBranches}, {Capability: ManageTeams}}
 	for r, want := range map[role.Role][]Permission{
 		role.Member: nil, role.Lead: nil,
 		role.Chief: fromChief, role.Director: fromChief, role.ExecutiveDirector: fromChief,

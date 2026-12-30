@@ -238,7 +238,7 @@ type ListUsersParams struct {
 	Offset int
 	Limit  int
 
-	IncludeExpired    bool
+	ActiveOnly        bool
 	NeverExpireEmails []string // Lowercase. These accounts count as active whatever their expires_at.
 }
 
@@ -252,13 +252,13 @@ func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User,
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 
-	const listed = `($3::boolean OR NOT ` + accountExpired + ` OR lower(email) = ANY($4::text[]))`
+	const listed = `(NOT $3::boolean OR NOT ` + accountExpired + ` OR lower(email) = ANY($4::text[]))`
 	const byName = `coalesce(preferred_name, full_name, email), id`
 	var rows pgx.Rows
 	if q := strings.ToLower(strings.TrimSpace(p.Query)); q == "" {
 		rows, err = tx.Query(ctx,
 			`SELECT `+userColumns+` FROM users WHERE `+listed+` ORDER BY `+byName+` LIMIT $1 OFFSET $2`,
-			p.Limit+1, p.Offset, p.IncludeExpired, p.NeverExpireEmails)
+			p.Limit+1, p.Offset, p.ActiveOnly, p.NeverExpireEmails)
 	} else {
 		// Transaction-scoped so `<%` (unlike word_similarity(), it can use the trigram index) gets our threshold.
 		if _, err = tx.Exec(ctx, `SELECT set_config('pg_trgm.word_similarity_threshold', $1, true)`, searchThreshold); err != nil {
@@ -269,7 +269,7 @@ func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User,
 			 WHERE (search_text LIKE $6 OR $5 <% search_text) AND `+listed+`
 			 ORDER BY search_text LIKE $6 DESC, word_similarity($5, search_text) DESC, `+byName+`
 			 LIMIT $1 OFFSET $2`,
-			p.Limit+1, p.Offset, p.IncludeExpired, p.NeverExpireEmails, q, "%"+escapeLike(q)+"%")
+			p.Limit+1, p.Offset, p.ActiveOnly, p.NeverExpireEmails, q, "%"+escapeLike(q)+"%")
 	}
 	if err != nil {
 		return nil, false, err
@@ -313,6 +313,12 @@ func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User,
 
 func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
+func (s *Store) UserExists(ctx context.Context, id int64) (bool, error) {
+	var ok bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, id).Scan(&ok)
+	return ok, err
 }
 
 const insertGrantEvents = `INSERT INTO capability_grant_events (user_id, capability, modifier, action, actor_kind, actor_id) `

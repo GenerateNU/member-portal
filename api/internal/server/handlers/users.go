@@ -22,11 +22,8 @@ var memberEditors = []capability.Requirement{
 	capability.ManageBranches, capability.ManageTeams,
 }
 
-// allMemberViewers see expired accounts too. Being able to edit members is not enough for that.
-var allMemberViewers = []capability.Requirement{capability.AccessAdmin, capability.ViewAllMembers}
-
 // memberViewers includes the editors, so revoking view_members can't stop them finding the members they edit.
-var memberViewers = append([]capability.Requirement{capability.ViewMembers, capability.ViewAllMembers}, memberEditors...)
+var memberViewers = append([]capability.Requirement{capability.ViewMembers}, memberEditors...)
 
 func (h *handlers) registerUsers(api huma.API) {
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
@@ -74,7 +71,7 @@ type ListUsersInput struct {
 	Offset int    `query:"offset" minimum:"0" default:"0" doc:"How many users to skip: the previous page's nextOffset."`
 	Limit  int    `query:"limit" minimum:"1" maximum:"100" default:"20" doc:"Page size."`
 
-	IncludeExpired bool `query:"includeExpired" default:"false" doc:"List expired accounts too. Needs access_admin or view_all_members."`
+	ActiveOnly bool `query:"activeOnly" default:"false" doc:"Leave out expired accounts."`
 }
 
 type UsersPage struct {
@@ -91,12 +88,9 @@ func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOut
 	if err != nil {
 		return nil, err
 	}
-	if in.IncludeExpired && !held.HasAny(allMemberViewers...) {
-		return nil, missingCapability("to list expired accounts", allMemberViewers...)
-	}
 	users, more, err := h.deps.Store.ListUsers(ctx, store.ListUsersParams{
 		Query: in.Q, Offset: in.Offset, Limit: in.Limit,
-		IncludeExpired: in.IncludeExpired, NeverExpireEmails: h.deps.Config.AlwaysAdminEmails,
+		ActiveOnly: in.ActiveOnly, NeverExpireEmails: h.deps.Config.AlwaysAdminEmails,
 	})
 	if err != nil {
 		return nil, err
@@ -134,9 +128,6 @@ func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapab
 	if err != nil {
 		return nil, err
 	}
-	if _, err := h.userVisibleToCaller(ctx, in.UserID); err != nil {
-		return nil, err
-	}
 	out, err := h.userWithCapabilities(ctx, in.UserID)
 	if err != nil {
 		return nil, err
@@ -162,22 +153,6 @@ func (h *handlers) userByID(ctx context.Context, id int64) (store.User, error) {
 		return store.User{}, err
 	}
 	return h.exemptAlwaysAdminFromExpiry(u), nil
-}
-
-// userVisibleToCaller is userByID, but treats an expired account as missing if the caller can't see those.
-func (h *handlers) userVisibleToCaller(ctx context.Context, id int64) (store.User, error) {
-	u, err := h.userByID(ctx, id)
-	if err != nil {
-		return store.User{}, err
-	}
-	held, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
-	if err != nil {
-		return store.User{}, err
-	}
-	if u.Expired && !held.HasAny(allMemberViewers...) {
-		return store.User{}, errUserNotFound()
-	}
-	return u, nil
 }
 
 func (h *handlers) exemptAlwaysAdminFromExpiry(u store.User) store.User {
@@ -269,3 +244,14 @@ func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, err
 }
 
 func errUserNotFound() error { return huma.Error404NotFound("user not found") }
+
+func (h *handlers) requireUserExists(ctx context.Context, id int64) error {
+	ok, err := h.deps.Store.UserExists(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errUserNotFound()
+	}
+	return nil
+}

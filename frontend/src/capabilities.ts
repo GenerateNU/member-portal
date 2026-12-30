@@ -54,13 +54,8 @@ export function canManageUsers(user: CurrentUser) {
   )
 }
 
-/** Includes expired accounts, which being able to edit members does not. */
-export function canViewAllMembers(user: CurrentUser) {
-  return holdsAnyCapability(user, 'access_admin', 'view_all_members')
-}
-
 export function canViewMembers(user: CurrentUser) {
-  return holdsAnyCapability(user, 'view_members') || canViewAllMembers(user) || canManageUsers(user)
+  return holdsAnyCapability(user, 'view_members') || canManageUsers(user)
 }
 
 export function canManageBranches(user: CurrentUser) {

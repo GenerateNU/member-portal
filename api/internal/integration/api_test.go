@@ -188,7 +188,11 @@ func TestMemberWithoutCapabilitiesCannotEdit(t *testing.T) {
 	const email = "no-capabilities@generatenu.test"
 	me := signIn(t, email)
 	request(t, email, http.MethodPut, userPath(me.ID, "/grants"), `{"capability":"access_admin"}`, http.StatusForbidden, nil)
-	request(t, email, http.MethodPut, userPath(me.ID, "/role"), `{"role":"director"}`, http.StatusForbidden, nil)
+	var forbidden struct{ Errors []struct{ Message string } }
+	request(t, email, http.MethodPut, userPath(me.ID, "/role"), `{"role":"director"}`, http.StatusForbidden, &forbidden)
+	if len(forbidden.Errors) != 2 || forbidden.Errors[1].Message != "Edit roles" {
+		t.Errorf("errors = %+v, want each capability that would do, by its label", forbidden.Errors)
+	}
 }
 
 func TestAnyActiveMemberCanReadMembers(t *testing.T) {
@@ -237,92 +241,22 @@ func TestAnyActiveMemberCanReadMembers(t *testing.T) {
 	request(t, reader, http.MethodGet, userPath(targetID, ""), "", http.StatusForbidden, nil)
 }
 
-func TestOnlyViewAllMembersShowsExpiredAccounts(t *testing.T) {
-	const editor = "active-reader@generatenu.test"
-	const viewer = "expired-viewer@generatenu.test"
+func TestExpiredAccountsStayVisible(t *testing.T) {
+	const reader = "expired-reader@generatenu.test"
 	const expired = "expired-target@generatenu.test"
-	editorID := signIn(t, editor).ID
-	viewerID := signIn(t, viewer).ID
+	signIn(t, reader)
 	expiredID := signIn(t, expired).ID
-	for _, c := range []string{"edit_roles", "edit_account_expiry"} {
-		request(t, adminEmail, http.MethodPut, userPath(editorID, "/grants"), fmt.Sprintf(`{"capability":%q}`, c), http.StatusOK, nil)
-	}
-	request(t, adminEmail, http.MethodPut, userPath(viewerID, "/grants"), `{"capability":"view_all_members"}`, http.StatusOK, nil)
 	request(t, expired, http.MethodPut, "/api/me/preferred-name", `{"preferredName":"Quillon"}`, http.StatusNoContent, nil)
 	request(t, adminEmail, http.MethodPut, userPath(expiredID, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusOK, nil)
 
-	lists := func(caller, query string) bool {
-		t.Helper()
+	for query, want := range map[string]int{"?q=quillon": 1, "?q=quillon&activeOnly=true": 0} {
 		var page struct{ Users []member }
-		request(t, caller, http.MethodGet, "/api/users?limit=100"+query, "", http.StatusOK, &page)
-		for _, u := range page.Users {
-			if u.ID == expiredID {
-				return true
-			}
-		}
-		return false
-	}
-	for _, search := range []string{"", "&q=quillon"} {
-		if lists(editor, search) || lists(viewer, search) {
-			t.Errorf("list with %q shows an expired account by default", search)
-		}
-		if !lists(viewer, search+"&includeExpired=true") {
-			t.Errorf("list with %q and includeExpired leaves out an expired account", search)
+		request(t, reader, http.MethodGet, "/api/users"+query, "", http.StatusOK, &page)
+		if len(page.Users) != want {
+			t.Errorf("list with %q = %+v, want %d users", query, page.Users, want)
 		}
 	}
-	var forbidden struct{ Errors []struct{ Message string } }
-	request(t, editor, http.MethodGet, "/api/users?includeExpired=true", "", http.StatusForbidden, &forbidden)
-	if len(forbidden.Errors) != 2 || forbidden.Errors[1].Message != "View all members" {
-		t.Errorf("errors = %+v, want each capability that would do, by its label", forbidden.Errors)
-	}
-	request(t, editor, http.MethodGet, userPath(expiredID, ""), "", http.StatusNotFound, nil)
-	request(t, viewer, http.MethodGet, userPath(expiredID, ""), "", http.StatusOK, nil)
-}
-
-func TestEditorsCannotReachExpiredAccountsTheyCannotSee(t *testing.T) {
-	const editor = "expired-editor@generatenu.test"
-	editorID := signIn(t, editor).ID
-	targetID := signIn(t, "expired-edited@generatenu.test").ID
-	setRoleAndBranch(t, editorID, "member", "data")
-	setRoleAndBranch(t, targetID, "member", "data")
-	for _, c := range []string{"edit_roles", "edit_account_expiry", "grant_any_capability", "manage_branches", "manage_teams"} {
-		request(t, adminEmail, http.MethodPut, userPath(editorID, "/grants"), fmt.Sprintf(`{"capability":%q}`, c), http.StatusOK, nil)
-	}
-	reach := func(want, wantDeleted int) {
-		t.Helper()
-		request(t, editor, http.MethodGet, userPath(targetID, "/capability-history"), "", want, nil)
-		request(t, editor, http.MethodPut, userPath(targetID, "/role"), `{"role":"member"}`, want, nil)
-		request(t, editor, http.MethodPut, userPath(targetID, "/branch"), `{"branch":"data"}`, want, nil)
-		request(t, editor, http.MethodPut, userPath(targetID, "/team"), `{}`, want, nil)
-		request(t, editor, http.MethodPut, userPath(targetID, "/grants"), `{"capability":"finance_dashboard"}`, want, nil)
-		request(t, editor, http.MethodPut, userPath(targetID, "/capabilities/finance_dashboard"), `{"modifiers":[]}`, want, nil)
-		request(t, editor, http.MethodDelete, userPath(targetID, "/grants")+"?capability=finance_dashboard", "", wantDeleted, nil)
-		request(t, editor, http.MethodPut, userPath(targetID, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, want, nil)
-	}
-	reach(http.StatusOK, http.StatusNoContent) // The last edit expires them.
-	reach(http.StatusNotFound, http.StatusNotFound)
-	request(t, adminEmail, http.MethodPut, userPath(editorID, "/grants"), `{"capability":"view_all_members"}`, http.StatusOK, nil)
-	reach(http.StatusOK, http.StatusNoContent)
-}
-
-func TestViewAllMembersShowsExpiredAccountsButNotPrivateDetails(t *testing.T) {
-	const viewer = "all-members-viewer@generatenu.test"
-	viewerID := signIn(t, viewer).ID
-	expiredID := signIn(t, "all-members-target@generatenu.test").ID
-	request(t, adminEmail, http.MethodPut, userPath(expiredID, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusOK, nil)
-	request(t, adminEmail, http.MethodDelete, userPath(viewerID, "/grants")+"?capability=view_members", "", http.StatusNoContent, nil)
-	request(t, adminEmail, http.MethodPut, userPath(viewerID, "/grants"), `{"capability":"view_all_members"}`, http.StatusOK, nil)
-
-	request(t, viewer, http.MethodGet, "/api/users?includeExpired=true", "", http.StatusOK, nil)
-	var profile struct {
-		SupabaseID string
-		Grants     []any
-	}
-	request(t, viewer, http.MethodGet, userPath(expiredID, ""), "", http.StatusOK, &profile)
-	if profile.SupabaseID != "" || len(profile.Grants) != 0 {
-		t.Errorf("profile = %+v, want no Supabase ID or grants", profile)
-	}
-	request(t, viewer, http.MethodPut, userPath(expiredID, "/team"), `{}`, http.StatusForbidden, nil)
+	request(t, reader, http.MethodGet, userPath(expiredID, ""), "", http.StatusOK, nil)
 }
 
 func TestDefaultCapabilityCanBeRevoked(t *testing.T) {
@@ -358,7 +292,7 @@ func TestAlwaysAdminsAreListedAsActive(t *testing.T) {
 		}
 	})
 	var page struct{ Users []member }
-	request(t, adminEmail, http.MethodGet, "/api/users?limit=100", "", http.StatusOK, &page)
+	request(t, adminEmail, http.MethodGet, "/api/users?limit=100&activeOnly=true", "", http.StatusOK, &page)
 	for _, u := range page.Users {
 		if u.ID == id {
 			return
@@ -608,7 +542,6 @@ func TestOnlyChiefsAndAboveManageBranchesAndTeams(t *testing.T) {
 		request(t, email, http.MethodPut, userPath(managerID, "/team"), setTeamBody(team), wantOK, nil)
 		request(t, email, http.MethodPut, userPath(managerID, "/branch"), `{"branch":"games"}`, wantAdmin, nil)
 		request(t, email, http.MethodPost, "/api/teams", fmt.Sprintf(`{"name":"Created by %s","branch":"data","semester":"fall","year":2026}`, role), wantCreated, nil)
-		request(t, email, http.MethodGet, "/api/users?includeExpired=true", "", wantOK, nil)
 		request(t, email, http.MethodGet, "/api/teams", "", ok, nil)
 		request(t, email, http.MethodGet, "/api/users", "", ok, nil)
 		request(t, email, http.MethodGet, userPath(id, ""), "", ok, nil)
@@ -710,8 +643,8 @@ func TestExecutiveDirectorsAreAccessAdmins(t *testing.T) {
 	otherID := signIn(t, "other-executive@generatenu.test").ID
 	setRoleAndBranch(t, otherID, "executive_director", "games")
 	setRoleAndBranch(t, id, "executive_director", "")
-	if held := signIn(t, email).Capabilities; fmt.Sprint(held) != "[{access_admin []} {view_members []} {view_all_members []} {manage_branches []} {manage_teams []}]" {
-		t.Fatalf("capabilities = %+v, want access_admin, the default, view_all_members, manage_branches and manage_teams", held)
+	if held := signIn(t, email).Capabilities; fmt.Sprint(held) != "[{access_admin []} {view_members []} {manage_branches []} {manage_teams []}]" {
+		t.Fatalf("capabilities = %+v, want access_admin, the default, manage_branches and manage_teams", held)
 	}
 	request(t, email, http.MethodPut, userPath(otherID, "/role"), `{"role":"executive_director"}`, http.StatusOK, nil)
 	request(t, email, http.MethodPut, userPath(otherID, "/expiry"), `{"expiresAt":null}`, http.StatusOK, nil)
@@ -799,11 +732,6 @@ func TestManageBranchesCanBeGrantedAndRevoked(t *testing.T) {
 	request(t, adminEmail, http.MethodPut, userPath(id, "/role"), `{"role":"chief"}`, http.StatusOK, nil)
 	request(t, adminEmail, http.MethodDelete, grants+"?capability=manage_branches", "", http.StatusNoContent, nil)
 	request(t, email, http.MethodPut, userPath(otherID, "/branch"), `{"branch":"data"}`, http.StatusForbidden, nil)
-
-	request(t, email, http.MethodGet, "/api/users?includeExpired=true", "", http.StatusOK, nil)
-	request(t, adminEmail, http.MethodDelete, grants+"?capability=view_all_members", "", http.StatusNoContent, nil)
-	request(t, email, http.MethodGet, "/api/users?includeExpired=true", "", http.StatusForbidden, nil) // Being a chief is not enough.
-	request(t, email, http.MethodGet, "/api/users", "", http.StatusOK, nil)
 }
 
 func TestEditRolesDoesNotCoverBranchesAndTeams(t *testing.T) {

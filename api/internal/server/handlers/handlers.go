@@ -74,7 +74,7 @@ func (h *handlers) requireCanEdit(ctx context.Context, userID int64) error {
 }
 
 func (h *handlers) userNotOutrankingCaller(ctx context.Context, userID int64) (store.User, error) {
-	target, err := h.userVisibleToCaller(ctx, userID)
+	target, err := h.userByID(ctx, userID)
 	if err != nil {
 		return store.User{}, err
 	}
@@ -108,7 +108,7 @@ func (h *handlers) callerEditScope(ctx context.Context) (editScope, error) {
 	}, nil
 }
 
-const memberManagersNote = "Only those with access_admin or view_all_members see expired accounts. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty."
+const memberManagersNote = "Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty."
 
 // requireRole checks that the caller ranks at least as high as minimum. access_admin counts as every role, and an
 // expired account as none.
