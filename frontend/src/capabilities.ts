@@ -65,3 +65,11 @@ export function canManageTeams(user: CurrentUser) {
 export function canGrantCapabilities(user: CurrentUser) {
   return holdsAnyCapability(user, 'access_admin', 'grant_any_capability')
 }
+
+export function canViewFinance(user: CurrentUser) {
+  return holdsAnyCapability(user, 'finance_dashboard')
+}
+
+export function holdsModifier(user: CurrentUser, capability: Capability, modifier: Modifier) {
+  return user.capabilities.some((c) => c.capability === capability && c.modifiers.includes(modifier))
+}
