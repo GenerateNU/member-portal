@@ -13,6 +13,7 @@ import { Members } from './pages/Members'
 import { MyProfile } from './pages/MyProfile'
 import { MemberProfile } from './pages/MemberProfile'
 import { NewOrder } from './pages/NewOrder'
+import { NewReimbursement } from './pages/NewReimbursement'
 import { Requests } from './pages/Requests'
 import { Sidebar } from './Sidebar'
 import { Card } from './ui/Card'
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="/members" element={<Members />} />
           <Route path="/requests" element={<Requests />} />
           <Route path="/requests/new/order" element={<NewOrder />} />
+          <Route path="/requests/new/reimbursement" element={<NewReimbursement />} />
           <Route path="/requests/:requestId" element={<FinanceRequestDetails />} />
           <Route path="/requests/:requestId/edit" element={<EditFinanceRequest />} />
           <Route path="/finance/budgets" element={<Budgets />} />
