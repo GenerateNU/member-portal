@@ -16,6 +16,7 @@ import { MemberProfile } from './pages/MemberProfile'
 import { NewOrder } from './pages/NewOrder'
 import { NewReimbursement } from './pages/NewReimbursement'
 import { Requests } from './pages/Requests'
+import { Voucher } from './pages/Voucher'
 import { Sidebar } from './Sidebar'
 import { Card } from './ui/Card'
 import { ErrorMessage } from './ui/ErrorMessage'
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="/requests/new/reimbursement" element={<NewReimbursement />} />
           <Route path="/requests/:requestId" element={<FinanceRequestDetails />} />
           <Route path="/requests/:requestId/edit" element={<EditFinanceRequest />} />
+          <Route path="/requests/:requestId/voucher" element={<Voucher />} />
           <Route path="/finance" element={<Finance />} />
           <Route path="/finance/budgets" element={<Budgets />} />
         </Route>
@@ -68,7 +70,7 @@ function SignedInLayout() {
     return <Navigate to={to} replace />
   }
   return (
-    <div className="min-h-dvh md:pl-18.25">
+    <div className="min-h-dvh md:pl-18.25 print:pl-0">
       <Sidebar />
       <div className="min-w-0">
         <Outlet />

@@ -63,7 +63,7 @@ Members request orders and reimbursements at `/requests` (labelled FinOps in the
 - `finance_dashboard` sees every request and budget. Add `manage_claims` to change statuses and `manage_budgets` to edit budgets and settings. Nobody can review their own request.
 - Orders and reimbursements share `finance_requests`; every status change and edit is kept in `finance_request_events`. Requesters can edit or cancel until finance decides. Money is stored in cents.
 - Orders and reimbursements are never deleted; a database trigger refuses it. Finance archives finished ones, which hides them from lists but keeps them in budget totals.
-- Receipts are stored in Google Drive, up to 5 MB each after the browser compresses them. Postgres (`finance_receipts`) keeps only their Drive IDs.
+- Receipts are stored in Google Drive, up to 5 MB each after the browser compresses them. Postgres (`finance_receipts`) keeps only their Drive IDs. Image and PDF receipts print with the voucher.
 - A budget's spent amount counts approved, ordered, arrived and paid requests.
 - Orders show a preview of their product page. The API fetches it, refusing addresses that aren't public. Some stores block this, and their orders show only the link.
 - Slack is optional. Set `SLACK_BOT_TOKEN` and `SLACK_FINANCE_CHANNEL_ID` (required with the token), and `MEMBER_PORTAL_URL` for links, to notify finance of requests ready for review and requesters of status changes.
