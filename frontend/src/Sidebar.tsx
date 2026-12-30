@@ -1,3 +1,4 @@
+import { ChevronUpIcon, HouseIcon, LogOutIcon, UserIcon, UsersIcon } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import { twMerge } from 'tailwind-merge'
@@ -7,7 +8,6 @@ import { Brand } from './Brand'
 import { currentUserDisplayName } from './names'
 import { usePopover } from './hooks/usePopover'
 import { Spinner } from './Skeleton'
-import { ChevronIcon, HomeIcon, LogOutIcon, UserIcon, UsersIcon } from './icons'
 import { Chip } from './ui/Chip'
 
 const revealWhenExpanded =
@@ -49,7 +49,7 @@ export function Sidebar() {
 
       <nav className="flex gap-1 md:flex-col" aria-label="Main">
         <NavLink to="/" end title="Home" className={navLinkClassName}>
-          <HomeIcon />
+          <HouseIcon />
           <span className={revealWhenExpanded}>Home</span>
         </NavLink>
         {!user.expired && (
@@ -109,7 +109,10 @@ export function Sidebar() {
             {name !== user.email && <span className="truncate text-sm/tight text-gray-500">{user.email}</span>}
           </span>
           <span className={twMerge('hidden pr-1 md:flex', revealWhenExpanded)}>
-            <ChevronIcon className="rotate-180 transition-[rotate] duration-200 group-aria-expanded/profile:rotate-0" />
+            <ChevronUpIcon
+              size={16}
+              className="rotate-180 transition-[rotate] duration-200 group-aria-expanded/profile:rotate-0"
+            />
           </span>
         </button>
       </div>

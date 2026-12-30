@@ -1,6 +1,6 @@
+import { ChevronUpIcon } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import { twMerge } from 'tailwind-merge'
-import { ChevronIcon } from '../icons'
 import { Spinner } from '../Skeleton'
 import { formControlButtonClassName } from './FormControls'
 
@@ -24,7 +24,10 @@ export function SelectTrigger({ muted, pending, children, ...props }: Props) {
       {pending ? (
         <Spinner />
       ) : (
-        <ChevronIcon className="flex-none rotate-180 transition-[rotate] duration-150 group-aria-expanded/select:rotate-0" />
+        <ChevronUpIcon
+          size={16}
+          className="flex-none rotate-180 transition-[rotate] duration-150 group-aria-expanded/select:rotate-0"
+        />
       )}
     </button>
   )

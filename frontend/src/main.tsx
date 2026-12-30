@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
+import { LucideProvider } from 'lucide-react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { queryClient } from './api/client'
@@ -14,15 +15,17 @@ import './index.css'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        {import.meta.env.DEV ? (
-          <DevTools>
+      <LucideProvider size={20}>
+        <AuthProvider>
+          {import.meta.env.DEV ? (
+            <DevTools>
+              <App />
+            </DevTools>
+          ) : (
             <App />
-          </DevTools>
-        ) : (
-          <App />
-        )}
-      </AuthProvider>
+          )}
+        </AuthProvider>
+      </LucideProvider>
       <ReactQueryDevtools />
     </QueryClientProvider>
   </StrictMode>,
