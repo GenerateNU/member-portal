@@ -90,7 +90,7 @@ func TestRequesterEditsAwaitingRequest(t *testing.T) {
 	signIn(t, other)
 	finance := signInFinanceReviewer(t)
 	b, newBudget := createBudget(t, "TEST-EDIT"), createBudget(t, "TEST-EDIT-NEW")
-	directorsOnly := budgetByCode(t, "MG-DR-50")
+	directorsOnly := createBudgetWithMinimumRole(t, "TEST-EDIT-DIRECTORS", "director")
 
 	var seen, order, reimbursement financeRequest
 	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com"), http.StatusCreated, &seen)
