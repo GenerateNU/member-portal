@@ -44,7 +44,7 @@ export function Budgets() {
 
   return (
     <Page className="max-w-5xl">
-      <BackButton to="/" label="Back to home" />
+      <BackButton to="/finance" label="Back to finance" />
       {settings.data?.budgetCodeGuide && (
         <Card>
           <SectionHeading>Budget codes</SectionHeading>
