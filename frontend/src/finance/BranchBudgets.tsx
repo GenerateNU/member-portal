@@ -1,10 +1,12 @@
 import { ChevronUpIcon } from 'lucide-react'
 import { useId } from 'react'
+import { twMerge } from 'tailwind-merge'
 import type { Budget } from '../api/client'
 import { BranchSquare } from '../BranchLabel'
 import { useBranches } from '../branches'
 import { Collapsible } from '../ui/Collapsible'
 import { SectionHeading } from '../ui/Heading'
+import type { SavedBudget } from './BudgetForm'
 import { BudgetItem } from './BudgetItem'
 
 export function BranchBudgets({
@@ -13,12 +15,20 @@ export function BranchBudgets({
   budgets,
   open,
   onToggle,
+  canEdit,
+  savedBudgetId,
+  onSaved,
+  onSavedHighlightEnd,
 }: {
   branchId: string | null
   branchName: string
   budgets: Budget[]
   open: boolean
   onToggle: () => void
+  canEdit: boolean
+  savedBudgetId: number | null
+  onSaved: (saved: SavedBudget) => void
+  onSavedHighlightEnd: () => void
 }) {
   const contentId = useId()
   const color = useBranches().data?.find((b) => b.id === branchId)?.color
@@ -48,8 +58,17 @@ export function BranchBudgets({
       <Collapsible id={contentId} open={open}>
         <ul className="border-t border-gray-200">
           {budgets.map((b) => (
-            <li key={b.id} className="border-b border-gray-200 px-2 py-3">
-              <BudgetItem budget={b} />
+            <li
+              key={b.id}
+              className={twMerge(
+                'border-b border-gray-200 px-2 py-3',
+                b.id === savedBudgetId && 'animate-saved-highlight motion-reduce:animate-none',
+              )}
+              onAnimationEnd={(e) => {
+                if (e.target === e.currentTarget) onSavedHighlightEnd()
+              }}
+            >
+              <BudgetItem budget={b} canEdit={canEdit} onSaved={onSaved} />
             </li>
           ))}
         </ul>

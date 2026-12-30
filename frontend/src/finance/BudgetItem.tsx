@@ -1,10 +1,55 @@
 import { useQuery } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { listTeamsOptions, type Budget } from '../api/client'
 import { ROLE_LABELS } from '../roles'
+import { Button } from '../ui/Button'
 import { Chip } from '../ui/Chip'
+import { Collapsible } from '../ui/Collapsible'
+import { BudgetForm, type SavedBudget } from './BudgetForm'
 import { formatCents } from './requests'
+import { useBudgetFormToggle } from './useBudgetFormToggle'
 
-export function BudgetItem({ budget }: { budget: Budget }) {
+export function BudgetItem({
+  budget,
+  canEdit,
+  onSaved,
+}: {
+  budget: Budget
+  canEdit: boolean
+  onSaved: (saved: SavedBudget) => void
+}) {
+  const editForm = useBudgetFormToggle()
+  return (
+    <>
+      <BudgetSummary
+        budget={budget}
+        editButton={
+          canEdit && (
+            <Button
+              ref={editForm.openButtonRef}
+              variant="secondary"
+              size="small"
+              className={editForm.isOpen ? 'invisible' : ''}
+              aria-label={`Edit ${budget.code}`}
+              onClick={editForm.open}
+            >
+              Edit
+            </Button>
+          )
+        }
+      />
+      <Collapsible open={editForm.isOpen}>
+        {editForm.timesOpened > 0 && (
+          <div className="pt-3">
+            <BudgetForm key={editForm.timesOpened} budget={budget} onSaved={onSaved} onClose={editForm.close} />
+          </div>
+        )}
+      </Collapsible>
+    </>
+  )
+}
+
+function BudgetSummary({ budget, editButton }: { budget: Budget; editButton: ReactNode }) {
   const teams = useQuery(listTeamsOptions())
   const hasUnknownTeam =
     budget.teamName !== null &&
@@ -39,6 +84,7 @@ export function BudgetItem({ budget }: { budget: Budget }) {
           {budget.pendingCents > 0 && `${formatCents(budget.pendingCents)} pending`}
         </p>
       </div>
+      {editButton}
     </div>
   )
 }
