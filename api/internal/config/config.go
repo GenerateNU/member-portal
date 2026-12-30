@@ -27,6 +27,10 @@ type Config struct {
 
 	AlwaysAdminEmails []string
 
+	MemberPortalURL       string
+	SlackBotToken         string
+	SlackFinanceChannelID string
+
 	GoogleDriveCredentialsJSON  string
 	GoogleDriveReceiptsFolderID string
 	LocalReceiptsDir            string
@@ -64,6 +68,9 @@ func Load() (Config, error) {
 		PortalAPIURL:           strings.TrimRight(get("PORTAL_API_URL", ""), "/"),
 		PortalURL:              strings.TrimRight(get("PORTAL_URL", ""), "/"),
 		AlwaysAdminEmails:      parseEmails(os.Getenv("ALWAYS_ADMIN_EMAILS")),
+		MemberPortalURL:        strings.TrimRight(get("MEMBER_PORTAL_URL", ""), "/"),
+		SlackBotToken:          get("SLACK_BOT_TOKEN", ""),
+		SlackFinanceChannelID:  get("SLACK_FINANCE_CHANNEL_ID", ""),
 
 		GoogleDriveCredentialsJSON:  get("GOOGLE_DRIVE_CREDENTIALS_JSON", ""),
 		GoogleDriveReceiptsFolderID: get("GOOGLE_DRIVE_RECEIPTS_FOLDER_ID", ""),
@@ -81,6 +88,9 @@ func (c Config) validate() error {
 	}
 	if c.UseGoogleDrive() && c.GoogleDriveReceiptsFolderID == "" {
 		return errors.New("GOOGLE_DRIVE_RECEIPTS_FOLDER_ID is required with GOOGLE_DRIVE_CREDENTIALS_JSON")
+	}
+	if c.SlackBotToken != "" && c.SlackFinanceChannelID == "" {
+		return errors.New("SLACK_FINANCE_CHANNEL_ID is required with SLACK_BOT_TOKEN")
 	}
 	if c.TestMode {
 		return nil

@@ -230,7 +230,12 @@ func (h *handlers) createOrder(ctx context.Context, in *struct{ Body OrderFields
 	if err != nil {
 		return nil, err
 	}
-	return h.createFinanceRequest(ctx, finance.Order, fields)
+	created, err := h.createFinanceRequest(ctx, finance.Order, fields)
+	if err != nil {
+		return nil, err
+	}
+	h.tellFinanceAboutRequest(created.Body.FinanceRequest)
+	return created, nil
 }
 
 type ReimbursementFields struct {
@@ -595,7 +600,14 @@ func (h *handlers) reviewFinanceRequest(ctx context.Context, in *ReviewFinanceRe
 	if err != nil {
 		return nil, financeRequestError(err)
 	}
-	return h.financeRequestOutput(ctx, in.RequestID)
+	after, err := h.financeRequestOutput(ctx, in.RequestID)
+	if err != nil {
+		return nil, err
+	}
+	if before.Body.Status != in.Body.Status || note != "" {
+		h.tellRequesterAboutReview(after.Body.FinanceRequest, in.Body.Status, note)
+	}
+	return after, nil
 }
 
 type SetFinanceRequestArchivedInput struct {

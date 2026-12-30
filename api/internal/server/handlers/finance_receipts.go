@@ -106,14 +106,21 @@ func (h *handlers) uploadReceipt(ctx context.Context, in *UploadReceiptInput) (*
 	if err != nil {
 		return nil, receiptFilesError("uploading receipt", in.RequestID, err)
 	}
-	err = h.deps.Store.AddReceipt(ctx, store.NewReceipt{
+	movedToReview, err := h.deps.Store.AddReceipt(ctx, store.NewReceipt{
 		RequestID: in.RequestID, Filename: filename, ContentType: contentType, SizeBytes: len(content), DriveFileID: fileID, UploaderID: me.ID,
 	})
 	if err != nil {
 		h.trashReceiptFile(ctx, in.RequestID, fileID)
 		return nil, financeRequestError(err)
 	}
-	return h.financeRequestOutput(ctx, in.RequestID)
+	out, err := h.financeRequestOutput(ctx, in.RequestID)
+	if err != nil {
+		return nil, err
+	}
+	if movedToReview {
+		h.tellFinanceAboutRequest(out.Body.FinanceRequest)
+	}
+	return out, nil
 }
 
 var errReceiptFilesNotSetUp = huma.Error503ServiceUnavailable("receipt storage isn't set up yet")

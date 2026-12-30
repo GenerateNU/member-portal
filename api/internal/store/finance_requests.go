@@ -493,8 +493,8 @@ func (s *Store) SaveDriveFolder(ctx context.Context, requestID int64, folderID s
 	return keptFolderID, err
 }
 
-func (s *Store) AddReceipt(ctx context.Context, n NewReceipt) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+func (s *Store) AddReceipt(ctx context.Context, n NewReceipt) (movedToReview bool, err error) {
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		r, err := lockFinanceRequest(ctx, tx, n.RequestID)
 		if err != nil {
 			return err
@@ -515,6 +515,7 @@ func (s *Store) AddReceipt(ctx context.Context, n NewReceipt) error {
 		if r.status != finance.MissingReceipt {
 			return nil
 		}
+		movedToReview = true
 		if err := setFinanceRequestStatus(ctx, tx, n.RequestID, finance.InReview); err != nil {
 			return err
 		}
@@ -522,6 +523,7 @@ func (s *Store) AddReceipt(ctx context.Context, n NewReceipt) error {
 			requestID: n.RequestID, action: statusChanged, status: finance.InReview, actorID: n.UploaderID,
 		})
 	})
+	return movedToReview, err
 }
 
 func (s *Store) DeleteReceipt(ctx context.Context, requestID, receiptID, actorID int64) (driveFileID string, err error) {
