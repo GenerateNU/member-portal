@@ -1,6 +1,14 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { setAccountExpiryMutation, setRoleMutation, type User } from './api/client'
+import {
+  listCapabilityHistoryInfiniteQueryKey,
+  setAccountExpiryMutation,
+  setBranchMutation,
+  setRoleMutation,
+  type User,
+} from './api/client'
+import { BranchSquare } from './BranchLabel'
+import { useBranches } from './branches'
 import { dateInputValue, startOfLocalDay } from './dates'
 import { useRefetchMember } from './hooks/useRefetchMember'
 import { ROLE_LABELS, type Role } from './roles'
@@ -13,7 +21,17 @@ const membershipFieldClassName = 'flex max-w-md flex-col gap-2'
 
 export function RoleSelect({ user, roles }: { user: User; roles: Role[] }) {
   const refetchMember = useRefetchMember(user.id)
-  const setRole = useMutation({ ...setRoleMutation(), onSuccess: refetchMember })
+  const queryClient = useQueryClient()
+  const setRole = useMutation({
+    ...setRoleMutation(),
+    onSuccess: async () => {
+      // A role can bring or remove capabilities.
+      void queryClient.invalidateQueries({
+        queryKey: listCapabilityHistoryInfiniteQueryKey({ path: { userId: user.id } }),
+      })
+      await refetchMember()
+    },
+  })
   const shownRole = setRole.isPending ? setRole.variables.body.role : user.role
 
   return (
@@ -26,6 +44,36 @@ export function RoleSelect({ user, roles }: { user: User; roles: Role[] }) {
         onChange={(role) => setRole.mutate({ path: { userId: user.id }, body: { role } })}
       />
       <ErrorMessage role="alert" error={setRole.error} />
+    </div>
+  )
+}
+
+export function BranchSelect({ user, onSaved }: { user: Pick<User, 'id' | 'branch'>; onSaved?: (user: User) => void }) {
+  const refetchMember = useRefetchMember(user.id)
+  const branches = useBranches()
+  const setBranch = useMutation({
+    ...setBranchMutation(),
+    onSuccess: async (saved) => {
+      onSaved?.(saved)
+      await refetchMember()
+    },
+  })
+  const shownBranch = setBranch.isPending ? setBranch.variables.body.branch : user.branch
+
+  return (
+    <div className={membershipFieldClassName}>
+      <Select
+        label="Branch"
+        value={shownBranch ?? ''}
+        pending={branches.isPending || setBranch.isPending}
+        options={[
+          { value: '', label: 'None' },
+          ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name, icon: <BranchSquare color={b.color} /> })),
+        ]}
+        onChange={(branch) => setBranch.mutate({ path: { userId: user.id }, body: { branch: branch || undefined } })}
+      />
+      <ErrorMessage role="alert" error={branches.error} fallback="Could not load the branches" />
+      <ErrorMessage role="alert" error={setBranch.error} />
     </div>
   )
 }

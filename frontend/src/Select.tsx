@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { twMerge } from 'tailwind-merge'
 import { usePopover } from './hooks/usePopover'
 import { CheckIcon } from './icons'
@@ -6,7 +6,7 @@ import type { Option } from './MultiSelect'
 import { SelectTrigger, selectPanelClassName } from './ui/SelectTrigger'
 
 type Props<T extends string> = {
-  options: Pick<Option<T>, 'value' | 'label'>[]
+  options: (Pick<Option<T>, 'value' | 'label'> & { icon?: ReactNode })[]
   value: T
   onChange: (value: T) => void
   label: string
@@ -108,6 +108,7 @@ export function Select<T extends string>({
           else show()
         }}
       >
+        {options[selectedIndex]?.icon}
         {options[selectedIndex]?.label}
       </SelectTrigger>
       {open && (
@@ -130,7 +131,10 @@ export function Select<T extends string>({
               onPointerMove={() => setActiveIndex(i)}
               onClick={() => choose(i)}
             >
-              {o.label}
+              <span>
+                {o.icon}
+                {o.label}
+              </span>
               {i === selectedIndex && <CheckIcon className="flex-none text-blue" />}
             </li>
           ))}

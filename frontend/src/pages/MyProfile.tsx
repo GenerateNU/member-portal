@@ -1,12 +1,17 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { setPreferredNameMutation } from '../api/client'
+import { BranchLabel } from '../BranchLabel'
 import { CapabilityList } from '../CapabilityList'
+import { canManageBranches, canManageTeams } from '../capabilities'
 import { useAuth } from '../useAuth'
 import { formatDate } from '../dates'
+import { BranchSelect } from '../Membership'
 import { currentUserDisplayName } from '../names'
 import { ProfileHeader } from '../ProfileHeader'
 import { ROLE_LABELS } from '../roles'
+import { TeamEditor } from '../TeamEditor'
+import { teamLabel } from '../teams'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Detail, DetailList } from '../ui/DetailList'
@@ -32,6 +37,8 @@ export function MyProfile() {
   const { user, config, avatarUrl } = state
   const profile = user.profile
   const name = currentUserDisplayName(user)
+  const canEditBranch = canManageBranches(user)
+  const canEditTeam = canManageTeams(user)
   const preferred = draft ?? user.preferredName ?? ''
 
   function submit(e: FormEvent) {
@@ -48,7 +55,6 @@ export function MyProfile() {
           <DetailList>
             <Detail term="Name">{profile.full_name}</Detail>
             <Detail term="NUID">{profile.nuid}</Detail>
-            <Detail term="Role">{ROLE_LABELS[user.role]}</Detail>
             {profile.major && <Detail term="Major">{profile.major}</Detail>}
             {profile.graduation_year ? <Detail term="Graduation">{profile.graduation_year}</Detail> : null}
             {profile.github_username && (
@@ -71,6 +77,33 @@ export function MyProfile() {
             <TextLink href={config.portalUrl}>the Generate portal</TextLink>.
           </p>
         )}
+      </Card>
+
+      <Card>
+        <SectionHeading>Membership</SectionHeading>
+        <DetailList className="items-baseline gap-y-3">
+          <Detail term="Role">{ROLE_LABELS[user.role]}</Detail>
+          <Detail term="Branch">
+            {canEditBranch ? (
+              <BranchSelect user={user} onSaved={({ branch, team }) => patchCurrentUserLocally({ branch, team })} />
+            ) : (
+              <BranchLabel branchId={user.branch} />
+            )}
+          </Detail>
+          <Detail term="Team">
+            {canEditTeam ? (
+              <TeamEditor user={user} onSaved={({ team }) => patchCurrentUserLocally({ team })} />
+            ) : user.team ? (
+              teamLabel(user.team)
+            ) : (
+              'None'
+            )}
+          </Detail>
+        </DetailList>
+        {!canEditBranch && (
+          <p className="text-sm text-muted">You need the “Manage branches” capability to change branches.</p>
+        )}
+        {!canEditTeam && <p className="text-sm text-muted">You need the “Manage teams” capability to change teams.</p>}
       </Card>
 
       <Card>

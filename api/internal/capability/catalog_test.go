@@ -1,6 +1,23 @@
 package capability
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+
+	"github.com/GenerateNU/member-portal/api/internal/role"
+)
+
+func TestGrantedWithRole(t *testing.T) {
+	fromChief := []Permission{{Capability: ManageBranches}, {Capability: ManageTeams}}
+	for r, want := range map[role.Role][]Permission{
+		role.Member: nil, role.Lead: nil,
+		role.Chief: fromChief, role.Director: fromChief, role.ExecutiveDirector: fromChief,
+	} {
+		if got := GrantedWithRole(r); !reflect.DeepEqual(got, want) {
+			t.Errorf("GrantedWithRole(%s) = %+v, want %+v", r, got, want)
+		}
+	}
+}
 
 func TestInList(t *testing.T) {
 	cases := []struct {

@@ -24,11 +24,35 @@ export type AuthConfig = {
     testMode: boolean;
 };
 
+export type Branch = {
+    /**
+     * Hex, like #187dff.
+     */
+    color: string;
+    id: string;
+    name: string;
+};
+
+export type BranchInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * A branch's id. Leave out to clear it.
+     */
+    branch?: string;
+};
+
 export type CapabilityDefinition = {
     default: boolean;
     description: string;
+    /**
+     * Granted automatically on reaching this role, and removed on dropping below it. Absent if no role brings it.
+     */
+    grantedFromRole?: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     modifiers: Array<ModifierDefinition>;
-    name: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+    name: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
 };
 
 export type CapabilityGrantEvent = {
@@ -65,11 +89,29 @@ export type CapabilityHistoryPage = {
     nextBefore?: number;
 };
 
+export type CreateTeamInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * A branch's id.
+     */
+    branch: string;
+    name: string;
+    semester: 'spring' | 'fall';
+    year: number;
+};
+
 export type CurrentUser = {
     /**
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    /**
+     * A branch's id. Absent until someone sets it.
+     */
+    branch?: string;
     /**
      * What the user may do: their grants plus defaults, or nothing once the account has expired. A modifier is listed only while its capability is held.
      */
@@ -94,6 +136,10 @@ export type CurrentUser = {
     profile?: Profile;
     role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     supabaseId: string;
+    /**
+     * Absent when the user is not on a team.
+     */
+    team?: Team;
     /**
      * True when TEST_MODE is on and this is the built-in dev user.
      */
@@ -162,7 +208,7 @@ export type Grant = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
@@ -183,7 +229,7 @@ export type GrantRequest = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
@@ -201,7 +247,7 @@ export type Health = {
 };
 
 export type HeldCapability = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
     modifiers: Array<'create_claims' | 'manage_claims'>;
 };
 
@@ -262,8 +308,34 @@ export type SetCapabilityInputBody = {
     modifiers: Array<'create_claims' | 'manage_claims'>;
 };
 
+export type SetTeamInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Leave out to remove them from their team.
+     */
+    teamId?: string;
+};
+
 export type SystemActor = {
     kind: 'system';
+};
+
+export type Team = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * A branch's id.
+     */
+    branch: string;
+    id: string;
+    name: string;
+    semester: 'spring' | 'fall';
+    year: number;
 };
 
 export type User = {
@@ -275,6 +347,10 @@ export type User = {
      * Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires.
      */
     alwaysAdmin: boolean;
+    /**
+     * A branch's id. Absent until someone sets it.
+     */
+    branch?: string;
     createdAt: string;
     email?: string;
     expired: boolean;
@@ -301,6 +377,10 @@ export type User = {
     preferredName?: string;
     role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     supabaseId: string;
+    /**
+     * Absent when the user is not on a team.
+     */
+    team?: Team;
 };
 
 export type UserWithCapabilities = {
@@ -312,6 +392,10 @@ export type UserWithCapabilities = {
      * Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires.
      */
     alwaysAdmin: boolean;
+    /**
+     * A branch's id. Absent until someone sets it.
+     */
+    branch?: string;
     /**
      * What the user holds right now: their grants plus defaults, or nothing once the account has expired.
      */
@@ -342,6 +426,10 @@ export type UserWithCapabilities = {
     preferredName?: string;
     role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     supabaseId: string;
+    /**
+     * Absent when the user is not on a team.
+     */
+    team?: Team;
 };
 
 export type UsersPage = {
@@ -372,6 +460,13 @@ export type AuthConfigWritable = {
     testMode: boolean;
 };
 
+export type BranchInputBodyWritable = {
+    /**
+     * A branch's id. Leave out to clear it.
+     */
+    branch?: string;
+};
+
 export type CapabilityHistoryPageWritable = {
     events: Array<CapabilityGrantEvent>;
     /**
@@ -380,7 +475,21 @@ export type CapabilityHistoryPageWritable = {
     nextBefore?: number;
 };
 
+export type CreateTeamInputBodyWritable = {
+    /**
+     * A branch's id.
+     */
+    branch: string;
+    name: string;
+    semester: 'spring' | 'fall';
+    year: number;
+};
+
 export type CurrentUserWritable = {
+    /**
+     * A branch's id. Absent until someone sets it.
+     */
+    branch?: string;
     /**
      * What the user may do: their grants plus defaults, or nothing once the account has expired. A modifier is listed only while its capability is held.
      */
@@ -405,6 +514,10 @@ export type CurrentUserWritable = {
     profile?: Profile;
     role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     supabaseId: string;
+    /**
+     * Absent when the user is not on a team.
+     */
+    team?: TeamWritable;
     /**
      * True when TEST_MODE is on and this is the built-in dev user.
      */
@@ -446,7 +559,7 @@ export type ExpiryInputBodyWritable = {
 };
 
 export type GrantWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
@@ -463,7 +576,7 @@ export type GrantWritable = {
 };
 
 export type GrantRequestWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
@@ -494,11 +607,33 @@ export type SetCapabilityInputBodyWritable = {
     modifiers: Array<'create_claims' | 'manage_claims'>;
 };
 
+export type SetTeamInputBodyWritable = {
+    /**
+     * Leave out to remove them from their team.
+     */
+    teamId?: string;
+};
+
+export type TeamWritable = {
+    /**
+     * A branch's id.
+     */
+    branch: string;
+    id: string;
+    name: string;
+    semester: 'spring' | 'fall';
+    year: number;
+};
+
 export type UserWritable = {
     /**
      * Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires.
      */
     alwaysAdmin: boolean;
+    /**
+     * A branch's id. Absent until someone sets it.
+     */
+    branch?: string;
     createdAt: string;
     email?: string;
     expired: boolean;
@@ -525,6 +660,10 @@ export type UserWritable = {
     preferredName?: string;
     role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     supabaseId: string;
+    /**
+     * Absent when the user is not on a team.
+     */
+    team?: TeamWritable;
 };
 
 export type UserWithCapabilitiesWritable = {
@@ -532,6 +671,10 @@ export type UserWithCapabilitiesWritable = {
      * Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires.
      */
     alwaysAdmin: boolean;
+    /**
+     * A branch's id. Absent until someone sets it.
+     */
+    branch?: string;
     /**
      * What the user holds right now: their grants plus defaults, or nothing once the account has expired.
      */
@@ -562,6 +705,10 @@ export type UserWithCapabilitiesWritable = {
     preferredName?: string;
     role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     supabaseId: string;
+    /**
+     * Absent when the user is not on a team.
+     */
+    team?: TeamWritable;
 };
 
 export type UsersPageWritable = {
@@ -596,6 +743,35 @@ export type GetAuthConfigResponses = {
 };
 
 export type GetAuthConfigResponse = GetAuthConfigResponses[keyof GetAuthConfigResponses];
+
+export type ListBranchesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/branches';
+};
+
+export type ListBranchesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ListBranchesError = ListBranchesErrors[keyof ListBranchesErrors];
+
+export type ListBranchesResponses = {
+    /**
+     * OK
+     */
+    200: Array<Branch>;
+};
+
+export type ListBranchesResponse = ListBranchesResponses[keyof ListBranchesResponses];
 
 export type ListCapabilitiesData = {
     body?: never;
@@ -713,6 +889,80 @@ export type SetPreferredNameResponses = {
 
 export type SetPreferredNameResponse = SetPreferredNameResponses[keyof SetPreferredNameResponses];
 
+export type ListTeamsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/teams';
+};
+
+export type ListTeamsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ListTeamsError = ListTeamsErrors[keyof ListTeamsErrors];
+
+export type ListTeamsResponses = {
+    /**
+     * OK
+     */
+    200: Array<Team>;
+};
+
+export type ListTeamsResponse = ListTeamsResponses[keyof ListTeamsResponses];
+
+export type CreateTeamData = {
+    body: CreateTeamInputBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/api/teams';
+};
+
+export type CreateTeamErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CreateTeamError = CreateTeamErrors[keyof CreateTeamErrors];
+
+export type CreateTeamResponses = {
+    /**
+     * Created
+     */
+    201: Team;
+};
+
+export type CreateTeamResponse = CreateTeamResponses[keyof CreateTeamResponses];
+
 export type ListUsersData = {
     body?: never;
     path?: never;
@@ -806,11 +1056,54 @@ export type GetUserResponses = {
 
 export type GetUserResponse = GetUserResponses[keyof GetUserResponses];
 
+export type SetBranchData = {
+    body: BranchInputBodyWritable;
+    path: {
+        userId: number;
+    };
+    query?: never;
+    url: '/api/users/{userId}/branch';
+};
+
+export type SetBranchErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type SetBranchError = SetBranchErrors[keyof SetBranchErrors];
+
+export type SetBranchResponses = {
+    /**
+     * OK
+     */
+    200: User;
+};
+
+export type SetBranchResponse = SetBranchResponses[keyof SetBranchResponses];
+
 export type SetCapabilityData = {
     body: SetCapabilityInputBodyWritable;
     path: {
         userId: number;
-        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
     };
     query?: never;
     url: '/api/users/{userId}/capabilities/{capability}';
@@ -951,7 +1244,7 @@ export type RevokeCapabilityData = {
         userId: number;
     };
     query: {
-        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
         /**
          * Leave out to revoke the capability and all its modifiers.
          */
@@ -1079,3 +1372,46 @@ export type SetRoleResponses = {
 };
 
 export type SetRoleResponse = SetRoleResponses[keyof SetRoleResponses];
+
+export type SetTeamData = {
+    body: SetTeamInputBodyWritable;
+    path: {
+        userId: number;
+    };
+    query?: never;
+    url: '/api/users/{userId}/team';
+};
+
+export type SetTeamErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type SetTeamError = SetTeamErrors[keyof SetTeamErrors];
+
+export type SetTeamResponses = {
+    /**
+     * OK
+     */
+    200: User;
+};
+
+export type SetTeamResponse = SetTeamResponses[keyof SetTeamResponses];

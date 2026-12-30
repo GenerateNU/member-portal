@@ -4,6 +4,8 @@ import (
 	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/GenerateNU/member-portal/api/internal/role"
 )
 
 type (
@@ -16,6 +18,8 @@ const (
 	GrantAnyCapability Capability = "grant_any_capability"
 	EditAccountExpiry  Capability = "edit_account_expiry"
 	EditRoles          Capability = "edit_roles"
+	ManageBranches     Capability = "manage_branches"
+	ManageTeams        Capability = "manage_teams"
 
 	// Example only; nothing checks it yet.
 	FinanceDashboard Capability = "finance_dashboard"
@@ -33,6 +37,9 @@ type Definition struct {
 	Description string               `json:"description"`
 	Modifiers   []ModifierDefinition `json:"modifiers" nullable:"false"`
 	Default     bool                 `json:"default"`
+
+	// Members are granted it when their role reaches this one, and can have it revoked like any other.
+	GrantedFromRole role.Role `json:"grantedFromRole,omitempty" doc:"Granted automatically on reaching this role, and removed on dropping below it. Absent if no role brings it."`
 }
 
 var List = []Definition{
@@ -57,6 +64,18 @@ var List = []Definition{
 		Modifiers:   []ModifierDefinition{},
 	},
 	{
+		Name:            ManageBranches,
+		Description:     "See members, and set which branch they are in.",
+		Modifiers:       []ModifierDefinition{},
+		GrantedFromRole: role.Chief,
+	},
+	{
+		Name:            ManageTeams,
+		Description:     "See members, create teams, and set which team members are on.",
+		Modifiers:       []ModifierDefinition{},
+		GrantedFromRole: role.Chief,
+	},
+	{
 		Name:        FinanceDashboard,
 		Description: "View the finance dashboard.",
 		Modifiers: []ModifierDefinition{
@@ -64,6 +83,17 @@ var List = []Definition{
 			{Name: ManageClaims, Description: "Review and act on everyone's claims."},
 		},
 	},
+}
+
+// GrantedWithRole lists what a member is granted on reaching a role. Members who already hold it are not backfilled.
+func GrantedWithRole(r role.Role) []Permission {
+	var out []Permission
+	for _, d := range List {
+		if d.GrantedFromRole != "" && !d.GrantedFromRole.Outranks(r) {
+			out = append(out, d.Name.Permission())
+		}
+	}
+	return out
 }
 
 func FindDefinition(c Capability) (Definition, bool) {

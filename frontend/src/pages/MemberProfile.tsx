@@ -1,16 +1,25 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useParams } from 'react-router'
 import { getUserOptions } from '../api/client'
+import { BranchLabel } from '../BranchLabel'
 import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList, capabilityListClassName, capabilityRowClassName } from '../CapabilityList'
 import { useAuth } from '../useAuth'
 import { describeExpiry } from '../accountExpiry'
-import { canGrantCapabilities, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
+import {
+  canGrantCapabilities,
+  canManageBranches,
+  canManageTeams,
+  heldCapabilitiesFromGrants,
+  holdsAnyCapability,
+} from '../capabilities'
 import { formatDate } from '../dates'
-import { AccountExpiryEditor, RoleSelect } from '../Membership'
+import { AccountExpiryEditor, BranchSelect, RoleSelect } from '../Membership'
 import { ProfileHeader } from '../ProfileHeader'
 import { ROLE_LABELS, rolesEditableBy } from '../roles'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
+import { TeamEditor } from '../TeamEditor'
+import { teamLabel } from '../teams'
 import { memberDisplayName } from '../names'
 import { BackButton } from '../ui/BackButton'
 import { Card } from '../ui/Card'
@@ -55,6 +64,8 @@ export function MemberProfile() {
   const outranksMe = !editableRoles.includes(user.role)
   const canGrant = canGrantCapabilities(me)
   const canEditRole = !outranksMe && holdsAnyCapability(me, 'access_admin', 'edit_roles')
+  const canEditBranch = !outranksMe && canManageBranches(me)
+  const canEditTeam = !outranksMe && canManageTeams(me)
   const canEditExpiry =
     !outranksMe && holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !user.alwaysAdmin
   // Once an account expires it holds nothing, but its grants are kept: show those, so they can still be edited.
@@ -80,6 +91,12 @@ export function MemberProfile() {
         <DetailList className="items-baseline gap-y-3">
           <Detail term="Role">
             {canEditRole ? <RoleSelect user={user} roles={editableRoles} /> : ROLE_LABELS[user.role]}
+          </Detail>
+          <Detail term="Branch">
+            {canEditBranch ? <BranchSelect user={user} /> : <BranchLabel branchId={user.branch} />}
+          </Detail>
+          <Detail term="Team">
+            {canEditTeam ? <TeamEditor user={user} /> : user.team ? teamLabel(user.team) : 'None'}
           </Detail>
           <Detail term="Expiry">{canEditExpiry ? <AccountExpiryEditor user={user} /> : describeExpiry(user)}</Detail>
         </DetailList>
@@ -121,7 +138,7 @@ function MemberProfileSkeleton() {
           </Card>
           <Card>
             <SectionHeading>Membership</SectionHeading>
-            <DetailListSkeleton widths={['6rem', '8rem']} />
+            <DetailListSkeleton widths={['6rem', '6rem', '7rem', '8rem']} />
           </Card>
           <Card>
             <SectionHeading>Access</SectionHeading>

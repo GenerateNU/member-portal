@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -127,11 +128,13 @@ func request(t *testing.T, email, method, path, body string, wantStatus int, out
 }
 
 type member struct {
-	ID            int64      `json:"id"`
-	PreferredName string     `json:"preferredName"`
-	Role          string     `json:"role"`
-	ExpiresAt     *time.Time `json:"expiresAt"`
-	Expired       bool       `json:"expired"`
+	ID            int64       `json:"id"`
+	PreferredName string      `json:"preferredName"`
+	Role          string      `json:"role"`
+	Branch        string      `json:"branch"`
+	Team          *store.Team `json:"team"`
+	ExpiresAt     *time.Time  `json:"expiresAt"`
+	Expired       bool        `json:"expired"`
 	Capabilities  []struct {
 		Capability string   `json:"capability"`
 		Modifiers  []string `json:"modifiers"`
@@ -293,6 +296,235 @@ func TestSetRole(t *testing.T) {
 	request(t, adminEmail, http.MethodPut, userPath(999999, "/role"), `{"role":"director"}`, http.StatusNotFound, nil)
 }
 
+func TestSetBranch(t *testing.T) {
+	const email = "branch@generatenu.test"
+	id := signIn(t, email).ID
+	path := userPath(id, "/branch")
+	request(t, adminEmail, http.MethodPut, path, `{"branch":"software"}`, http.StatusOK, nil)
+	request(t, adminEmail, http.MethodPut, path, `{"branch":"catering"}`, http.StatusUnprocessableEntity, nil)
+	if branch := signIn(t, email).Branch; branch != "software" {
+		t.Errorf("branch = %q, want software", branch)
+	}
+	request(t, adminEmail, http.MethodPut, path, `{}`, http.StatusOK, nil)
+	if branch := signIn(t, email).Branch; branch != "" {
+		t.Errorf("branch after clearing = %q, want none", branch)
+	}
+	request(t, adminEmail, http.MethodPut, userPath(999999, "/branch"), `{"branch":"software"}`, http.StatusNotFound, nil)
+}
+
+func TestAnyoneSignedInCanListBranches(t *testing.T) {
+	var branches []store.Branch
+	request(t, "branch-reader@generatenu.test", http.MethodGet, "/api/branches", "", http.StatusOK, &branches)
+	if want := (store.Branch{ID: "org_strat", Name: "Org. Strat", Color: "#ad46ff"}); !slices.Contains(branches, want) {
+		t.Errorf("branches = %+v, want %+v among them", branches, want)
+	}
+}
+
+func createTeam(t *testing.T, name string) store.Team {
+	t.Helper()
+	var team store.Team
+	request(t, adminEmail, http.MethodPost, "/api/teams", fmt.Sprintf(`{"name":%q,"branch":"data","semester":"fall","year":2026}`, name), http.StatusCreated, &team)
+	return team
+}
+
+func setTeamBody(team store.Team) string { return fmt.Sprintf(`{"teamId":%q}`, team.ID) }
+
+func TestCreateTeam(t *testing.T) {
+	team := createTeam(t, " Create Team ")
+	if team.Name != "Create Team" || team.Branch != "data" || team.Semester != "fall" || team.Year != 2026 {
+		t.Errorf("team = %+v, want Create Team, data, fall 2026", team)
+	}
+	for _, c := range []struct {
+		body string
+		want int
+	}{
+		{`{"name":"create team","branch":"data","semester":"fall","year":2026}`, http.StatusConflict},
+		{`{"name":"create team","branch":"data","semester":"spring","year":2026}`, http.StatusCreated},
+		{`{"name":"create team","branch":"data","semester":"fall","year":2027}`, http.StatusCreated},
+		{`{"name":"  ","branch":"data","semester":"fall","year":2026}`, http.StatusUnprocessableEntity},
+		{`{"name":"Bad semester","branch":"data","semester":"summer","year":2026}`, http.StatusUnprocessableEntity},
+		{`{"name":"Bad year","branch":"data","semester":"fall","year":26}`, http.StatusUnprocessableEntity},
+		{`{"name":"No semester","branch":"data","year":2026}`, http.StatusUnprocessableEntity},
+		{`{"name":"Bad branch","branch":"sales","semester":"fall","year":2026}`, http.StatusUnprocessableEntity},
+		{`{"name":"No branch","semester":"fall","year":2026}`, http.StatusUnprocessableEntity},
+		{`{"name":"No year","branch":"data","semester":"fall"}`, http.StatusUnprocessableEntity},
+	} {
+		request(t, adminEmail, http.MethodPost, "/api/teams", c.body, c.want, nil)
+	}
+
+	var teams []store.Team
+	request(t, adminEmail, http.MethodGet, "/api/teams", "", http.StatusOK, &teams)
+	if !slices.Contains(teams, team) {
+		t.Errorf("teams = %+v, want %+v among them", teams, team)
+	}
+	var order []string
+	for _, listed := range teams {
+		if strings.EqualFold(listed.Name, "create team") {
+			order = append(order, fmt.Sprintf("%s %d", listed.Semester, listed.Year))
+		}
+	}
+	if got := strings.Join(order, ","); got != "fall 2027,fall 2026,spring 2026" {
+		t.Errorf("order = %s, want the newest semester first", got)
+	}
+}
+
+func TestSetTeam(t *testing.T) {
+	const email = "team@generatenu.test"
+	id := signIn(t, email).ID
+	path := userPath(id, "/team")
+	team := createTeam(t, "Set Team")
+	setBranch := func(body string) {
+		t.Helper()
+		request(t, adminEmail, http.MethodPut, userPath(id, "/branch"), body, http.StatusOK, nil)
+	}
+	request(t, adminEmail, http.MethodPut, path, setTeamBody(team), http.StatusUnprocessableEntity, nil) // They have no branch.
+	setBranch(`{"branch":"games"}`)
+	request(t, adminEmail, http.MethodPut, path, setTeamBody(team), http.StatusUnprocessableEntity, nil)
+	setBranch(`{"branch":"data"}`)
+	request(t, adminEmail, http.MethodPut, path, setTeamBody(team), http.StatusOK, nil)
+	setBranch(`{"branch":"data"}`)
+	request(t, adminEmail, http.MethodPut, path, `{"teamId":"00000000-0000-0000-0000-000000000000"}`, http.StatusUnprocessableEntity, nil)
+	if got := signIn(t, email).Team; got == nil || *got != team {
+		t.Errorf("team = %+v, want %+v", got, team)
+	}
+	request(t, adminEmail, http.MethodPut, path, `{}`, http.StatusOK, nil)
+	if got := signIn(t, email).Team; got != nil {
+		t.Errorf("team after clearing = %+v, want none", got)
+	}
+	for _, body := range []string{`{"branch":"games"}`, `{}`} {
+		setBranch(`{"branch":"data"}`)
+		request(t, adminEmail, http.MethodPut, path, setTeamBody(team), http.StatusOK, nil)
+		setBranch(body)
+		if got := signIn(t, email).Team; got != nil {
+			t.Errorf("team after changing branch to %s = %+v, want none", body, got)
+		}
+	}
+	request(t, adminEmail, http.MethodPut, userPath(999999, "/team"), setTeamBody(team), http.StatusNotFound, nil)
+}
+
+func TestOnlyChiefsAndAboveManageBranchesAndTeams(t *testing.T) {
+	id := signIn(t, "assigned@generatenu.test").ID
+	team := createTeam(t, "Who Can Assign")
+	const ok, created, forbidden = http.StatusOK, http.StatusCreated, http.StatusForbidden
+	for _, role := range []string{"member", "lead", "chief", "director", "executive_director"} {
+		email := "manager-" + role + "@generatenu.test"
+		managerID := signIn(t, email).ID
+		request(t, adminEmail, http.MethodPut, userPath(managerID, "/role"), fmt.Sprintf(`{"role":%q}`, role), ok, nil)
+		wantOK, wantCreated := ok, created
+		if role == "member" || role == "lead" {
+			wantOK, wantCreated = forbidden, forbidden
+		}
+		for _, target := range []int64{id, managerID} {
+			request(t, email, http.MethodPut, userPath(target, "/branch"), `{"branch":"data"}`, wantOK, nil)
+			request(t, email, http.MethodPut, userPath(target, "/team"), setTeamBody(team), wantOK, nil)
+		}
+		request(t, email, http.MethodPost, "/api/teams", fmt.Sprintf(`{"name":"Created by %s","branch":"data","semester":"fall","year":2026}`, role), wantCreated, nil)
+		request(t, email, http.MethodGet, "/api/teams", "", wantOK, nil)
+		request(t, email, http.MethodGet, "/api/users", "", wantOK, nil)
+		request(t, email, http.MethodGet, userPath(id, ""), "", wantOK, nil)
+		request(t, email, http.MethodPut, userPath(id, "/role"), `{"role":"member"}`, forbidden, nil)
+	}
+}
+
+func TestManageTeamsFollowsTheRoleButCanBeChanged(t *testing.T) {
+	const email = "team-manager@generatenu.test"
+	id := signIn(t, email).ID
+	grants := userPath(id, "/grants")
+	setRole := func(role string) {
+		t.Helper()
+		request(t, adminEmail, http.MethodPut, userPath(id, "/role"), fmt.Sprintf(`{"role":%q}`, role), http.StatusOK, nil)
+	}
+	created := 0
+	expect := func(when string, canManage bool) {
+		t.Helper()
+		held := false
+		for _, c := range signIn(t, email).Capabilities {
+			held = held || c.Capability == "manage_teams"
+		}
+		if held != canManage {
+			t.Errorf("%s: holds manage_teams = %t, want %t", when, held, canManage)
+		}
+		wantCreate, wantSet := http.StatusForbidden, http.StatusForbidden
+		if canManage {
+			wantCreate, wantSet = http.StatusCreated, http.StatusOK
+		}
+		created++
+		request(t, email, http.MethodPost, "/api/teams", fmt.Sprintf(`{"name":"Managed %d","branch":"data","semester":"fall","year":2026}`, created), wantCreate, nil)
+		request(t, email, http.MethodPut, userPath(id, "/team"), `{}`, wantSet, nil)
+	}
+
+	expect("as a member", false)
+	setRole("chief")
+	expect("as a chief", true)
+	request(t, adminEmail, http.MethodDelete, grants+"?capability=manage_teams", "", http.StatusNoContent, nil)
+	expect("once revoked", false)
+	setRole("director")
+	expect("revoked, then promoted again", false)
+	setRole("lead")
+	setRole("chief")
+	expect("back to chief", true)
+	setRole("lead")
+	expect("dropped below chief", false)
+
+	request(t, adminEmail, http.MethodPut, grants, `{"capability":"manage_teams"}`, http.StatusOK, nil)
+	expect("as a lead granted it", true)
+	setRole("chief")
+	setRole("member")
+	expect("granted by hand, then dropped below chief", true)
+
+	var history struct {
+		Events []struct {
+			Capability, Action string
+			Actor              struct{ Kind string }
+		}
+	}
+	request(t, adminEmail, http.MethodGet, userPath(id, "/capability-history"), "", http.StatusOK, &history)
+	var events []string
+	for _, event := range history.Events {
+		if event.Capability == "manage_teams" {
+			events = append(events, event.Actor.Kind+" "+event.Action)
+		}
+	}
+	want := "member granted,system revoked,system granted,member revoked,system granted"
+	if got := strings.Join(events, ","); got != want {
+		t.Errorf("history = %q, want %q", got, want)
+	}
+}
+
+func TestManageBranchesCanBeGrantedAndRevoked(t *testing.T) {
+	const email = "branch-manager@generatenu.test"
+	id := signIn(t, email).ID
+	grants := userPath(id, "/grants")
+	request(t, adminEmail, http.MethodPut, grants, `{"capability":"manage_branches"}`, http.StatusOK, nil)
+	request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, http.StatusOK, nil)
+
+	request(t, adminEmail, http.MethodPut, userPath(id, "/role"), `{"role":"chief"}`, http.StatusOK, nil)
+	request(t, adminEmail, http.MethodDelete, grants+"?capability=manage_branches", "", http.StatusNoContent, nil)
+	request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, http.StatusForbidden, nil)
+
+	request(t, email, http.MethodGet, "/api/users", "", http.StatusOK, nil)
+	request(t, adminEmail, http.MethodDelete, grants+"?capability=manage_teams", "", http.StatusNoContent, nil)
+	request(t, email, http.MethodGet, "/api/users", "", http.StatusForbidden, nil) // Being a chief is not enough.
+}
+
+func TestEditRolesDoesNotCoverBranchesAndTeams(t *testing.T) {
+	const email = "only-edit-roles@generatenu.test"
+	id := signIn(t, email).ID
+	request(t, adminEmail, http.MethodPut, userPath(id, "/grants"), `{"capability":"edit_roles"}`, http.StatusOK, nil)
+	request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, http.StatusForbidden, nil)
+	request(t, email, http.MethodPut, userPath(id, "/team"), `{}`, http.StatusForbidden, nil)
+}
+
+func TestExpiredChiefLosesTheirAuthority(t *testing.T) {
+	const email = "expired-chief@generatenu.test"
+	id := signIn(t, email).ID
+	request(t, adminEmail, http.MethodPut, userPath(id, "/role"), `{"role":"chief"}`, http.StatusOK, nil)
+	request(t, email, http.MethodGet, "/api/users", "", http.StatusOK, nil)
+	request(t, adminEmail, http.MethodPut, userPath(id, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusOK, nil)
+	request(t, email, http.MethodGet, "/api/users", "", http.StatusForbidden, nil)
+	request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, http.StatusForbidden, nil)
+}
+
 func TestCannotEditSomeoneRankedAbove(t *testing.T) {
 	const editor = "rank-editor@generatenu.test"
 	editorID := signIn(t, editor).ID
@@ -303,6 +535,8 @@ func TestCannotEditSomeoneRankedAbove(t *testing.T) {
 
 	edits := []struct{ method, path, body string }{
 		{http.MethodPut, "/role", `{"role":"lead"}`},
+		{http.MethodPut, "/branch", `{"branch":"data"}`},
+		{http.MethodPut, "/team", `{}`},
 		{http.MethodPut, "/expiry", `{"expiresAt":null}`},
 		{http.MethodPut, "/grants", `{"capability":"finance_dashboard"}`},
 		{http.MethodPut, "/capabilities/finance_dashboard", `{"modifiers":[]}`},

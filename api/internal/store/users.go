@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -59,9 +60,66 @@ func (s *Store) SetExpiry(ctx context.Context, id int64, expiresAt *time.Time) (
 	return tag.RowsAffected() == 1, err
 }
 
+// SetRole also grants what the new role brings and the old one didn't, and removes what only the old one brought. It leaves
+// alone what both bring, so a revoked grant stays revoked, and anything a member granted by hand.
 func (s *Store) SetRole(ctx context.Context, id int64, r role.Role) (bool, error) {
-	tag, err := s.pool.Exec(ctx, `UPDATE users SET role = $2 WHERE id = $1`, id, r)
-	return tag.RowsAffected() == 1, err
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	// Lock the user while reading their old role, so two role changes can't overlap.
+	var old role.Role
+	err = tx.QueryRow(ctx, `SELECT role FROM users WHERE id = $1 FOR UPDATE`, id).Scan(&old)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	// Save the new role.
+	if _, err := tx.Exec(ctx, `UPDATE users SET role = $2 WHERE id = $1`, id, r); err != nil {
+		return false, err
+	}
+
+	before, after := capability.GrantedWithRole(old), capability.GrantedWithRole(r)
+	kind, memberID := ChangedBySystem.kind(), ChangedBySystem.memberIDOrNil()
+	// Grant what only the new role brings, and log it.
+	if _, err := tx.Exec(ctx,
+		`WITH added AS (
+			INSERT INTO capability_grants (user_id, capability, modifier, granted_by_kind, granted_by)
+			SELECT $1, c, '', $3, $4 FROM unnest($2::text[]) AS c
+			ON CONFLICT DO NOTHING
+			RETURNING user_id, capability, modifier, granted_by_kind, granted_by
+		)
+		`+logGranted,
+		id, capabilityNamesMissingFrom(before, after), kind, memberID); err != nil {
+		return false, err
+	}
+	// Remove what only the old role brought, except grants made by hand, and log it.
+	if _, err := tx.Exec(ctx,
+		`WITH removed AS (
+			DELETE FROM capability_grants
+			WHERE user_id = $1 AND capability = ANY($2) AND granted_by_kind = $3
+			RETURNING user_id, capability, modifier
+		)
+		`+logRevoked,
+		id, capabilityNamesMissingFrom(after, before), ActorKindSystem, kind, memberID); err != nil {
+		return false, err
+	}
+	return true, tx.Commit(ctx)
+}
+
+// capabilityNamesMissingFrom names the capabilities in ps that others lacks.
+func capabilityNamesMissingFrom(others, ps []capability.Permission) []string {
+	names := []string{}
+	for _, p := range ps {
+		if !slices.Contains(others, p) {
+			names = append(names, string(p.Capability))
+		}
+	}
+	return names
 }
 
 func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.Permission, expired bool, err error) {
@@ -101,6 +159,8 @@ type User struct {
 	FullName      *string    `json:"fullName,omitempty" doc:"From the portal profile."`
 	PreferredName *string    `json:"preferredName,omitempty" doc:"Set by the user in this app."`
 	Role          role.Role  `json:"role"`
+	Branch        *string    `json:"branch,omitempty" doc:"A branch's id. Absent until someone sets it."`
+	Team          *Team      `json:"team,omitempty" doc:"Absent when the user is not on a team."`
 	ExpiresAt     *time.Time `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
 	Expired       bool       `json:"expired"`
 	AlwaysAdmin   bool       `json:"alwaysAdmin" doc:"Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires."`
@@ -110,13 +170,15 @@ type User struct {
 
 const accountExpired = `(users.expires_at IS NOT NULL AND users.expires_at <= now())`
 
-const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, expires_at,
+const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, branch,
+	(SELECT json_build_object('id', id, 'name', name, 'branch', branch, 'semester', semester, 'year', year) FROM teams WHERE teams.id = users.team_id),
+	expires_at,
 	` + accountExpired + `, created_at`
 
 func scanUser(r pgx.CollectableRow) (User, error) {
 	u := User{Grants: []Grant{}}
 	return u, r.Scan(&u.ID, &u.SupabaseID, &u.Email, &u.NUID, &u.FullName, &u.PreferredName, &u.Role,
-		&u.ExpiresAt, &u.Expired, &u.CreatedAt)
+		&u.Branch, &u.Team, &u.ExpiresAt, &u.Expired, &u.CreatedAt)
 }
 
 func (s *Store) GetUser(ctx context.Context, id int64) (User, error) {
@@ -360,7 +422,7 @@ func (s *Store) SeedTestUsers(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		for _, g := range u.grants {
+		for _, g := range slices.Concat(capability.GrantedWithRole(u.role), u.grants) {
 			if _, err := s.AddGrant(ctx, id, g.Capability, g.Modifier, ChangedBySystem); err != nil {
 				return err
 			}

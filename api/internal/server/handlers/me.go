@@ -43,6 +43,8 @@ type CurrentUser struct {
 	Email         string            `json:"email"`
 	PreferredName string            `json:"preferredName,omitempty" doc:"Set by the user in this app."`
 	Role          role.Role         `json:"role"`
+	Branch        *string           `json:"branch,omitempty" doc:"A branch's id. Absent until someone sets it."`
+	Team          *store.Team       `json:"team,omitempty" doc:"Absent when the user is not on a team."`
 	ExpiresAt     *time.Time        `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
 	Expired       bool              `json:"expired"`
 	TestUser      bool              `json:"testUser" doc:"True when TEST_MODE is on and this is the built-in dev user."`
@@ -96,7 +98,7 @@ func (h *handlers) me(ctx context.Context, _ *struct{}) (*MeOutput, error) {
 	if row.PreferredName != nil {
 		out.PreferredName = *row.PreferredName
 	}
-	out.Role = row.Role
+	out.Role, out.Branch, out.Team = row.Role, row.Branch, row.Team
 	out.ExpiresAt, out.Expired = row.ExpiresAt, row.Expired && !u.IsTestUser
 
 	set, err := h.deps.CapabilityLookup.CapabilitiesOf(ctx, u)

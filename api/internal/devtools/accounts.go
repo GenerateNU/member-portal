@@ -3,6 +3,7 @@ package devtools
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -108,7 +109,7 @@ func seedAccounts(ctx context.Context, pool *pgxpool.Pool) error {
 		if err != nil {
 			return err
 		}
-		for _, g := range a.grants {
+		for _, g := range slices.Concat(capability.GrantedWithRole(a.role), a.grants) {
 			if _, err := st.AddGrant(ctx, id, g.Capability, g.Modifier, store.ChangedBySystem); err != nil {
 				return err
 			}
