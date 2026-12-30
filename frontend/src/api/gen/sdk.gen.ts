@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateBudgetData, CreateBudgetErrors, CreateBudgetResponses, CreateOrderData, CreateOrderErrors, CreateOrderResponses, CreateReimbursementData, CreateReimbursementErrors, CreateReimbursementResponses, CreateTeamData, CreateTeamErrors, CreateTeamResponses, GetAuthConfigData, GetAuthConfigErrors, GetAuthConfigResponses, GetFinanceRequestData, GetFinanceRequestErrors, GetFinanceRequestResponses, GetFinanceSettingsData, GetFinanceSettingsErrors, GetFinanceSettingsResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetNewRequestFormData, GetNewRequestFormErrors, GetNewRequestFormResponses, GetUserData, GetUserErrors, GetUserResponses, GrantCapabilityData, GrantCapabilityErrors, GrantCapabilityResponses, ListBranchesData, ListBranchesErrors, ListBranchesResponses, ListBudgetsData, ListBudgetsErrors, ListBudgetsResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListCapabilityHistoryData, ListCapabilityHistoryErrors, ListCapabilityHistoryResponses, ListTeamsData, ListTeamsErrors, ListTeamsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, RevokeCapabilityData, RevokeCapabilityErrors, RevokeCapabilityResponses, SaveFinanceSettingsData, SaveFinanceSettingsErrors, SaveFinanceSettingsResponses, SetAccountExpiryData, SetAccountExpiryErrors, SetAccountExpiryResponses, SetBranchData, SetBranchErrors, SetBranchResponses, SetCapabilityData, SetCapabilityErrors, SetCapabilityResponses, SetPreferredNameData, SetPreferredNameErrors, SetPreferredNameResponses, SetRoleData, SetRoleErrors, SetRoleResponses, SetTeamData, SetTeamErrors, SetTeamResponses, UpdateBudgetData, UpdateBudgetErrors, UpdateBudgetResponses } from './types.gen';
+import type { CancelFinanceRequestData, CancelFinanceRequestErrors, CancelFinanceRequestResponses, CreateBudgetData, CreateBudgetErrors, CreateBudgetResponses, CreateOrderData, CreateOrderErrors, CreateOrderResponses, CreateReimbursementData, CreateReimbursementErrors, CreateReimbursementResponses, CreateTeamData, CreateTeamErrors, CreateTeamResponses, EditOrderData, EditOrderErrors, EditOrderResponses, EditReimbursementData, EditReimbursementErrors, EditReimbursementResponses, GetAuthConfigData, GetAuthConfigErrors, GetAuthConfigResponses, GetFinanceRequestData, GetFinanceRequestErrors, GetFinanceRequestResponses, GetFinanceSettingsData, GetFinanceSettingsErrors, GetFinanceSettingsResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetNewRequestFormData, GetNewRequestFormErrors, GetNewRequestFormResponses, GetUserData, GetUserErrors, GetUserResponses, GrantCapabilityData, GrantCapabilityErrors, GrantCapabilityResponses, ListBranchesData, ListBranchesErrors, ListBranchesResponses, ListBudgetsData, ListBudgetsErrors, ListBudgetsResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListCapabilityHistoryData, ListCapabilityHistoryErrors, ListCapabilityHistoryResponses, ListFinanceRequestsData, ListFinanceRequestsErrors, ListFinanceRequestsResponses, ListTeamsData, ListTeamsErrors, ListTeamsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, RevokeCapabilityData, RevokeCapabilityErrors, RevokeCapabilityResponses, SaveFinanceSettingsData, SaveFinanceSettingsErrors, SaveFinanceSettingsResponses, SetAccountExpiryData, SetAccountExpiryErrors, SetAccountExpiryResponses, SetBranchData, SetBranchErrors, SetBranchResponses, SetCapabilityData, SetCapabilityErrors, SetCapabilityResponses, SetPreferredNameData, SetPreferredNameErrors, SetPreferredNameResponses, SetRoleData, SetRoleErrors, SetRoleResponses, SetTeamData, SetTeamErrors, SetTeamResponses, UpdateBudgetData, UpdateBudgetErrors, UpdateBudgetResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -109,6 +109,21 @@ export const createOrder = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
+ * Edit your own order before finance decides on it
+ *
+ * Requires the request_funds capability.
+ */
+export const editOrder = <ThrowOnError extends boolean = false>(options: Options<EditOrderData, ThrowOnError>): RequestResult<EditOrderResponses, EditOrderErrors, ThrowOnError> => (options.client ?? client).put<EditOrderResponses, EditOrderErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/finance/orders/{requestId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Request a reimbursement
  *
  * It waits for a receipt before finance reviews it.
@@ -126,6 +141,34 @@ export const createReimbursement = <ThrowOnError extends boolean = false>(option
 });
 
 /**
+ * Edit your own reimbursement before finance decides on it
+ *
+ * Requires the request_funds capability.
+ */
+export const editReimbursement = <ThrowOnError extends boolean = false>(options: Options<EditReimbursementData, ThrowOnError>): RequestResult<EditReimbursementResponses, EditReimbursementErrors, ThrowOnError> => (options.client ?? client).put<EditReimbursementResponses, EditReimbursementErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/finance/reimbursements/{requestId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Orders and reimbursements, newest first, a page at a time
+ *
+ * `scope=mine` lists the caller's own. `scope=orders` lists everyone's orders and needs view_all_orders. `scope=all` lists everything and needs finance_dashboard.
+ *
+ * Requires the request_funds capability or the finance_dashboard capability.
+ */
+export const listFinanceRequests = <ThrowOnError extends boolean = false>(options?: Options<ListFinanceRequestsData, ThrowOnError>): RequestResult<ListFinanceRequestsResponses, ListFinanceRequestsErrors, ThrowOnError> => (options?.client ?? client).get<ListFinanceRequestsResponses, ListFinanceRequestsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/finance/requests',
+    ...options
+});
+
+/**
  * One request, with its history and receipts
  *
  * Requires the request_funds capability or the finance_dashboard capability.
@@ -133,6 +176,17 @@ export const createReimbursement = <ThrowOnError extends boolean = false>(option
 export const getFinanceRequest = <ThrowOnError extends boolean = false>(options: Options<GetFinanceRequestData, ThrowOnError>): RequestResult<GetFinanceRequestResponses, GetFinanceRequestErrors, ThrowOnError> => (options.client ?? client).get<GetFinanceRequestResponses, GetFinanceRequestErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/finance/requests/{requestId}',
+    ...options
+});
+
+/**
+ * Cancel your own request before finance decides on it
+ *
+ * Requires the request_funds capability.
+ */
+export const cancelFinanceRequest = <ThrowOnError extends boolean = false>(options: Options<CancelFinanceRequestData, ThrowOnError>): RequestResult<CancelFinanceRequestResponses, CancelFinanceRequestErrors, ThrowOnError> => (options.client ?? client).post<CancelFinanceRequestResponses, CancelFinanceRequestErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/finance/requests/{requestId}/cancel',
     ...options
 });
 

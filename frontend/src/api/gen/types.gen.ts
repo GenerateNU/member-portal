@@ -304,6 +304,30 @@ export type ExpiryInputBody = {
     expiresAt: string | null;
 };
 
+export type FinanceRequest = {
+    archivedAt?: string;
+    budget: BudgetName;
+    createdAt: string;
+    description: string;
+    /**
+     * What it really cost, once finance records it.
+     */
+    finalCents?: number;
+    id: number;
+    kind: 'order' | 'reimbursement';
+    preApproved: boolean;
+    productUrl?: string;
+    purchasedOn?: string;
+    quantity?: number;
+    requestedCents: number;
+    requesterEmail: string;
+    requesterId: number;
+    requesterName: string;
+    status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
+    unitCostCents?: number;
+    vendor?: string;
+};
+
 export type FinanceRequestDetails = {
     /**
      * A URL to the JSON Schema for this object.
@@ -348,6 +372,18 @@ export type FinanceRequestEvent = {
     note?: string;
     occurredAt: string;
     status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
+};
+
+export type FinanceRequestsPage = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Pass as before for the next page. Absent on the last page.
+     */
+    nextBefore?: number;
+    requests: Array<FinanceRequest>;
 };
 
 export type FinanceSettings = {
@@ -838,6 +874,14 @@ export type FinanceRequestDetailsWritable = {
     voucher?: VoucherDetails;
 };
 
+export type FinanceRequestsPageWritable = {
+    /**
+     * Pass as before for the next page. Absent on the last page.
+     */
+    nextBefore?: number;
+    requests: Array<FinanceRequest>;
+};
+
 export type FinanceSettingsWritable = {
     /**
      * Shown to finance beside the budgets: what the parts of a budget code and the index codes mean.
@@ -1317,6 +1361,53 @@ export type CreateOrderResponses = {
 
 export type CreateOrderResponse = CreateOrderResponses[keyof CreateOrderResponses];
 
+export type EditOrderData = {
+    body: OrderFieldsWritable;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/orders/{requestId}';
+};
+
+export type EditOrderErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type EditOrderError = EditOrderErrors[keyof EditOrderErrors];
+
+export type EditOrderResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type EditOrderResponse = EditOrderResponses[keyof EditOrderResponses];
+
 export type CreateReimbursementData = {
     body: ReimbursementFieldsWritable;
     path?: never;
@@ -1353,6 +1444,108 @@ export type CreateReimbursementResponses = {
 };
 
 export type CreateReimbursementResponse = CreateReimbursementResponses[keyof CreateReimbursementResponses];
+
+export type EditReimbursementData = {
+    body: ReimbursementFieldsWritable;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/reimbursements/{requestId}';
+};
+
+export type EditReimbursementErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type EditReimbursementError = EditReimbursementErrors[keyof EditReimbursementErrors];
+
+export type EditReimbursementResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type EditReimbursementResponse = EditReimbursementResponses[keyof EditReimbursementResponses];
+
+export type ListFinanceRequestsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        kind?: 'order' | 'reimbursement';
+        /**
+         * Any of these. Leave out for every status.
+         */
+        status?: Array<'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled'> | null;
+        branch?: string;
+        /**
+         * Matches the description, vendor, budget, team or requester.
+         */
+        q?: string;
+        archived?: 'hide' | 'only' | 'include';
+        scope?: 'mine' | 'orders' | 'all';
+        /**
+         * The previous page's nextBefore. Leave out for the newest.
+         */
+        before?: number;
+        limit?: number;
+    };
+    url: '/api/finance/requests';
+};
+
+export type ListFinanceRequestsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ListFinanceRequestsError = ListFinanceRequestsErrors[keyof ListFinanceRequestsErrors];
+
+export type ListFinanceRequestsResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestsPage;
+};
+
+export type ListFinanceRequestsResponse = ListFinanceRequestsResponses[keyof ListFinanceRequestsResponses];
 
 export type GetFinanceRequestData = {
     body?: never;
@@ -1396,6 +1589,53 @@ export type GetFinanceRequestResponses = {
 };
 
 export type GetFinanceRequestResponse = GetFinanceRequestResponses[keyof GetFinanceRequestResponses];
+
+export type CancelFinanceRequestData = {
+    body?: never;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/cancel';
+};
+
+export type CancelFinanceRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CancelFinanceRequestError = CancelFinanceRequestErrors[keyof CancelFinanceRequestErrors];
+
+export type CancelFinanceRequestResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type CancelFinanceRequestResponse = CancelFinanceRequestResponses[keyof CancelFinanceRequestResponses];
 
 export type GetFinanceSettingsData = {
     body?: never;
