@@ -1,9 +1,9 @@
+import { PlusIcon } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { createTeamMutation, listTeamsOptions, listTeamsQueryKey, setTeamMutation, type User } from './api/client'
 import { useBranches } from './branches'
 import { useRefetchMember } from './hooks/useRefetchMember'
-import { PlusIcon } from './icons'
 import { Select } from './Select'
 import { SEMESTER_LABELS, SEMESTERS, semesterOf, teamLabel } from './teams'
 import { Button } from './ui/Button'
@@ -60,7 +60,7 @@ function CreateTeam({ branch, onCreated }: CreateTeamProps) {
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <PlusIcon width={16} height={16} />
+        <PlusIcon size={16} />
         Create a team
       </Button>
       {open && <CreateTeamModal branch={branch} onCreated={onCreated} onClose={() => setOpen(false)} />}

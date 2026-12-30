@@ -1,8 +1,8 @@
+import { ArrowRightIcon, CloudSunIcon, ExternalLinkIcon, MoonIcon, PencilIcon, SunIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { twMerge } from 'tailwind-merge'
 import { useAuth } from '../useAuth'
-import { ArrowRightIcon, CloudSunIcon, ExternalIcon, MoonIcon, PencilIcon, SunIcon } from '../icons'
 import { buttonClassName } from '../ui/buttonClassName'
 import { Card } from '../ui/Card'
 import { SectionHeading } from '../ui/Heading'
@@ -29,7 +29,7 @@ export function Home() {
           className={`min-h-48 justify-end gap-2 uppercase md:col-span-2 min-[1100px]:col-span-1 ${darkDotGridClassName}`}
         >
           <p className="ml-1 inline-flex items-center gap-2 font-mono text-sm leading-none text-yellow">
-            <Icon width={16} height={16} />
+            <Icon size={16} />
             Hey {firstName},
           </p>
           <p className="font-mono text-[clamp(2.5rem,5vw,3.75rem)] leading-none font-bold tracking-[-0.03em]">
@@ -41,11 +41,11 @@ export function Home() {
           <SectionHeading>Quick actions</SectionHeading>
           <div className="flex flex-col gap-2">
             <Link to="/profile" className={quickActionClassName}>
-              <PencilIcon width={16} height={16} />
+              <PencilIcon size={16} />
               Set preferred name
             </Link>
             <a href={config.portalUrl} className={quickActionClassName}>
-              <ExternalIcon width={16} height={16} />
+              <ExternalLinkIcon size={16} />
               {profile ? 'Edit portal profile' : 'Finish portal profile'}
             </a>
           </div>

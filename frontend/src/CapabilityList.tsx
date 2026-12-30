@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { PlusIcon } from 'lucide-react'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import {
   listCapabilityHistoryInfiniteQueryKey,
@@ -10,7 +11,6 @@ import {
 } from './api/client'
 import { humanizeName, useCapabilityCatalog, type Capability, type Modifier } from './capabilities'
 import { useRefetchMember } from './hooks/useRefetchMember'
-import { PlusIcon } from './icons'
 import { MultiSelect, type Option } from './MultiSelect'
 import { NoAccess } from './NoAccess'
 import { Select } from './Select'
@@ -183,11 +183,7 @@ function AddCapability({
         disabled={busy}
         onClick={() => setOpen((o) => !o)}
       >
-        <PlusIcon
-          width={16}
-          height={16}
-          className="flex-none transition-[rotate] duration-200 group-data-open/add:rotate-45"
-        />
+        <PlusIcon size={16} className="flex-none transition-[rotate] duration-200 group-data-open/add:rotate-45" />
         Add a capability
       </button>
       {open && (

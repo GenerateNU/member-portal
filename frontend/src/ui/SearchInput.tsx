@@ -1,5 +1,5 @@
+import { SearchIcon, XIcon } from 'lucide-react'
 import { useRef } from 'react'
-import { SearchIcon, XIcon } from '../icons'
 import { Spinner } from '../Skeleton'
 import { Input } from './FormControls'
 
@@ -60,7 +60,7 @@ export function SearchInput({
               input.current?.focus()
             }}
           >
-            <XIcon />
+            <XIcon size={16} />
           </button>
         )
       )}

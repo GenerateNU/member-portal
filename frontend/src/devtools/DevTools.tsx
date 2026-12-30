@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { CodeIcon, XIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { errorMessage, getAuthConfigOptions, setTokenProvider, type AuthConfig } from '../api/client'
-import { CodeIcon, XIcon } from '../icons'
 import { readTestSession, startTestSession, TEST_SCREEN_LABELS, type TestScreen } from './testSession'
 import { Button } from '../ui/Button'
 import { SectionHeading } from '../ui/Heading'
@@ -82,7 +82,7 @@ function DevToolsWidget() {
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
       >
-        <CodeIcon width={16} height={16} />
+        <CodeIcon size={16} />
         Dev
       </Button>
 
@@ -109,7 +109,7 @@ function DevToolsWidget() {
               aria-label="Close dev tools"
               onClick={() => dialog.current?.close()}
             >
-              <XIcon />
+              <XIcon size={16} />
             </button>
           </div>
 

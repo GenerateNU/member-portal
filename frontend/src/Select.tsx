@@ -1,7 +1,7 @@
+import { CheckIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { twMerge } from 'tailwind-merge'
 import { usePopover } from './hooks/usePopover'
-import { CheckIcon } from './icons'
 import type { Option } from './MultiSelect'
 import { SelectTrigger, selectPanelClassName } from './ui/SelectTrigger'
 
@@ -135,7 +135,7 @@ export function Select<T extends string>({
                 {o.icon}
                 {o.label}
               </span>
-              {i === selectedIndex && <CheckIcon className="flex-none text-blue" />}
+              {i === selectedIndex && <CheckIcon size={16} className="flex-none text-blue" />}
             </li>
           ))}
         </ul>
