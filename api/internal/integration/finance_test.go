@@ -45,6 +45,7 @@ func createBudget(t *testing.T, code string) budget {
 
 func TestBudgetCodesAreUnique(t *testing.T) {
 	finance := signInFinanceReviewer(t)
+	createBudget(t, "SW-SW-01")
 	b := createBudget(t, "TEST-UNIQUE")
 	body := `{"code":"SW-SW-01","branchId":null,"teamName":null,"minimumRole":"member","lineItem":"Materials","indexCode":"390255","active":true,"allocatedCents":null}`
 	request(t, finance, http.MethodPut, fmt.Sprintf("/api/finance/budgets/%d", b.ID), body, http.StatusConflict, nil)
