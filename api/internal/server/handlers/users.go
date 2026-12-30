@@ -125,6 +125,7 @@ type UserIDInput struct {
 type UserWithCapabilitiesOutput struct{ Body UserWithCapabilities }
 
 func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapabilitiesOutput, error) {
+	// Expired accounts can't view anyone.
 	if err := h.requireActiveAccount(ctx); err != nil {
 		return nil, err
 	}
@@ -136,6 +137,7 @@ func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapab
 	if err != nil {
 		return nil, err
 	}
+	// Hide the NUID, Supabase ID and grants from callers who can't edit members.
 	if !held.HasAny(memberEditors...) {
 		out.Body.User = withoutManagerFields(out.Body.User)
 	}
