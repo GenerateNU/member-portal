@@ -15,8 +15,17 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   cancelled: 'Cancelled',
 }
 
+export const REVIEW_STATUSES: Record<RequestKind, RequestStatus[]> = {
+  order: ['pending_review', 'approved', 'ordered', 'arrived', 'rejected'],
+  reimbursement: ['missing_receipt', 'in_review', 'approved', 'paid', 'rejected'],
+}
+
 export function isAwaitingReview(status: RequestStatus) {
   return status === 'pending_review' || status === 'missing_receipt' || status === 'in_review'
+}
+
+export function isFinished(status: RequestStatus) {
+  return status === 'arrived' || status === 'paid' || status === 'rejected' || status === 'cancelled'
 }
 
 export function needsRequesterAction(status: RequestStatus) {
