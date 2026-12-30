@@ -18,6 +18,7 @@ type Deps struct {
 	Config           config.Config
 	Store            *store.Store
 	Portal           *portal.Client
+	ReceiptFiles     ReceiptFiles
 	CapabilityLookup *capability.CapabilityLookup
 }
 
@@ -34,6 +35,7 @@ func Register(api huma.API, deps Deps) {
 	h.registerBranches(api)
 	h.registerTeams(api)
 	h.registerFinanceRequests(api)
+	h.registerFinanceReceipts(api)
 	h.registerFinanceBudgets(api)
 }
 

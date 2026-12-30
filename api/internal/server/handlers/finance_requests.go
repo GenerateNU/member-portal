@@ -340,6 +340,7 @@ func (h *handlers) financeRequestOutput(ctx context.Context, id int64) (*Finance
 	if err != nil {
 		return nil, financeRequestError(err)
 	}
+	h.addReceiptLinks(&details)
 	return &FinanceRequestOutput{Body: details}, nil
 }
 
@@ -347,7 +348,8 @@ func financeRequestError(err error) error {
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return huma.Error404NotFound("request not found")
-	case errors.Is(err, store.ErrStatusNotAllowed), errors.Is(err, store.ErrBudgetNotChargeable):
+	case errors.Is(err, store.ErrStatusNotAllowed), errors.Is(err, store.ErrReceiptsNotAllowed), errors.Is(err, store.ErrTooManyReceipts),
+		errors.Is(err, store.ErrBudgetNotChargeable):
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.Is(err, store.ErrRequestCancelled), errors.Is(err, store.ErrReceiptRequired), errors.Is(err, store.ErrNoLongerInReview),
 		errors.Is(err, store.ErrRequestArchived), errors.Is(err, store.ErrRequestUnfinished),
@@ -434,6 +436,7 @@ type FileOutput struct {
 	ContentType        string `header:"Content-Type"`
 	ContentDisposition string `header:"Content-Disposition"`
 	ContentTypeOptions string `header:"X-Content-Type-Options"`
+	CacheControl       string `header:"Cache-Control"`
 	Body               []byte
 }
 

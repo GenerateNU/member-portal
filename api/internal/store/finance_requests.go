@@ -17,8 +17,10 @@ var (
 	ErrRequestCancelled    = errors.New("the requester cancelled this request")
 	ErrReceiptRequired     = errors.New("this request has no receipt yet")
 	ErrNoLongerInReview    = errors.New("this request is no longer awaiting review")
+	ErrTooManyReceipts     = errors.New("this request already has the most receipts it can hold")
 	ErrRequestArchived     = errors.New("this request is archived: restore it first")
 	ErrRequestUnfinished   = errors.New("only finished requests can be archived")
+	ErrReceiptsNotAllowed  = errors.New("orders don't take receipts")
 	ErrBudgetNotChargeable = errors.New("you can't charge that budget")
 	ErrRequestChanged      = errors.New("this request changed since you opened it: check the changes and review it again")
 )
@@ -138,12 +140,22 @@ func (s *Store) ListFinanceRequests(ctx context.Context, p ListFinanceRequestsPa
 
 type FinanceRequestEvent struct {
 	ID         int64          `json:"id"`
-	Action     string         `json:"action" enum:"status,archived,restored,edited"`
+	Action     string         `json:"action" enum:"status,archived,restored,edited,receipt_added,receipt_removed"`
 	Status     finance.Status `json:"status"`
 	FinalCents *int64         `json:"finalCents,omitempty"`
 	Note       string         `json:"note,omitempty"`
 	ActorName  *string        `json:"actorName,omitempty"`
 	OccurredAt time.Time      `json:"occurredAt"`
+}
+
+type Receipt struct {
+	ID          int64     `json:"id"`
+	Filename    string    `json:"filename"`
+	ContentType string    `json:"contentType"`
+	SizeBytes   int32     `json:"sizeBytes"`
+	UploadedAt  time.Time `json:"uploadedAt"`
+	DriveFileID string    `json:"-"`
+	PreviewURL  string    `json:"previewUrl,omitempty" db:"-" doc:"Google Drive's embeddable viewer. Absent when files are stored locally."`
 }
 
 type VoucherDetails struct {
@@ -156,8 +168,12 @@ type VoucherDetails struct {
 
 type FinanceRequestDetails struct {
 	FinanceRequest
-	Events  []FinanceRequestEvent `json:"events" nullable:"false" doc:"Oldest first."`
-	Voucher *VoucherDetails       `json:"voucher,omitempty" doc:"Reimbursements only."`
+	Events   []FinanceRequestEvent `json:"events" nullable:"false" doc:"Oldest first."`
+	Receipts []Receipt             `json:"receipts" nullable:"false"`
+	Voucher  *VoucherDetails       `json:"voucher,omitempty" doc:"Reimbursements only."`
+
+	DriveFolderID     *string `json:"-"`
+	ReceiptsFolderURL string  `json:"receiptsFolderUrl,omitempty" doc:"The Google Drive folder. Absent until the first receipt."`
 }
 
 func (s *Store) GetFinanceRequest(ctx context.Context, id int64) (FinanceRequestDetails, error) {
@@ -165,10 +181,10 @@ func (s *Store) GetFinanceRequest(ctx context.Context, id int64) (FinanceRequest
 	voucher := VoucherDetails{AccountCode: finance.VoucherAccountCode}
 	err := s.pool.QueryRow(ctx,
 		`SELECT `+financeRequestColumns+`, coalesce(users.full_name, users.email, ''), coalesce(users.nuid, ''),
-			coalesce(r.mailing_address, ''), b.index_code
+			coalesce(r.mailing_address, ''), b.index_code, r.drive_folder_id
 		 FROM `+financeRequestTables+` WHERE r.id = $1`, id,
 	).Scan(append(d.scanTargets(), &voucher.PayeeName, &voucher.PayeeNUID, &voucher.MailingAddress,
-		&voucher.IndexCode)...)
+		&voucher.IndexCode, &d.DriveFolderID)...)
 	if err != nil {
 		return d, err
 	}
@@ -183,7 +199,15 @@ func (s *Store) GetFinanceRequest(ctx context.Context, id int64) (FinanceRequest
 	if err != nil {
 		return d, err
 	}
-	d.Events, err = pgx.CollectRows(rows, pgx.RowToStructByPos[FinanceRequestEvent])
+	if d.Events, err = pgx.CollectRows(rows, pgx.RowToStructByPos[FinanceRequestEvent]); err != nil {
+		return d, err
+	}
+	rows, err = s.pool.Query(ctx,
+		`SELECT id, filename, content_type, size_bytes, uploaded_at, drive_file_id FROM finance_receipts WHERE request_id = $1 ORDER BY id`, id)
+	if err != nil {
+		return d, err
+	}
+	d.Receipts, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Receipt])
 	return d, err
 }
 
@@ -303,6 +327,8 @@ const (
 	requestArchived = "archived"
 	requestRestored = "restored"
 	requestEdited   = "edited"
+	receiptAdded    = "receipt_added"
+	receiptRemoved  = "receipt_removed"
 )
 
 type newFinanceRequestEvent struct {
@@ -426,4 +452,113 @@ func (s *Store) SetFinanceRequestArchived(ctx context.Context, id int64, archive
 			requestID: id, action: action, status: r.status, actorID: actorID,
 		})
 	})
+}
+
+type NewReceipt struct {
+	RequestID   int64
+	Filename    string
+	ContentType string
+	SizeBytes   int
+	DriveFileID string
+	UploaderID  int64
+}
+
+func (r lockedFinanceRequest) checkAcceptsReceipt() error {
+	switch {
+	case r.kind != finance.Reimbursement:
+		return ErrReceiptsNotAllowed
+	case !r.status.AwaitingReview():
+		return ErrNoLongerInReview
+	case r.receipts >= finance.MaxReceipts:
+		return ErrTooManyReceipts
+	}
+	return nil
+}
+
+func (s *Store) CheckAcceptsReceipt(ctx context.Context, requestID int64) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		r, err := lockFinanceRequest(ctx, tx, requestID)
+		if err != nil {
+			return err
+		}
+		return r.checkAcceptsReceipt()
+	})
+}
+
+// SaveDriveFolder keeps the folder another upload already saved, and returns the one kept.
+func (s *Store) SaveDriveFolder(ctx context.Context, requestID int64, folderID string) (keptFolderID string, err error) {
+	err = s.pool.QueryRow(ctx,
+		`UPDATE finance_requests SET drive_folder_id = coalesce(drive_folder_id, $2) WHERE id = $1 RETURNING drive_folder_id`,
+		requestID, folderID).Scan(&keptFolderID)
+	return keptFolderID, err
+}
+
+func (s *Store) AddReceipt(ctx context.Context, n NewReceipt) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		r, err := lockFinanceRequest(ctx, tx, n.RequestID)
+		if err != nil {
+			return err
+		}
+		if err := r.checkAcceptsReceipt(); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO finance_receipts (request_id, filename, content_type, size_bytes, drive_file_id) VALUES ($1, $2, $3, $4, $5)`,
+			n.RequestID, n.Filename, n.ContentType, n.SizeBytes, n.DriveFileID); err != nil {
+			return err
+		}
+		if err := recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
+			requestID: n.RequestID, action: receiptAdded, status: r.status, actorID: n.UploaderID,
+		}); err != nil {
+			return err
+		}
+		if r.status != finance.MissingReceipt {
+			return nil
+		}
+		if err := setFinanceRequestStatus(ctx, tx, n.RequestID, finance.InReview); err != nil {
+			return err
+		}
+		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
+			requestID: n.RequestID, action: statusChanged, status: finance.InReview, actorID: n.UploaderID,
+		})
+	})
+}
+
+func (s *Store) DeleteReceipt(ctx context.Context, requestID, receiptID, actorID int64) (driveFileID string, err error) {
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		r, err := lockFinanceRequest(ctx, tx, requestID)
+		if err != nil {
+			return err
+		}
+		if !r.status.AwaitingReview() {
+			return ErrNoLongerInReview
+		}
+		if err := tx.QueryRow(ctx,
+			`DELETE FROM finance_receipts WHERE id = $1 AND request_id = $2 RETURNING drive_file_id`, receiptID, requestID,
+		).Scan(&driveFileID); err != nil {
+			return err
+		}
+		if err := recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
+			requestID: requestID, action: receiptRemoved, status: r.status, actorID: actorID,
+		}); err != nil {
+			return err
+		}
+		if r.receipts > 1 || r.status == finance.MissingReceipt {
+			return nil
+		}
+		if err := setFinanceRequestStatus(ctx, tx, requestID, finance.MissingReceipt); err != nil {
+			return err
+		}
+		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
+			requestID: requestID, action: statusChanged, status: finance.MissingReceipt, actorID: actorID,
+		})
+	})
+	return driveFileID, err
+}
+
+func (s *Store) ReceiptFile(ctx context.Context, requestID, receiptID int64) (contentType, driveFileID string, err error) {
+	err = s.pool.QueryRow(ctx,
+		`SELECT content_type, drive_file_id FROM finance_receipts WHERE id = $1 AND request_id = $2`, receiptID, requestID,
+	).Scan(&contentType, &driveFileID)
+	return contentType, driveFileID, err
 }
