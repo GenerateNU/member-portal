@@ -6,7 +6,13 @@ import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList, capabilityListClassName, capabilityRowClassName } from '../CapabilityList'
 import { useAuth } from '../useAuth'
 import { describeExpiry } from '../accountExpiry'
-import { canGrantCapabilities, canManageTeams, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
+import {
+  canGrantCapabilities,
+  canManageTeams,
+  canManageUsers,
+  heldCapabilitiesFromGrants,
+  holdsAnyCapability,
+} from '../capabilities'
 import { formatDate } from '../dates'
 import { AccountExpiryEditor, BranchSelect, RoleSelect } from '../Membership'
 import { canChangeBranchOf, canEditEveryBranch, whyCannotEdit } from '../memberEditing'
@@ -60,6 +66,7 @@ export function MemberProfile() {
   const canEdit = !cannotEditReason
   const canEditBranch = canChangeBranchOf(me, user)
   const canGrant = canGrantCapabilities(me)
+  const seesGrants = canManageUsers(me)
   const canEditRole = canEdit && holdsAnyCapability(me, 'access_admin', 'edit_roles')
   const canEditTeam = canEdit && canManageTeams(me)
   const canEditExpiry = canEdit && holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !user.alwaysAdmin
@@ -80,7 +87,7 @@ export function MemberProfile() {
 
       <Card className={fadeInClassName}>
         <SectionHeading>Membership</SectionHeading>
-        {cannotEditReason && <p className="text-sm text-muted">{cannotEditReason}</p>}
+        {cannotEditReason && seesGrants && <p className="text-sm text-muted">{cannotEditReason}</p>}
         <DetailList className="items-baseline gap-y-3">
           <Detail term="Role">
             {canEditRole ? <RoleSelect user={user} roles={editableRoles} /> : ROLE_LABELS[user.role]}
@@ -103,13 +110,14 @@ export function MemberProfile() {
         <SectionHeading>Access</SectionHeading>
         {user.expired && (
           <Notice>
-            This account expired on {formatDate(user.expiresAt!)}, so none of this counts until it is renewed.
+            This account expired on {formatDate(user.expiresAt!)}, so{' '}
+            {seesGrants ? 'none of this counts' : 'it holds no capabilities'} until it is renewed.
           </Notice>
         )}
         {canGrant && canEdit ? (
           <CapabilityEditor userId={user.id} held={shownCapabilities} grants={user.grants} />
         ) : (
-          <CapabilityList held={shownCapabilities} />
+          (!user.expired || seesGrants) && <CapabilityList held={shownCapabilities} />
         )}
         {canGrant && <CapabilityHistory userId={user.id} />}
       </Card>

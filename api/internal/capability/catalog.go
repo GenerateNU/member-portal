@@ -91,7 +91,7 @@ var List = []Definition{
 	},
 }
 
-// GrantedWithRole lists what a member is granted on reaching a role. Members who already hold it are not backfilled.
+// GrantedWithRole lists what a member is granted on reaching a role.
 func GrantedWithRole(r role.Role) []Permission {
 	var out []Permission
 	for _, d := range List {

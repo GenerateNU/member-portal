@@ -153,7 +153,7 @@ type Grant struct {
 
 type User struct {
 	ID            int64      `json:"id"`
-	SupabaseID    string     `json:"supabaseId"`
+	SupabaseID    string     `json:"supabaseId,omitempty"`
 	Email         *string    `json:"email,omitempty"`
 	NUID          *string    `json:"nuid,omitempty" doc:"From the portal profile. Absent until the user has one and has loaded the app."`
 	FullName      *string    `json:"fullName,omitempty" doc:"From the portal profile."`
@@ -218,6 +218,9 @@ type ListUsersParams struct {
 	Query  string
 	Offset int
 	Limit  int
+
+	ActiveOnly        bool
+	NeverExpireEmails []string // Lowercase. These accounts count as active whatever their expires_at.
 }
 
 // Postgres default (0.6) misses one-letter typos in short words: "grce" scores 0.4 against "grace".
@@ -230,12 +233,13 @@ func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User,
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 
+	const listed = `(NOT $3::boolean OR NOT ` + accountExpired + ` OR lower(email) = ANY($4::text[]))`
 	const byName = `coalesce(preferred_name, full_name, email), id`
 	var rows pgx.Rows
 	if q := strings.ToLower(strings.TrimSpace(p.Query)); q == "" {
 		rows, err = tx.Query(ctx,
-			`SELECT `+userColumns+` FROM users ORDER BY `+byName+` LIMIT $1 OFFSET $2`,
-			p.Limit+1, p.Offset)
+			`SELECT `+userColumns+` FROM users WHERE `+listed+` ORDER BY `+byName+` LIMIT $1 OFFSET $2`,
+			p.Limit+1, p.Offset, p.ActiveOnly, p.NeverExpireEmails)
 	} else {
 		// Transaction-scoped so `<%` (unlike word_similarity(), it can use the trigram index) gets our threshold.
 		if _, err = tx.Exec(ctx, `SELECT set_config('pg_trgm.word_similarity_threshold', $1, true)`, searchThreshold); err != nil {
@@ -243,10 +247,10 @@ func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User,
 		}
 		rows, err = tx.Query(ctx,
 			`SELECT `+userColumns+` FROM users
-			 WHERE search_text LIKE $2 OR $1 <% search_text
-			 ORDER BY search_text LIKE $2 DESC, word_similarity($1, search_text) DESC, `+byName+`
-			 LIMIT $3 OFFSET $4`,
-			q, "%"+escapeLike(q)+"%", p.Limit+1, p.Offset)
+			 WHERE (search_text LIKE $6 OR $5 <% search_text) AND `+listed+`
+			 ORDER BY search_text LIKE $6 DESC, word_similarity($5, search_text) DESC, `+byName+`
+			 LIMIT $1 OFFSET $2`,
+			p.Limit+1, p.Offset, p.ActiveOnly, p.NeverExpireEmails, q, "%"+escapeLike(q)+"%")
 	}
 	if err != nil {
 		return nil, false, err

@@ -926,7 +926,6 @@
         },
         "required": [
           "id",
-          "supabaseId",
           "role",
           "expired",
           "alwaysAdmin",
@@ -1021,7 +1020,6 @@
         "required": [
           "capabilities",
           "id",
-          "supabaseId",
           "role",
           "expired",
           "alwaysAdmin",
@@ -1343,7 +1341,7 @@
     },
     "/api/teams": {
       "get": {
-        "description": "Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
+        "description": "Open to any account that hasn't expired.",
         "operationId": "list-teams",
         "responses": {
           "200": {
@@ -1488,7 +1486,7 @@
     },
     "/api/users": {
       "get": {
-        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.\n\nRequires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
+        "description": "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. Open to any account that hasn't expired. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.",
         "operationId": "list-users",
         "parameters": [
           {
@@ -1527,6 +1525,17 @@
               "maximum": 100,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Leave out expired accounts.",
+            "explode": false,
+            "in": "query",
+            "name": "activeOnly",
+            "schema": {
+              "default": false,
+              "description": "Leave out expired accounts.",
+              "type": "boolean"
             }
           }
         ],
@@ -1595,7 +1604,7 @@
     },
     "/api/users/{userId}": {
       "get": {
-        "description": "Requires the access_admin capability or the grant_any_capability capability or the edit_account_expiry capability or the edit_roles capability or the manage_branches capability or the manage_teams capability.",
+        "description": "Open to any account that hasn't expired. Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty.",
         "operationId": "get-user",
         "parameters": [
           {

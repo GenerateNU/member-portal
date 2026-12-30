@@ -16,29 +16,32 @@ import (
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
-var memberViewers = []capability.Requirement{
+// memberEditors can each change something about a member.
+var memberEditors = []capability.Requirement{
 	capability.AccessAdmin, capability.GrantAnyCapability, capability.EditAccountExpiry, capability.EditRoles,
 	capability.ManageBranches, capability.ManageTeams,
 }
 
 func (h *handlers) registerUsers(api huma.API) {
-	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+	huma.Register(api, middleware.WithAuth(huma.Operation{
 		OperationID: "list-users",
 		Method:      http.MethodGet,
 		Path:        "/api/users",
 		Summary:     "Users who have signed in, with their grants, a page at a time",
-		Description: "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches.",
+		Description: "Ordered by name. With `q`, substring matches come first, then the closest fuzzy matches. " + activeAccountNote + " " + memberManagersNote,
 		Tags:        []string{"Access"},
-	}, memberViewers...), h.listUsers)
+		Errors:      []int{http.StatusForbidden},
+	}), h.listUsers)
 
-	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+	huma.Register(api, middleware.WithAuth(huma.Operation{
 		OperationID: "get-user",
 		Method:      http.MethodGet,
 		Path:        "/api/users/{userId}",
 		Summary:     "One user, with their grants and what they hold",
+		Description: activeAccountNote + " " + memberManagersNote,
 		Tags:        []string{"Access"},
-		Errors:      []int{http.StatusNotFound},
-	}, memberViewers...), h.getUser)
+		Errors:      []int{http.StatusForbidden, http.StatusNotFound},
+	}), h.getUser)
 
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID: "set-account-expiry",
@@ -65,6 +68,8 @@ type ListUsersInput struct {
 	Q      string `query:"q" maxLength:"100" doc:"Search by preferred or full name (not email or NUID). Matching is fuzzy, so small typos still find people."`
 	Offset int    `query:"offset" minimum:"0" default:"0" doc:"How many users to skip: the previous page's nextOffset."`
 	Limit  int    `query:"limit" minimum:"1" maximum:"100" default:"20" doc:"Page size."`
+
+	ActiveOnly bool `query:"activeOnly" default:"false" doc:"Leave out expired accounts."`
 }
 
 type UsersPage struct {
@@ -77,12 +82,25 @@ type UsersOutput struct {
 }
 
 func (h *handlers) listUsers(ctx context.Context, in *ListUsersInput) (*UsersOutput, error) {
-	users, more, err := h.deps.Store.ListUsers(ctx, store.ListUsersParams{Query: in.Q, Offset: in.Offset, Limit: in.Limit})
+	if err := h.requireActiveAccount(ctx); err != nil {
+		return nil, err
+	}
+	held, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
+	if err != nil {
+		return nil, err
+	}
+	users, more, err := h.deps.Store.ListUsers(ctx, store.ListUsersParams{
+		Query: in.Q, Offset: in.Offset, Limit: in.Limit,
+		ActiveOnly: in.ActiveOnly, NeverExpireEmails: h.deps.Config.AlwaysAdminEmails,
+	})
 	if err != nil {
 		return nil, err
 	}
 	for i, u := range users {
 		users[i] = h.exemptAlwaysAdminFromExpiry(u)
+		if !held.HasAny(memberEditors...) {
+			users[i] = withoutManagerFields(users[i])
+		}
 	}
 	page := UsersPage{Users: users}
 	if page.Users == nil {
@@ -107,7 +125,29 @@ type UserIDInput struct {
 type UserWithCapabilitiesOutput struct{ Body UserWithCapabilities }
 
 func (h *handlers) getUser(ctx context.Context, in *UserIDInput) (*UserWithCapabilitiesOutput, error) {
-	return h.userWithCapabilities(ctx, in.UserID)
+	// Expired accounts can't view anyone.
+	if err := h.requireActiveAccount(ctx); err != nil {
+		return nil, err
+	}
+	held, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := h.userWithCapabilities(ctx, in.UserID)
+	if err != nil {
+		return nil, err
+	}
+	// Hide the NUID, Supabase ID and grants from callers who can't edit members.
+	if !held.HasAny(memberEditors...) {
+		out.Body.User = withoutManagerFields(out.Body.User)
+	}
+	return out, nil
+}
+
+// withoutManagerFields drops what only those who manage members see.
+func withoutManagerFields(u store.User) store.User {
+	u.SupabaseID, u.NUID, u.Grants = "", nil, []store.Grant{}
+	return u
 }
 
 func (h *handlers) userByID(ctx context.Context, id int64) (store.User, error) {

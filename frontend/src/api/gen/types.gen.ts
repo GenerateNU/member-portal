@@ -376,7 +376,7 @@ export type User = {
      */
     preferredName?: string;
     role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
-    supabaseId: string;
+    supabaseId?: string;
     /**
      * Absent when the user is not on a team.
      */
@@ -425,7 +425,7 @@ export type UserWithCapabilities = {
      */
     preferredName?: string;
     role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
-    supabaseId: string;
+    supabaseId?: string;
     /**
      * Absent when the user is not on a team.
      */
@@ -659,7 +659,7 @@ export type UserWritable = {
      */
     preferredName?: string;
     role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
-    supabaseId: string;
+    supabaseId?: string;
     /**
      * Absent when the user is not on a team.
      */
@@ -704,7 +704,7 @@ export type UserWithCapabilitiesWritable = {
      */
     preferredName?: string;
     role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
-    supabaseId: string;
+    supabaseId?: string;
     /**
      * Absent when the user is not on a team.
      */
@@ -979,6 +979,10 @@ export type ListUsersData = {
          * Page size.
          */
         limit?: number;
+        /**
+         * Leave out expired accounts.
+         */
+        activeOnly?: boolean;
     };
     url: '/api/users';
 };

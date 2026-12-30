@@ -184,12 +184,96 @@ func TestSignInKeepsOneUserAndPreferredName(t *testing.T) {
 	}
 }
 
-func TestMemberWithoutCapabilitiesIsForbidden(t *testing.T) {
+func TestMemberWithoutCapabilitiesCannotEdit(t *testing.T) {
 	const email = "no-capabilities@generatenu.test"
 	me := signIn(t, email)
-	request(t, email, http.MethodGet, "/api/users", "", http.StatusForbidden, nil)
 	request(t, email, http.MethodPut, userPath(me.ID, "/grants"), `{"capability":"access_admin"}`, http.StatusForbidden, nil)
 	request(t, email, http.MethodPut, userPath(me.ID, "/role"), `{"role":"director"}`, http.StatusForbidden, nil)
+}
+
+func TestAnyActiveMemberCanReadMembers(t *testing.T) {
+	const reader = "reader@generatenu.test"
+	const target = "read-target@generatenu.test"
+	readerID := signIn(t, reader).ID
+	targetID := signIn(t, target).ID
+	request(t, target, http.MethodPut, "/api/me/preferred-name", `{"preferredName":"Zebulon"}`, http.StatusNoContent, nil)
+	request(t, adminEmail, http.MethodPut, userPath(targetID, "/grants"), `{"capability":"finance_dashboard"}`, http.StatusOK, nil)
+	if _, err := database.Pool.Exec(t.Context(), `UPDATE users SET nuid = '001234567' WHERE id = $1`, targetID); err != nil {
+		t.Fatal(err)
+	}
+
+	type readUser struct {
+		ID           int64
+		NUID         string
+		SupabaseID   string
+		Grants       []struct{ Capability string }
+		Capabilities []struct{ Capability string }
+	}
+	for _, c := range []struct {
+		caller, wantNUID string
+		wantSupabaseID   bool
+		wantGrants       int
+	}{{reader, "", false, 0}, {adminEmail, "001234567", true, 1}} {
+		var page struct{ Users []readUser }
+		request(t, c.caller, http.MethodGet, "/api/users?q=zebulon", "", http.StatusOK, &page)
+		if len(page.Users) != 1 {
+			t.Fatalf("%s listed %+v, want only user %d", c.caller, page.Users, targetID)
+		}
+		var profile readUser
+		request(t, c.caller, http.MethodGet, userPath(targetID, ""), "", http.StatusOK, &profile)
+		for _, u := range []readUser{page.Users[0], profile} {
+			if u.ID != targetID || u.NUID != c.wantNUID || (u.SupabaseID != "") != c.wantSupabaseID || len(u.Grants) != c.wantGrants {
+				t.Errorf("%s read %+v, want user %d with NUID %q, a Supabase ID = %t and %d grants",
+					c.caller, u, targetID, c.wantNUID, c.wantSupabaseID, c.wantGrants)
+			}
+		}
+		if len(profile.Capabilities) != 1 {
+			t.Errorf("%s read capabilities %+v, want finance_dashboard", c.caller, profile.Capabilities)
+		}
+	}
+
+	request(t, adminEmail, http.MethodPut, userPath(readerID, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusOK, nil)
+	request(t, reader, http.MethodGet, "/api/users", "", http.StatusForbidden, nil)
+	request(t, reader, http.MethodGet, userPath(targetID, ""), "", http.StatusForbidden, nil)
+	request(t, reader, http.MethodGet, "/api/teams", "", http.StatusForbidden, nil)
+}
+
+func TestExpiredAccountsStayVisible(t *testing.T) {
+	const reader = "expired-reader@generatenu.test"
+	const expired = "expired-target@generatenu.test"
+	signIn(t, reader)
+	expiredID := signIn(t, expired).ID
+	request(t, expired, http.MethodPut, "/api/me/preferred-name", `{"preferredName":"Quillon"}`, http.StatusNoContent, nil)
+	request(t, adminEmail, http.MethodPut, userPath(expiredID, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusOK, nil)
+
+	for query, want := range map[string]int{"?q=quillon": 1, "?q=quillon&activeOnly=true": 0} {
+		var page struct{ Users []member }
+		request(t, reader, http.MethodGet, "/api/users"+query, "", http.StatusOK, &page)
+		if len(page.Users) != want {
+			t.Errorf("list with %q = %+v, want %d users", query, page.Users, want)
+		}
+	}
+	request(t, reader, http.MethodGet, userPath(expiredID, ""), "", http.StatusOK, nil)
+}
+
+func TestAlwaysAdminsAreListedAsActive(t *testing.T) {
+	id := signIn(t, adminEmail).ID
+	if _, err := database.Pool.Exec(t.Context(), `UPDATE users SET expires_at = '2020-01-01' WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := database.Pool.Exec(context.Background(), `UPDATE users SET expires_at = NULL WHERE id = $1`, id); err != nil {
+			t.Error(err)
+		}
+	})
+	var page struct{ Users []member }
+	request(t, adminEmail, http.MethodGet, "/api/users?limit=100&activeOnly=true", "", http.StatusOK, &page)
+	for _, u := range page.Users {
+		if u.ID == id {
+			return
+		}
+	}
+	t.Error("an always-admin with a stray expiry is missing from the active list")
 }
 
 func TestGrantAndRevokeCapability(t *testing.T) {
@@ -433,9 +517,9 @@ func TestOnlyChiefsAndAboveManageBranchesAndTeams(t *testing.T) {
 		request(t, email, http.MethodPut, userPath(managerID, "/team"), setTeamBody(team), wantOK, nil)
 		request(t, email, http.MethodPut, userPath(managerID, "/branch"), `{"branch":"games"}`, wantAdmin, nil)
 		request(t, email, http.MethodPost, "/api/teams", fmt.Sprintf(`{"name":"Created by %s","branch":"data","semester":"fall","year":2026}`, role), wantCreated, nil)
-		request(t, email, http.MethodGet, "/api/teams", "", wantOK, nil)
-		request(t, email, http.MethodGet, "/api/users", "", wantOK, nil)
-		request(t, email, http.MethodGet, userPath(id, ""), "", wantOK, nil)
+		request(t, email, http.MethodGet, "/api/teams", "", ok, nil)
+		request(t, email, http.MethodGet, "/api/users", "", ok, nil)
+		request(t, email, http.MethodGet, userPath(id, ""), "", ok, nil)
 		request(t, email, http.MethodPut, userPath(id, "/role"), `{"role":"member"}`, wantAdmin, nil)
 	}
 }
@@ -623,10 +707,6 @@ func TestManageBranchesCanBeGrantedAndRevoked(t *testing.T) {
 	request(t, adminEmail, http.MethodPut, userPath(id, "/role"), `{"role":"chief"}`, http.StatusOK, nil)
 	request(t, adminEmail, http.MethodDelete, grants+"?capability=manage_branches", "", http.StatusNoContent, nil)
 	request(t, email, http.MethodPut, userPath(otherID, "/branch"), `{"branch":"data"}`, http.StatusForbidden, nil)
-
-	request(t, email, http.MethodGet, "/api/users", "", http.StatusOK, nil)
-	request(t, adminEmail, http.MethodDelete, grants+"?capability=manage_teams", "", http.StatusNoContent, nil)
-	request(t, email, http.MethodGet, "/api/users", "", http.StatusForbidden, nil) // Being a chief is not enough.
 }
 
 func TestEditRolesDoesNotCoverBranchesAndTeams(t *testing.T) {

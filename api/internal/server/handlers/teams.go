@@ -17,13 +17,15 @@ import (
 var teamManagers = []capability.Requirement{capability.AccessAdmin, capability.ManageTeams}
 
 func (h *handlers) registerTeams(api huma.API) {
-	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
+	huma.Register(api, middleware.WithAuth(huma.Operation{
 		OperationID: "list-teams",
 		Method:      http.MethodGet,
 		Path:        "/api/teams",
 		Summary:     "Every team, newest semester first, then by name",
+		Description: activeAccountNote,
 		Tags:        []string{"Teams"},
-	}, memberViewers...), h.listTeams)
+		Errors:      []int{http.StatusForbidden},
+	}), h.listTeams)
 
 	huma.Register(api, middleware.WithAnyCapability(huma.Operation{
 		OperationID:   "create-team",
@@ -52,6 +54,9 @@ type TeamsOutput struct {
 }
 
 func (h *handlers) listTeams(ctx context.Context, _ *struct{}) (*TeamsOutput, error) {
+	if err := h.requireActiveAccount(ctx); err != nil {
+		return nil, err
+	}
 	teams, err := h.deps.Store.ListTeams(ctx)
 	if err != nil {
 		return nil, err
