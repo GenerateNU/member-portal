@@ -96,8 +96,7 @@ func (h *handlers) callerEditScope(ctx context.Context) (editScope, error) {
 	if err != nil {
 		return editScope{}, err
 	}
-	me, _ := auth.UserFromContext(ctx)
-	caller, err := h.userByID(ctx, me.ID)
+	caller, err := h.caller(ctx)
 	if err != nil {
 		return editScope{}, err
 	}
@@ -110,15 +109,25 @@ func (h *handlers) callerEditScope(ctx context.Context) (editScope, error) {
 
 const memberManagersNote = "Only those with a capability that edits members see `nuid`, `supabaseId` and `grants`: for others the first two are absent and `grants` is empty."
 
+// caller loads the signed-in user. The built-in test user never counts as expired.
+func (h *handlers) caller(ctx context.Context) (store.User, error) {
+	me, _ := auth.UserFromContext(ctx)
+	u, err := h.userByID(ctx, me.ID)
+	if err != nil {
+		return store.User{}, err
+	}
+	u.Expired = u.Expired && !me.IsTestUser
+	return u, nil
+}
+
 const activeAccountNote = "Open to any account that hasn't expired."
 
 func (h *handlers) requireActiveAccount(ctx context.Context) error {
-	me, _ := auth.UserFromContext(ctx)
-	caller, err := h.userByID(ctx, me.ID)
+	caller, err := h.caller(ctx)
 	if err != nil {
 		return err
 	}
-	if caller.Expired && !me.IsTestUser {
+	if caller.Expired {
 		return huma.Error403Forbidden("your account has expired")
 	}
 	return nil
@@ -134,8 +143,7 @@ func (h *handlers) requireRole(ctx context.Context, minimum role.Role, message s
 	if set.Has(capability.AccessAdmin) {
 		return nil
 	}
-	me, _ := auth.UserFromContext(ctx)
-	caller, err := h.userByID(ctx, me.ID)
+	caller, err := h.caller(ctx)
 	if err != nil {
 		return err
 	}

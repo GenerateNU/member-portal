@@ -91,7 +91,7 @@ func (h *handlers) me(ctx context.Context, _ *struct{}) (*MeOutput, error) {
 		}
 	}
 
-	row, err := h.userByID(ctx, u.ID)
+	row, err := h.caller(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +99,7 @@ func (h *handlers) me(ctx context.Context, _ *struct{}) (*MeOutput, error) {
 		out.PreferredName = *row.PreferredName
 	}
 	out.Role, out.Branch, out.Team = row.Role, row.Branch, row.Team
-	out.ExpiresAt, out.Expired = row.ExpiresAt, row.Expired && !u.IsTestUser
+	out.ExpiresAt, out.Expired = row.ExpiresAt, row.Expired
 
 	set, err := h.deps.CapabilityLookup.CapabilitiesOf(ctx, u)
 	if err != nil {

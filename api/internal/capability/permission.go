@@ -2,7 +2,8 @@ package capability
 
 import (
 	"fmt"
-	"strings"
+
+	"github.com/GenerateNU/member-portal/api/internal/text"
 )
 
 // Permission is a capability, or one of its modifiers when Modifier is set.
@@ -32,12 +33,7 @@ func (p Permission) String() string {
 // Label is how the portal shows it, for example "Finance dashboard: Manage claims".
 func (p Permission) Label() string {
 	if p.Modifier == "" {
-		return humanize(string(p.Capability))
+		return text.Humanize(string(p.Capability))
 	}
-	return humanize(string(p.Capability)) + ": " + humanize(string(p.Modifier))
-}
-
-func humanize(name string) string {
-	words := strings.ReplaceAll(name, "_", " ")
-	return strings.ToUpper(words[:1]) + words[1:]
+	return text.Humanize(string(p.Capability)) + ": " + text.Humanize(string(p.Modifier))
 }
