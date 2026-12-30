@@ -21,6 +21,35 @@ const (
 	budgetTables = `finance_budgets b LEFT JOIN branches budget_branches ON budget_branches.id = b.branch_id`
 )
 
+type BudgetCharger struct {
+	MemberID           int64
+	CanChargeAnyBudget bool
+}
+
+// chargeableBudgetCondition takes the placeholders of a BudgetCharger's fields and of role.Ranked. Chiefs and directors
+// can charge every team in their branch. A budget's team matches a team of that name from any semester.
+func chargeableBudgetCondition(memberID, canChargeAnyBudget, rankedRoles string) string {
+	rankOf := func(roleExpression string) string {
+		return `array_position(` + rankedRoles + `::text[], ` + roleExpression + `)`
+	}
+	hasMinimumRole := rankOf(`member.role`) + ` >= ` + rankOf(`b.minimum_role`)
+	isOnBudgetTeam := `(b.team_name IS NULL OR lower(b.team_name) = lower(teams.name))`
+	canChargeEveryTeam := rankOf(`member.role`) + ` >= ` + rankOf(`'`+string(role.Chief)+`'`)
+	budgetBranchAllowsMember := `(b.branch_id = member.branch AND (` + isOnBudgetTeam + ` OR ` + canChargeEveryTeam + `))`
+	memberCanCharge := `EXISTS (
+		SELECT 1 FROM users member LEFT JOIN teams ON teams.id = member.team_id
+		WHERE member.id = ` + memberID + ` AND ` + hasMinimumRole + ` AND (b.branch_id IS NULL OR ` + budgetBranchAllowsMember + `))`
+	return `(b.active AND (` + canChargeAnyBudget + `::boolean OR ` + memberCanCharge + `))`
+}
+
+type BudgetName struct {
+	ID       int64  `json:"id"`
+	Code     string `json:"code"`
+	Branch   string `json:"branch" doc:"The branch's name, or All branches."`
+	Team     string `json:"team" doc:"The team's name, or who can charge it when it has no team, such as Chiefs."`
+	LineItem string `json:"lineItem"`
+}
+
 type BudgetFields struct {
 	Code           string    `json:"code" minLength:"1" maxLength:"40"`
 	BranchID       *string   `json:"branchId" required:"true" nullable:"true" doc:"Only members of this branch can charge it. null: every branch can."`
@@ -39,6 +68,18 @@ type Budget struct {
 	Team           string `json:"team" doc:"The team's name, or who can charge it when it has no team, such as Chiefs."`
 	CommittedCents int64  `json:"committedCents" doc:"Approved, ordered, arrived and paid requests."`
 	PendingCents   int64  `json:"pendingCents" doc:"Requests still awaiting review."`
+}
+
+func (s *Store) ChargeableBudgets(ctx context.Context, charger BudgetCharger) ([]BudgetName, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT b.id, b.code, `+budgetBranchLabel+` AS branch_label, `+budgetTeamLabel+` AS team_label, b.line_item
+		 FROM `+budgetTables+` WHERE `+chargeableBudgetCondition("$1", "$2", "$3")+`
+		 ORDER BY branch_label, team_label, b.line_item, b.code`,
+		charger.MemberID, charger.CanChargeAnyBudget, role.Ranked)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[BudgetName])
 }
 
 func (s *Store) ListBudgets(ctx context.Context) ([]Budget, error) {

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateBudgetData, CreateBudgetErrors, CreateBudgetResponses, CreateTeamData, CreateTeamErrors, CreateTeamResponses, GetAuthConfigData, GetAuthConfigErrors, GetAuthConfigResponses, GetFinanceSettingsData, GetFinanceSettingsErrors, GetFinanceSettingsResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetUserData, GetUserErrors, GetUserResponses, GrantCapabilityData, GrantCapabilityErrors, GrantCapabilityResponses, ListBranchesData, ListBranchesErrors, ListBranchesResponses, ListBudgetsData, ListBudgetsErrors, ListBudgetsResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListCapabilityHistoryData, ListCapabilityHistoryErrors, ListCapabilityHistoryResponses, ListTeamsData, ListTeamsErrors, ListTeamsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, RevokeCapabilityData, RevokeCapabilityErrors, RevokeCapabilityResponses, SaveFinanceSettingsData, SaveFinanceSettingsErrors, SaveFinanceSettingsResponses, SetAccountExpiryData, SetAccountExpiryErrors, SetAccountExpiryResponses, SetBranchData, SetBranchErrors, SetBranchResponses, SetCapabilityData, SetCapabilityErrors, SetCapabilityResponses, SetPreferredNameData, SetPreferredNameErrors, SetPreferredNameResponses, SetRoleData, SetRoleErrors, SetRoleResponses, SetTeamData, SetTeamErrors, SetTeamResponses, UpdateBudgetData, UpdateBudgetErrors, UpdateBudgetResponses } from './types.gen';
+import type { CreateBudgetData, CreateBudgetErrors, CreateBudgetResponses, CreateTeamData, CreateTeamErrors, CreateTeamResponses, GetAuthConfigData, GetAuthConfigErrors, GetAuthConfigResponses, GetFinanceSettingsData, GetFinanceSettingsErrors, GetFinanceSettingsResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetNewRequestFormData, GetNewRequestFormErrors, GetNewRequestFormResponses, GetUserData, GetUserErrors, GetUserResponses, GrantCapabilityData, GrantCapabilityErrors, GrantCapabilityResponses, ListBranchesData, ListBranchesErrors, ListBranchesResponses, ListBudgetsData, ListBudgetsErrors, ListBudgetsResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListCapabilityHistoryData, ListCapabilityHistoryErrors, ListCapabilityHistoryResponses, ListTeamsData, ListTeamsErrors, ListTeamsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, RevokeCapabilityData, RevokeCapabilityErrors, RevokeCapabilityResponses, SaveFinanceSettingsData, SaveFinanceSettingsErrors, SaveFinanceSettingsResponses, SetAccountExpiryData, SetAccountExpiryErrors, SetAccountExpiryResponses, SetBranchData, SetBranchErrors, SetBranchResponses, SetCapabilityData, SetCapabilityErrors, SetCapabilityResponses, SetPreferredNameData, SetPreferredNameErrors, SetPreferredNameResponses, SetRoleData, SetRoleErrors, SetRoleResponses, SetTeamData, SetTeamErrors, SetTeamResponses, UpdateBudgetData, UpdateBudgetErrors, UpdateBudgetResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -80,6 +80,17 @@ export const updateBudget = <ThrowOnError extends boolean = false>(options: Opti
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * What the caller needs to fill in a new request
+ *
+ * Requires the request_funds capability.
+ */
+export const getNewRequestForm = <ThrowOnError extends boolean = false>(options?: Options<GetNewRequestFormData, ThrowOnError>): RequestResult<GetNewRequestFormResponses, GetNewRequestFormErrors, ThrowOnError> => (options?.client ?? client).get<GetNewRequestFormResponses, GetNewRequestFormErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/finance/new-request-form',
+    ...options
 });
 
 /**
