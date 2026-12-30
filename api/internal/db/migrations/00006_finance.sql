@@ -89,46 +89,6 @@ CREATE TABLE finance_receipts (
 );
 CREATE INDEX finance_receipts_request ON finance_receipts (request_id, id);
 
-INSERT INTO finance_budgets (code, branch_id, team_name, minimum_role, line_item, index_code) VALUES
-    ('SH-OT-50', NULL, NULL, 'member', 'Pre-Approved', '368429'),
-    ('MG-DR-50', NULL, NULL, 'director', 'Discretionary', '368429'),
-    ('MG-DR-02', NULL, NULL, 'director', 'Morale', '368429'),
-    ('OP-OT-98', 'org_strat', 'Operations', 'member', 'Showcase', '368429'),
-    ('OP-OT-05', 'org_strat', 'Operations', 'member', 'Merchandise', '368429'),
-    ('OP-IN-03', 'org_strat', 'Alumni Relations & Strategy', 'member', 'General Events', '368429'),
-    ('OP-EX-03', 'org_strat', 'External Relations & Content', 'member', 'General Events', '368429'),
-    ('OP-OT-02', 'org_strat', 'Operations', 'member', 'Morale', '368429'),
-    ('MK-MK-01', 'org_strat', 'Marketing', 'member', 'Project Materials', '368429'),
-    ('MK-MK-02', 'org_strat', 'Marketing', 'member', 'Morale', '368429'),
-    ('FN-FN-02', 'org_strat', 'Finance', 'member', 'Morale', '368429'),
-    ('OP-IT-03', 'org_strat', 'Internal Traditions', 'member', 'General Events', '368429'),
-    ('HW-CH-02', 'hardware', NULL, 'chief', 'Morale', '368429'),
-    ('HW-CD-01', 'hardware', 'Cicada Health', 'member', 'Project Materials', '390255'),
-    ('HW-AX-01', 'hardware', 'Automated X-Ray', 'member', 'Project Materials', '390255'),
-    ('HW-MF-01', 'hardware', 'Mycsology Foods', 'member', 'Project Materials', '390255'),
-    ('HW-AV-01', 'hardware', 'Affectrum Vault', 'member', 'Project Materials', '390255'),
-    ('HW-CD-02', 'hardware', 'Cicada Health', 'member', 'Morale', '368429'),
-    ('HW-AX-02', 'hardware', 'Automated X-Ray', 'member', 'Morale', '368429'),
-    ('HW-MF-02', 'hardware', 'Mycsology Foods', 'member', 'Morale', '368429'),
-    ('HW-AV-02', 'hardware', 'Affectrum Vault', 'member', 'Morale', '368429'),
-    ('DT-CH-02', 'data', NULL, 'chief', 'Morale', '368429'),
-    ('DT-DT-01', 'data', 'DT', 'member', 'Project Materials', '390255'),
-    ('DT-OR-02', 'data', 'Orion', 'member', 'Morale', '368429'),
-    ('DT-RT-02', 'data', 'Remetra', 'member', 'Morale', '368429'),
-    ('DT-FT-02', 'data', 'Foresight', 'member', 'Morale', '368429'),
-    ('SW-CH-02', 'software', NULL, 'chief', 'Morale', '368429'),
-    ('SW-SW-01', 'software', 'SW', 'member', 'Project Materials', '390255'),
-    ('SW-BT-02', 'software', 'Boutline', 'member', 'Morale', '368429'),
-    ('SW-IC-02', 'software', 'Inspirate Consulting', 'member', 'Morale', '368429'),
-    ('SW-TJ-02', 'software', 'Tomoji', 'member', 'Morale', '368429'),
-    ('SW-BC-02', 'software', 'Birdie and Claire', 'member', 'Morale', '368429'),
-    ('SW-IF-02', 'software', 'Infra', 'member', 'Morale', '368429'),
-    ('GD-CH-02', 'games', NULL, 'chief', 'Morale', '368429'),
-    ('GD-GD-01', 'games', 'Board', 'member', 'Project Materials', '390255'),
-    ('GD-DG-01', 'games', 'Deeplight Games', 'member', 'Project Materials', '390255'),
-    ('GD-GD-02', 'games', 'Board', 'member', 'Morale', '368429'),
-    ('GD-GA-02', 'games', 'Deeplight Games', 'member', 'Morale', '368429');
-
 -- +goose Down
 DROP TABLE finance_receipts;
 DROP TABLE finance_request_events;
