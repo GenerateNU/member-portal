@@ -11,6 +11,7 @@ import { Login } from './pages/Login'
 import { Members } from './pages/Members'
 import { MyProfile } from './pages/MyProfile'
 import { MemberProfile } from './pages/MemberProfile'
+import { Requests } from './pages/Requests'
 import { Sidebar } from './Sidebar'
 import { Card } from './ui/Card'
 import { ErrorMessage } from './ui/ErrorMessage'
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="/profile" element={<MyProfile />} />
           <Route path="/profile/:userId" element={<MemberProfile />} />
           <Route path="/members" element={<Members />} />
+          <Route path="/requests" element={<Requests />} />
           <Route path="/requests/:requestId" element={<FinanceRequestDetails />} />
           <Route path="/finance/budgets" element={<Budgets />} />
         </Route>
