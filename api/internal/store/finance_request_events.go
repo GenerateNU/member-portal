@@ -11,7 +11,7 @@ import (
 
 type FinanceRequestEvent struct {
 	ID         int64          `json:"id"`
-	Action     string         `json:"action" enum:"status,archived,restored,edited"`
+	Action     string         `json:"action" enum:"status,archived,restored,edited,receipt_added,receipt_removed"`
 	Status     finance.Status `json:"status"`
 	FinalCents *int64         `json:"finalCents,omitempty"`
 	Note       string         `json:"note,omitempty"`
@@ -24,6 +24,8 @@ const (
 	requestArchived = "archived"
 	requestRestored = "restored"
 	requestEdited   = "edited"
+	receiptAdded    = "receipt_added"
+	receiptRemoved  = "receipt_removed"
 )
 
 type newFinanceRequestEvent struct {

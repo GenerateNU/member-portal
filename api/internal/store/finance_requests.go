@@ -56,8 +56,12 @@ type VoucherDetails struct {
 
 type FinanceRequestDetails struct {
 	FinanceRequest
-	Events  []FinanceRequestEvent `json:"events" nullable:"false" doc:"Oldest first."`
-	Voucher *VoucherDetails       `json:"voucher,omitempty" doc:"Reimbursements only."`
+	Events   []FinanceRequestEvent `json:"events" nullable:"false" doc:"Oldest first."`
+	Receipts []Receipt             `json:"receipts" nullable:"false"`
+	Voucher  *VoucherDetails       `json:"voucher,omitempty" doc:"Reimbursements only."`
+
+	DriveFolderID     *string `json:"-"`
+	ReceiptsFolderURL string  `json:"receiptsFolderUrl,omitempty" doc:"The Google Drive folder. Absent until the first receipt."`
 }
 
 func (s *Store) GetFinanceRequest(ctx context.Context, id int64) (FinanceRequestDetails, error) {
@@ -65,10 +69,10 @@ func (s *Store) GetFinanceRequest(ctx context.Context, id int64) (FinanceRequest
 	voucher := VoucherDetails{AccountCode: finance.VoucherAccountCode}
 	err := s.pool.QueryRow(ctx,
 		`SELECT `+financeRequestColumns+`, coalesce(users.full_name, users.email, ''), coalesce(users.nuid, ''),
-			coalesce(r.mailing_address, ''), b.index_code
+			coalesce(r.mailing_address, ''), b.index_code, r.drive_folder_id
 		 FROM `+financeRequestTables+` WHERE r.id = $1`, id,
 	).Scan(append(d.scanTargets(), &voucher.PayeeName, &voucher.PayeeNUID, &voucher.MailingAddress,
-		&voucher.IndexCode)...)
+		&voucher.IndexCode, &d.DriveFolderID)...)
 	if err != nil {
 		return d, err
 	}
@@ -82,6 +86,14 @@ func (s *Store) GetFinanceRequest(ctx context.Context, id int64) (FinanceRequest
 	if err != nil {
 		return d, err
 	}
-	d.Events, err = pgx.CollectRows(rows, pgx.RowToStructByPos[FinanceRequestEvent])
+	if d.Events, err = pgx.CollectRows(rows, pgx.RowToStructByPos[FinanceRequestEvent]); err != nil {
+		return d, err
+	}
+	rows, err = s.pool.Query(ctx,
+		`SELECT id, filename, content_type, size_bytes, uploaded_at, drive_file_id FROM finance_receipts WHERE request_id = $1 ORDER BY id`, id)
+	if err != nil {
+		return d, err
+	}
+	d.Receipts, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Receipt])
 	return d, err
 }

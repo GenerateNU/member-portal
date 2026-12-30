@@ -16,5 +16,6 @@ type FileOutput struct {
 	ContentType        string `header:"Content-Type"`
 	ContentDisposition string `header:"Content-Disposition"`
 	ContentTypeOptions string `header:"X-Content-Type-Options"`
+	CacheControl       string `header:"Cache-Control"`
 	Body               []byte
 }

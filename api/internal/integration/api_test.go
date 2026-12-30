@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -23,6 +24,7 @@ import (
 	"github.com/GenerateNU/member-portal/api/internal/auth"
 	"github.com/GenerateNU/member-portal/api/internal/config"
 	"github.com/GenerateNU/member-portal/api/internal/db"
+	"github.com/GenerateNU/member-portal/api/internal/localfiles"
 	"github.com/GenerateNU/member-portal/api/internal/server"
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
@@ -31,8 +33,9 @@ const adminEmail = "admin@generatenu.test"
 const memberPortalURL = "https://members.generatenu.test"
 
 var (
-	app      *fiber.App
-	database *db.DB
+	app         *fiber.App
+	database    *db.DB
+	receiptsDir string
 )
 
 type emailAsTokenAuthenticator struct{}
@@ -65,6 +68,7 @@ func runWithDatabase(m *testing.M) (int, error) {
 	}
 	defer os.RemoveAll(dir)
 
+	receiptsDir = filepath.Join(dir, "receipts")
 	port, err := freePort()
 	if err != nil {
 		return 0, err
@@ -80,9 +84,10 @@ func runWithDatabase(m *testing.M) (int, error) {
 	}
 
 	app, _ = server.New(server.Deps{
-		Config: config.Config{AlwaysAdminEmails: []string{adminEmail}, MemberPortalURL: memberPortalURL},
-		Store:  store.New(database.Pool),
-		Auth:   emailAsTokenAuthenticator{},
+		Config:       config.Config{AlwaysAdminEmails: []string{adminEmail}, MemberPortalURL: memberPortalURL},
+		Store:        store.New(database.Pool),
+		Auth:         emailAsTokenAuthenticator{},
+		ReceiptFiles: localfiles.NewDirectory(receiptsDir),
 	})
 	return m.Run(), nil
 }

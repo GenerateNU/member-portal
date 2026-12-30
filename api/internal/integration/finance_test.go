@@ -3,10 +3,15 @@
 package integration
 
 import (
+	"bytes"
 	"encoding/csv"
 	"fmt"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +19,8 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 )
+
+const pngBytes = "\x89PNG\r\n\x1a\n receipt"
 
 type financeRequest struct {
 	ID             int64
@@ -24,6 +31,10 @@ type financeRequest struct {
 	Events         []struct {
 		ID                   int64
 		Action, Status, Note string
+	}
+	Receipts []struct {
+		ID          int64
+		ContentType string
 	}
 	Voucher *struct{ PayeeName, PayeeNUID, IndexCode string }
 }
@@ -103,6 +114,32 @@ func review(t *testing.T, email string, id int64, fields string, wantStatus int,
 	request(t, email, http.MethodPut, requestPath(id, "/status"), reviewBody(current, fields), wantStatus, out)
 }
 
+func uploadReceipt(t *testing.T, email string, requestID int64, content string) (status int) {
+	t.Helper()
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	part, err := form.CreatePart(map[string][]string{
+		"Content-Disposition": {`form-data; name="file"; filename="receipt.png"`},
+		"Content-Type":        {"image/png"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(part, content); err != nil {
+		t.Fatal(err)
+	}
+	form.Close()
+	req := httptest.NewRequest(http.MethodPost, requestPath(requestID, "/receipts"), &body)
+	req.Header.Set("Content-Type", form.FormDataContentType())
+	req.Header.Set("Authorization", "Bearer "+email)
+	res, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	return res.StatusCode
+}
+
 func TestOrderFromRequestToArrival(t *testing.T) {
 	const email = "order@generatenu.test"
 	signIn(t, email)
@@ -165,6 +202,33 @@ func TestReviewFromOutdatedPageIsRefused(t *testing.T) {
 	if order.Status != "rejected" {
 		t.Errorf("status = %s, want rejected", order.Status)
 	}
+}
+
+func TestReviewIsRefusedAfterReceiptsChange(t *testing.T) {
+	const email = "swapped-receipt@generatenu.test"
+	signInWithProfile(t, email, "001234570")
+	finance := signInFinanceReviewer(t)
+	b := createBudget(t, "TEST-SWAPPED-RECEIPT")
+	var created, seen, current financeRequest
+	request(t, email, http.MethodPost, "/api/finance/reimbursements", reimbursementBody(b.ID, "2026-01-02"), http.StatusCreated, &created)
+	uploadReceipt(t, email, created.ID, pngBytes)
+	request(t, finance, http.MethodGet, requestPath(created.ID, ""), "", http.StatusOK, &seen)
+
+	checkOutdatedApprovalIsRefused := func(wantLastAction string) {
+		t.Helper()
+		request(t, finance, http.MethodPut, requestPath(seen.ID, "/status"), reviewBody(seen, `"status":"approved"`), http.StatusConflict, nil)
+		request(t, finance, http.MethodGet, requestPath(seen.ID, ""), "", http.StatusOK, &current)
+		if last := current.Events[len(current.Events)-1]; last.Action != wantLastAction || current.Status != "in_review" {
+			t.Errorf("after changing receipts = %+v, want in_review with a last event of %s", current, wantLastAction)
+		}
+		seen = current
+	}
+	firstReceiptID := seen.Receipts[0].ID
+	uploadReceipt(t, email, seen.ID, pngBytes)
+	checkOutdatedApprovalIsRefused("receipt_added")
+	request(t, email, http.MethodDelete, requestPath(seen.ID, fmt.Sprintf("/receipts/%d", firstReceiptID)), "", http.StatusOK, nil)
+	checkOutdatedApprovalIsRefused("receipt_removed")
+	request(t, finance, http.MethodPut, requestPath(seen.ID, "/status"), reviewBody(seen, `"status":"approved"`), http.StatusOK, nil)
 }
 
 func TestRequesterEditsUntilApproval(t *testing.T) {
@@ -239,6 +303,59 @@ func TestReimbursementNeedsReceipt(t *testing.T) {
 		t.Fatalf("reimbursement = %+v, want missing_receipt with voucher details", r)
 	}
 	review(t, finance, r.ID, `"status":"approved"`, http.StatusConflict, nil)
+
+	if status := uploadReceipt(t, email, r.ID, "<script>alert(1)</script>"); status != http.StatusUnprocessableEntity {
+		t.Errorf("uploading HTML named .png = %d, want 422", status)
+	}
+	if status := uploadReceipt(t, finance, r.ID, pngBytes); status != http.StatusNotFound {
+		t.Errorf("uploading to someone else's request = %d, want 404", status)
+	}
+	if status := uploadReceipt(t, email, r.ID, pngBytes+strings.Repeat("x", 4<<20+500<<10)); status != http.StatusOK {
+		t.Errorf("uploading 4.5 MB = %d, want 200", status)
+	}
+	request(t, email, http.MethodGet, requestPath(r.ID, ""), "", http.StatusOK, &r)
+	if r.Status != "in_review" || len(r.Receipts) != 1 || r.Receipts[0].ContentType != "image/png" {
+		t.Fatalf("after upload = %+v, want in_review with one PNG", r)
+	}
+
+	receiptPath := requestPath(r.ID, fmt.Sprintf("/receipts/%d", r.Receipts[0].ID))
+	request(t, finance, http.MethodGet, receiptPath, "", http.StatusOK, nil)
+	if got := countStoredReceipts(t, r.ID); got != 1 {
+		t.Errorf("%d files stored after one accepted upload, want 1", got)
+	}
+	request(t, email, http.MethodDelete, receiptPath, "", http.StatusOK, &r)
+	if r.Status != "missing_receipt" || len(r.Receipts) != 0 {
+		t.Errorf("after deleting the only receipt = %+v, want missing_receipt", r)
+	}
+	if got := countStoredReceipts(t, r.ID); got != 0 {
+		t.Errorf("%d files stored after deleting the receipt, want 0", got)
+	}
+	uploadReceipt(t, email, r.ID, pngBytes)
+	if got := countStoredReceipts(t, r.ID); got != 1 {
+		t.Errorf("%d files in the request's folder after uploading again, want 1", got)
+	}
+	review(t, finance, r.ID, `"status":"paid"`, http.StatusOK, &r)
+	request(t, email, http.MethodDelete, requestPath(r.ID, fmt.Sprintf("/receipts/%d", r.Receipts[0].ID)), "", http.StatusConflict, nil)
+	if status := uploadReceipt(t, email, r.ID, pngBytes); status != http.StatusConflict {
+		t.Errorf("uploading to a paid request = %d, want 409", status)
+	}
+	if err := os.RemoveAll(receiptsDir); err != nil {
+		t.Fatal(err)
+	}
+	request(t, finance, http.MethodGet, requestPath(r.ID, fmt.Sprintf("/receipts/%d", r.Receipts[0].ID)), "", http.StatusNotFound, nil)
+}
+
+func countStoredReceipts(t *testing.T, requestID int64) int {
+	t.Helper()
+	var folderID string
+	if err := database.Pool.QueryRow(t.Context(), `SELECT drive_folder_id FROM finance_requests WHERE id = $1`, requestID).Scan(&folderID); err != nil {
+		t.Fatal(err)
+	}
+	files, err := os.ReadDir(filepath.Join(receiptsDir, folderID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(files)
 }
 
 func TestFinanceRequestsArePrivate(t *testing.T) {

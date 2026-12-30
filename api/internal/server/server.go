@@ -17,14 +17,15 @@ import (
 )
 
 type Deps struct {
-	Config config.Config
-	Store  *store.Store
-	Auth   auth.Authenticator
-	Portal *portal.Client
+	Config       config.Config
+	Store        *store.Store
+	Auth         auth.Authenticator
+	Portal       *portal.Client
+	ReceiptFiles handlers.ReceiptFiles
 }
 
 func New(deps Deps) (*fiber.App, huma.API) {
-	app := fiber.New(fiber.Config{AppName: Title})
+	app := fiber.New(fiber.Config{AppName: Title, BodyLimit: handlers.MaxReceiptUploadBytes})
 	app.Use(recover.New())
 	app.Use(logger.New())
 
@@ -35,6 +36,7 @@ func New(deps Deps) (*fiber.App, huma.API) {
 		Config:           deps.Config,
 		Store:            deps.Store,
 		Portal:           deps.Portal,
+		ReceiptFiles:     deps.ReceiptFiles,
 		CapabilityLookup: capabilityLookup,
 	})
 	return app, api
