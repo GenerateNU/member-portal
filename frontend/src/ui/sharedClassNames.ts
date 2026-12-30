@@ -1,5 +1,8 @@
 export const textLinkClassName = 'underline underline-offset-2 hover:text-blue'
 
+export const iconButtonClassName =
+  'inline-grid size-8 shrink-0 place-items-center text-gray-500 hover:bg-gray-100 hover:text-ink'
+
 export const fadeInClassName = 'transition-opacity duration-200 starting:opacity-0'
 
 export const darkDotGridClassName =
