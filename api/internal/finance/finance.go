@@ -1,0 +1,45 @@
+package finance
+
+import (
+	"github.com/danielgtaylor/huma/v2"
+)
+
+type Kind string
+
+const (
+	Order         Kind = "order"
+	Reimbursement Kind = "reimbursement"
+)
+
+func (Kind) Schema(huma.Registry) *huma.Schema {
+	return &huma.Schema{Type: huma.TypeString, Enum: []any{string(Order), string(Reimbursement)}}
+}
+
+type Status string
+
+const (
+	PendingReview  Status = "pending_review"
+	MissingReceipt Status = "missing_receipt"
+	InReview       Status = "in_review"
+	Approved       Status = "approved"
+	Ordered        Status = "ordered"
+	Arrived        Status = "arrived"
+	Paid           Status = "paid"
+	Rejected       Status = "rejected"
+	Cancelled      Status = "cancelled"
+)
+
+var (
+	allStatuses = []Status{PendingReview, MissingReceipt, InReview, Approved, Ordered, Arrived, Paid, Rejected, Cancelled}
+
+	AwaitingReviewStatuses = []Status{PendingReview, MissingReceipt, InReview}
+	CommittedStatuses      = []Status{Approved, Ordered, Arrived, Paid}
+)
+
+func (Status) Schema(huma.Registry) *huma.Schema {
+	s := &huma.Schema{Type: huma.TypeString}
+	for _, status := range allStatuses {
+		s.Enum = append(s.Enum, string(status))
+	}
+	return s
+}

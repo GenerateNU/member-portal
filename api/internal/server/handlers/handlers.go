@@ -33,6 +33,7 @@ func Register(api huma.API, deps Deps) {
 	h.registerGrants(api)
 	h.registerBranches(api)
 	h.registerTeams(api)
+	h.registerFinanceBudgets(api)
 }
 
 func missingCapability(purpose string, reqs ...capability.Requirement) error {
