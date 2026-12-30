@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useLocation, useParams } from 'react-router'
+import { PencilIcon } from 'lucide-react'
+import { Link, useLocation, useParams } from 'react-router'
 import {
   cancelFinanceRequestMutation,
   getFinanceRequestOptions,
@@ -27,7 +28,7 @@ import { Detail, DetailList } from '../ui/DetailList'
 import { PageHeading, SectionHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
-import { textLinkClassName } from '../ui/sharedClassNames'
+import { iconButtonClassName, textLinkClassName } from '../ui/sharedClassNames'
 import { useAuth } from '../useAuth'
 
 type RequestEvent = RequestDetails['events'][number]
@@ -82,6 +83,18 @@ export function FinanceRequestDetails() {
             <PageHeading>{request.description}</PageHeading>
           </div>
           <div className="flex shrink-0">
+            {request.kind === 'order' && isRequester && isAwaitingReview(request.status) && (
+              <Link
+                to={`/requests/${request.id}/edit`}
+                replace
+                state={{ openedFromPath }}
+                className={iconButtonClassName}
+                aria-label="Edit request"
+                title="Edit request"
+              >
+                <PencilIcon size={16} />
+              </Link>
+            )}
             <CopyRequestLinkButton requestId={request.id} />
           </div>
         </div>
