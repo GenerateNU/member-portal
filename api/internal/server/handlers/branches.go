@@ -65,7 +65,7 @@ func (h *handlers) setBranch(ctx context.Context, in *BranchInput) (*UserOutput,
 	if !scope.everyBranch {
 		switch {
 		case target.ID == scope.callerID:
-			return nil, huma.Error403Forbidden("you need access_admin or edit_all_branches to change your own branch")
+			return nil, missingCapability("to change your own branch", capability.AccessAdmin, capability.EditAllBranches)
 		case target.Branch != nil && !scope.isOwnBranch(target.Branch):
 			return nil, huma.Error403Forbidden("you can only edit people in your own branch")
 		case in.Body.Branch != nil && !scope.isOwnBranch(in.Body.Branch):

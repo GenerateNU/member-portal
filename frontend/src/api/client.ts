@@ -41,11 +41,15 @@ function isClientError(error: unknown) {
   return typeof status === 'number' && status >= 400 && status < 500
 }
 
-export function errorMessage(error: unknown, fallback = 'Something went wrong'): string {
-  if (!error) return fallback
-  if (typeof error === 'string') return error || fallback
-  if (error instanceof Error) return error.message || fallback
-  const { detail, title, errors } = error as ErrorModel
-  const details = errors?.map((e) => e.message).filter(Boolean)
-  return details?.length ? `${detail ?? title}: ${details.join(', ')}` : (detail ?? title ?? fallback)
+/** `details` holds the API's separate points, such as each capability that would do or each invalid field. */
+export function describeError(error: unknown, fallback = 'Something went wrong') {
+  if (typeof error === 'string') return { summary: error || fallback, details: [] }
+  if (error instanceof Error) return { summary: error.message || fallback, details: [] }
+  const { detail, title, errors } = (error ?? {}) as Partial<ErrorModel>
+  return { summary: detail ?? title ?? fallback, details: errors?.flatMap((e) => e.message || []) ?? [] }
+}
+
+export function errorMessage(error: unknown, fallback?: string): string {
+  const { summary, details } = describeError(error, fallback)
+  return details.length ? `${summary}: ${details.join(', ')}` : summary
 }
