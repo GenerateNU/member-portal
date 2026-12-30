@@ -36,10 +36,13 @@ const (
 )
 
 var (
-	allStatuses = []Status{PendingReview, MissingReceipt, InReview, Approved, Ordered, Arrived, Paid, Rejected, Cancelled}
+	allStatuses           = []Status{PendingReview, MissingReceipt, InReview, Approved, Ordered, Arrived, Paid, Rejected, Cancelled}
+	orderStatuses         = []Status{PendingReview, Approved, Ordered, Arrived, Rejected}
+	reimbursementStatuses = []Status{MissingReceipt, InReview, Approved, Paid, Rejected}
 
 	AwaitingReviewStatuses = []Status{PendingReview, MissingReceipt, InReview}
 	CommittedStatuses      = []Status{Approved, Ordered, Arrived, Paid}
+	finishedStatuses       = []Status{Arrived, Paid, Rejected, Cancelled}
 )
 
 func (Status) Schema(huma.Registry) *huma.Schema {
@@ -51,6 +54,17 @@ func (Status) Schema(huma.Registry) *huma.Schema {
 }
 
 func (s Status) AwaitingReview() bool { return slices.Contains(AwaitingReviewStatuses, s) }
+
+func (s Status) Finished() bool { return slices.Contains(finishedStatuses, s) }
+
+func (s Status) RequiresReceipt() bool { return s == InReview || s == Approved || s == Paid }
+
+func (k Kind) FinanceCanSetStatus(s Status) bool {
+	if k == Order {
+		return slices.Contains(orderStatuses, s)
+	}
+	return slices.Contains(reimbursementStatuses, s)
+}
 
 func (k Kind) InitialStatus() Status {
 	if k == Order {

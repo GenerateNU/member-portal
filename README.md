@@ -60,7 +60,9 @@ Members request orders and reimbursements at `/requests` (labelled FinOps in the
 - Everyone holds `request_funds`. Its modifier is `view_all_orders`.
 - A budget has an optional branch, an optional team name and a lowest role. Members and leads can charge budgets of their own team, chiefs and directors those of every team in their branch. A budget without a team is open to its whole branch, and one without a branch to every branch, always from the lowest role up. `finance_dashboard` and `access_admin` can charge any active budget.
 - A budget's team matches by name, ignoring case, in any semester. Renaming a team means renaming it on its budgets too.
+- `finance_dashboard` sees every request and budget. Add `manage_claims` to change statuses and `manage_budgets` to edit budgets and settings. Nobody can review their own request.
 - Orders and reimbursements share `finance_requests`; every status change and edit is kept in `finance_request_events`. Requesters can edit or cancel until finance decides. Money is stored in cents.
+- Orders and reimbursements are never deleted; a database trigger refuses it. Finance archives finished ones, which hides them from lists but keeps them in budget totals.
 - A budget's spent amount counts approved, ordered, arrived and paid requests.
 
 ## Database
