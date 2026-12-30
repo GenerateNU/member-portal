@@ -1,4 +1,4 @@
-import { ArrowRightIcon, CloudSunIcon, ExternalLinkIcon, MoonIcon, PencilIcon, SunIcon } from 'lucide-react'
+import { ArrowRightIcon, CloudSunIcon, ExternalLinkIcon, MoonIcon, PencilIcon, PlusIcon, SunIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { twMerge } from 'tailwind-merge'
@@ -41,6 +41,14 @@ export function Home() {
         <Card>
           <SectionHeading>Quick actions</SectionHeading>
           <div className="flex flex-col gap-2">
+            {canRequestFunds(user) && (
+              <>
+                <Link to="/requests/new/order" className={quickActionClassName}>
+                  <PlusIcon size={16} />
+                  New order
+                </Link>
+              </>
+            )}
             <Link to="/profile" className={quickActionClassName}>
               <PencilIcon size={16} />
               Set preferred name

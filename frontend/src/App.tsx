@@ -5,12 +5,14 @@ import { Brand } from './Brand'
 import { GradientCircuitLines } from './GradientCircuitLines'
 import { OutlinedLogo } from './OutlinedLogo'
 import { Budgets } from './pages/Budgets'
+import { EditFinanceRequest } from './pages/EditFinanceRequest'
 import { FinanceRequestDetails } from './pages/FinanceRequestDetails'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { Members } from './pages/Members'
 import { MyProfile } from './pages/MyProfile'
 import { MemberProfile } from './pages/MemberProfile'
+import { NewOrder } from './pages/NewOrder'
 import { Requests } from './pages/Requests'
 import { Sidebar } from './Sidebar'
 import { Card } from './ui/Card'
@@ -32,7 +34,9 @@ export default function App() {
           <Route path="/profile/:userId" element={<MemberProfile />} />
           <Route path="/members" element={<Members />} />
           <Route path="/requests" element={<Requests />} />
+          <Route path="/requests/new/order" element={<NewOrder />} />
           <Route path="/requests/:requestId" element={<FinanceRequestDetails />} />
+          <Route path="/requests/:requestId/edit" element={<EditFinanceRequest />} />
           <Route path="/finance/budgets" element={<Budgets />} />
         </Route>
 
