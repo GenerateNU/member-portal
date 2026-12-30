@@ -52,7 +52,7 @@ export type CapabilityDefinition = {
      */
     grantedFromRole?: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     modifiers: Array<ModifierDefinition>;
-    name: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+    name: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
 };
 
 export type CapabilityGrantEvent = {
@@ -208,7 +208,7 @@ export type Grant = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
@@ -221,7 +221,7 @@ export type Grant = {
     /**
      * Absent for the capability itself.
      */
-    modifier?: 'create_claims' | 'manage_claims';
+    modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type GrantRequest = {
@@ -229,11 +229,11 @@ export type GrantRequest = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
-    modifier?: 'create_claims' | 'manage_claims';
+    modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type Health = {
@@ -247,8 +247,8 @@ export type Health = {
 };
 
 export type HeldCapability = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
-    modifiers: Array<'create_claims' | 'manage_claims'>;
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
+    modifiers: Array<'view_all_orders' | 'manage_budgets' | 'manage_claims'>;
 };
 
 export type MemberActor = {
@@ -265,7 +265,7 @@ export type MemberActor = {
 
 export type ModifierDefinition = {
     description: string;
-    name: 'create_claims' | 'manage_claims';
+    name: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type PreferredNameInputBody = {
@@ -305,7 +305,7 @@ export type SetCapabilityInputBody = {
     /**
      * The modifiers of the capability the user should hold. Empty for the capability alone.
      */
-    modifiers: Array<'create_claims' | 'manage_claims'>;
+    modifiers: Array<'view_all_orders' | 'manage_budgets' | 'manage_claims'>;
 };
 
 export type SetTeamInputBody = {
@@ -559,7 +559,7 @@ export type ExpiryInputBodyWritable = {
 };
 
 export type GrantWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
@@ -572,15 +572,15 @@ export type GrantWritable = {
     /**
      * Absent for the capability itself.
      */
-    modifier?: 'create_claims' | 'manage_claims';
+    modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type GrantRequestWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
-    modifier?: 'create_claims' | 'manage_claims';
+    modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type HealthWritable = {
@@ -604,7 +604,7 @@ export type SetCapabilityInputBodyWritable = {
     /**
      * The modifiers of the capability the user should hold. Empty for the capability alone.
      */
-    modifiers: Array<'create_claims' | 'manage_claims'>;
+    modifiers: Array<'view_all_orders' | 'manage_budgets' | 'manage_claims'>;
 };
 
 export type SetTeamInputBodyWritable = {
@@ -1107,7 +1107,7 @@ export type SetCapabilityData = {
     body: SetCapabilityInputBodyWritable;
     path: {
         userId: number;
-        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
     };
     query?: never;
     url: '/api/users/{userId}/capabilities/{capability}';
@@ -1248,11 +1248,11 @@ export type RevokeCapabilityData = {
         userId: number;
     };
     query: {
-        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
         /**
          * Leave out to revoke the capability and all its modifiers.
          */
-        modifier?: 'create_claims' | 'manage_claims';
+        modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
     };
     url: '/api/users/{userId}/grants';
 };
