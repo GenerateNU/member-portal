@@ -1,11 +1,15 @@
 import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { createReimbursementMutation } from '../api/client'
+import { createReimbursement, type ReimbursementFieldsWritable } from '../api/client'
+import { ChosenReceiptPreviews } from '../finance/ChosenReceiptPreviews'
 import { rememberBudget } from '../finance/rememberedBudget'
+import { RECEIPT_FILE_TYPES, uploadReceipts } from '../finance/receiptFiles'
 import { ReimbursementForm } from '../finance/ReimbursementForm'
 import { useShowUpdatedRequest } from '../finance/useShowUpdatedRequest'
 import { BackButton } from '../ui/BackButton'
 import { Card } from '../ui/Card'
+import { Field, Input } from '../ui/FormControls'
 import { PageHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
@@ -16,10 +20,15 @@ export function NewReimbursement() {
   const { state } = useAuth()
   const navigate = useNavigate()
   const showUpdatedRequest = useShowUpdatedRequest()
+  const [receipts, setReceipts] = useState<File[]>([])
 
   const create = useMutation({
-    ...createReimbursementMutation(),
-    onSuccess: (request) => {
+    mutationFn: async (body: ReimbursementFieldsWritable) => {
+      const { data: created } = await createReimbursement({ body, throwOnError: true })
+      const { updated, failureMessage } = await uploadReceipts(created.id, receipts)
+      return { request: updated ?? created, receiptError: failureMessage }
+    },
+    onSuccess: ({ request }) => {
       rememberBudget(String(request.budget.id))
       showUpdatedRequest(request)
     },
@@ -53,14 +62,23 @@ export function NewReimbursement() {
           isPending={create.isPending}
           error={create.error}
           onSubmit={(fields) =>
-            create.mutate(
-              { body: fields },
-              {
-                onSuccess: (request) => void navigate(`/requests/${request.id}`, { replace: true }),
-              },
-            )
+            create.mutate(fields, {
+              onSuccess: ({ request, receiptError }) =>
+                void navigate(`/requests/${request.id}`, { replace: true, state: { receiptError } }),
+            })
           }
-        />
+        >
+          <Field label="Itemized receipt (image or PDF, required for review)">
+            <Input
+              type="file"
+              className="file:mr-3 file:border file:border-ink file:px-2.5 file:py-1 file:font-mono file:text-[0.8125rem] file:font-bold hover:file:border-blue hover:file:bg-blue hover:file:text-white"
+              accept={RECEIPT_FILE_TYPES}
+              multiple
+              onChange={(e) => setReceipts([...(e.target.files ?? [])])}
+            />
+          </Field>
+          <ChosenReceiptPreviews files={receipts} />
+        </ReimbursementForm>
       </Card>
     </Page>
   )

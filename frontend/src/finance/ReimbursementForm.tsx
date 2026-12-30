@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import {
   getNewRequestFormOptions,
   type ErrorModel,
@@ -21,12 +21,14 @@ export function ReimbursementForm({
   isPending,
   error,
   onSubmit,
+  children,
 }: {
   reimbursement?: FinanceRequestDetails
   submitLabel: string
   isPending: boolean
-  error: ErrorModel | null
+  error: ErrorModel | Error | null
   onSubmit: (fields: ReimbursementFieldsWritable) => void
+  children?: ReactNode
 }) {
   const newRequestForm = useQuery(getNewRequestFormOptions())
   const { budgets, budgetId, setBudgetId } = useBudgetChoice(reimbursement?.budget)
@@ -108,6 +110,7 @@ export function ReimbursementForm({
             onChange={(e) => setTypedAddress(e.target.value)}
           />
         </Field>
+        {children}
         <div>
           <Button type="submit" busy={isPending} disabled={!newRequestForm.data}>
             {submitLabel}
