@@ -48,7 +48,15 @@ export function RoleSelect({ user, roles }: { user: User; roles: Role[] }) {
   )
 }
 
-export function BranchSelect({ user, onSaved }: { user: Pick<User, 'id' | 'branch'>; onSaved?: (user: User) => void }) {
+export function BranchSelect({
+  user,
+  onlyBranchId,
+  onSaved,
+}: {
+  user: Pick<User, 'id' | 'branch'>
+  onlyBranchId?: string
+  onSaved?: (user: User) => void
+}) {
   const refetchMember = useRefetchMember(user.id)
   const branches = useBranches()
   const setBranch = useMutation({
@@ -68,7 +76,9 @@ export function BranchSelect({ user, onSaved }: { user: Pick<User, 'id' | 'branc
         pending={branches.isPending || setBranch.isPending}
         options={[
           { value: '', label: 'None' },
-          ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name, icon: <BranchSquare color={b.color} /> })),
+          ...(branches.data ?? [])
+            .filter((b) => !onlyBranchId || b.id === onlyBranchId)
+            .map((b) => ({ value: b.id, label: b.name, icon: <BranchSquare color={b.color} /> })),
         ]}
         onChange={(branch) => setBranch.mutate({ path: { userId: user.id }, body: { branch: branch || undefined } })}
       />

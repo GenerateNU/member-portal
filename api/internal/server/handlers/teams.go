@@ -30,7 +30,7 @@ func (h *handlers) registerTeams(api huma.API) {
 		Method:        http.MethodPost,
 		Path:          "/api/teams",
 		Summary:       "Create a team",
-		Description:   "Names are unique within a branch and semester, ignoring case.",
+		Description:   "Names are unique within a branch and semester, ignoring case. Without access_admin or edit_all_branches, you can only create teams in your own branch.",
 		Tags:          []string{"Teams"},
 		DefaultStatus: http.StatusCreated,
 		Errors:        []int{http.StatusConflict, http.StatusUnprocessableEntity},
@@ -41,7 +41,7 @@ func (h *handlers) registerTeams(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/team",
 		Summary:     "Assign a user to a team of their branch, or remove them from it",
-		Description: outrankedNote,
+		Description: whoCanBeEditedNote,
 		Tags:        []string{"Teams"},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
 	}, teamManagers...), h.setTeam)
@@ -74,6 +74,13 @@ func (h *handlers) createTeam(ctx context.Context, in *CreateTeamInput) (*TeamOu
 	name := strings.TrimSpace(in.Body.Name)
 	if name == "" {
 		return nil, huma.Error422UnprocessableEntity("a team needs a name")
+	}
+	scope, err := h.callerEditScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !scope.everyBranch && !scope.isOwnBranch(&in.Body.Branch) {
+		return nil, huma.Error403Forbidden("you can only create teams in your own branch")
 	}
 	team, err := h.deps.Store.CreateTeam(ctx, name, in.Body.Branch, in.Body.Semester, in.Body.Year)
 	if errors.Is(err, store.ErrTeamNameTaken) {

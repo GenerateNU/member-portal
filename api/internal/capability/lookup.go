@@ -6,10 +6,11 @@ import (
 	"strings"
 
 	"github.com/GenerateNU/member-portal/api/internal/auth"
+	"github.com/GenerateNU/member-portal/api/internal/role"
 )
 
 type GrantReader interface {
-	Grants(ctx context.Context, userID int64) (grants []Permission, expired bool, err error)
+	Grants(ctx context.Context, userID int64) (grants []Permission, r role.Role, expired bool, err error)
 }
 
 type CapabilityLookup struct {
@@ -22,24 +23,25 @@ func NewCapabilityLookup(grants GrantReader, alwaysAdminEmails []string) *Capabi
 }
 
 func (l *CapabilityLookup) CapabilitiesOf(ctx context.Context, u *auth.User) (Set, error) {
-	grants, expired, err := l.grants.Grants(ctx, u.ID)
+	grants, r, expired, err := l.grants.Grants(ctx, u.ID)
 	if err != nil {
 		return Set{}, err
 	}
-	return l.CapabilitiesFromGrants(grants, expired, u.Email, u.IsTestUser), nil
+	return l.CapabilitiesFromGrants(grants, r, expired, u.Email, u.IsTestUser), nil
 }
 
 func (l *CapabilityLookup) IsAlwaysAdmin(email string) bool {
 	return slices.Contains(l.alwaysAdminEmails, strings.ToLower(email))
 }
 
-func (l *CapabilityLookup) CapabilitiesFromGrants(grants []Permission, expired bool, email string, isTestUser bool) Set {
+// CapabilitiesFromGrants adds what the user holds without a grant: executive directors hold access_admin through their role.
+func (l *CapabilityLookup) CapabilitiesFromGrants(grants []Permission, r role.Role, expired bool, email string, isTestUser bool) Set {
 	isAlwaysAdmin := l.IsAlwaysAdmin(email)
 	var set Set
 	if !expired || isTestUser || isAlwaysAdmin {
 		set = HeldFromGrants(grants)
 	}
-	if isTestUser || isAlwaysAdmin {
+	if isTestUser || isAlwaysAdmin || (r == role.ExecutiveDirector && !expired) {
 		set = set.WithCapability(AccessAdmin)
 	}
 	return set

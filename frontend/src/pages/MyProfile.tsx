@@ -6,6 +6,7 @@ import { CapabilityList } from '../CapabilityList'
 import { canManageBranches, canManageTeams } from '../capabilities'
 import { useAuth } from '../useAuth'
 import { formatDate } from '../dates'
+import { canEditEveryBranch } from '../memberEditing'
 import { BranchSelect } from '../Membership'
 import { currentUserDisplayName } from '../names'
 import { ProfileHeader } from '../ProfileHeader'
@@ -37,7 +38,7 @@ export function MyProfile() {
   const { user, config, avatarUrl } = state
   const profile = user.profile
   const name = currentUserDisplayName(user)
-  const canEditBranch = canManageBranches(user)
+  const canEditBranch = canManageBranches(user) && canEditEveryBranch(user)
   const canEditTeam = canManageTeams(user)
   const preferred = draft ?? user.preferredName ?? ''
 
@@ -101,7 +102,9 @@ export function MyProfile() {
           </Detail>
         </DetailList>
         {!canEditBranch && (
-          <p className="text-sm text-muted">You need the “Manage branches” capability to change branches.</p>
+          <p className="text-sm text-muted">
+            You need the “Manage branches” and “Edit all branches” capabilities to change your own branch.
+          </p>
         )}
         {!canEditTeam && <p className="text-sm text-muted">You need the “Manage teams” capability to change teams.</p>}
       </Card>

@@ -6,15 +6,10 @@ import { CapabilityHistory } from '../CapabilityHistory'
 import { CapabilityEditor, CapabilityList, capabilityListClassName, capabilityRowClassName } from '../CapabilityList'
 import { useAuth } from '../useAuth'
 import { describeExpiry } from '../accountExpiry'
-import {
-  canGrantCapabilities,
-  canManageBranches,
-  canManageTeams,
-  heldCapabilitiesFromGrants,
-  holdsAnyCapability,
-} from '../capabilities'
+import { canGrantCapabilities, canManageTeams, heldCapabilitiesFromGrants, holdsAnyCapability } from '../capabilities'
 import { formatDate } from '../dates'
 import { AccountExpiryEditor, BranchSelect, RoleSelect } from '../Membership'
+import { canChangeBranchOf, canEditEveryBranch, whyCannotEdit } from '../memberEditing'
 import { ProfileHeader } from '../ProfileHeader'
 import { ROLE_LABELS, rolesEditableBy } from '../roles'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
@@ -61,13 +56,13 @@ export function MemberProfile() {
   const user = query.data
   const name = memberDisplayName(user)
   const editableRoles = rolesEditableBy(me)
-  const outranksMe = !editableRoles.includes(user.role)
+  const cannotEditReason = whyCannotEdit(me, user)
+  const canEdit = !cannotEditReason
+  const canEditBranch = canChangeBranchOf(me, user)
   const canGrant = canGrantCapabilities(me)
-  const canEditRole = !outranksMe && holdsAnyCapability(me, 'access_admin', 'edit_roles')
-  const canEditBranch = !outranksMe && canManageBranches(me)
-  const canEditTeam = !outranksMe && canManageTeams(me)
-  const canEditExpiry =
-    !outranksMe && holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !user.alwaysAdmin
+  const canEditRole = canEdit && holdsAnyCapability(me, 'access_admin', 'edit_roles')
+  const canEditTeam = canEdit && canManageTeams(me)
+  const canEditExpiry = canEdit && holdsAnyCapability(me, 'access_admin', 'edit_account_expiry') && !user.alwaysAdmin
   // Once an account expires it holds nothing, but its grants are kept: show those, so they can still be edited.
   const shownCapabilities = user.expired ? heldCapabilitiesFromGrants(user.grants) : user.capabilities
 
@@ -85,15 +80,17 @@ export function MemberProfile() {
 
       <Card className={fadeInClassName}>
         <SectionHeading>Membership</SectionHeading>
-        {outranksMe && (
-          <p className="text-sm text-muted">You can't edit this member because their role ranks above yours.</p>
-        )}
+        {cannotEditReason && <p className="text-sm text-muted">{cannotEditReason}</p>}
         <DetailList className="items-baseline gap-y-3">
           <Detail term="Role">
             {canEditRole ? <RoleSelect user={user} roles={editableRoles} /> : ROLE_LABELS[user.role]}
           </Detail>
           <Detail term="Branch">
-            {canEditBranch ? <BranchSelect user={user} /> : <BranchLabel branchId={user.branch} />}
+            {canEditBranch ? (
+              <BranchSelect user={user} onlyBranchId={canEditEveryBranch(me) ? undefined : me.branch} />
+            ) : (
+              <BranchLabel branchId={user.branch} />
+            )}
           </Detail>
           <Detail term="Team">
             {canEditTeam ? <TeamEditor user={user} /> : user.team ? teamLabel(user.team) : 'None'}
@@ -109,7 +106,7 @@ export function MemberProfile() {
             This account expired on {formatDate(user.expiresAt!)}, so none of this counts until it is renewed.
           </Notice>
         )}
-        {canGrant && !outranksMe ? (
+        {canGrant && canEdit ? (
           <CapabilityEditor userId={user.id} held={shownCapabilities} grants={user.grants} />
         ) : (
           <CapabilityList held={shownCapabilities} />

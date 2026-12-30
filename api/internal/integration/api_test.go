@@ -402,33 +402,153 @@ func TestSetTeam(t *testing.T) {
 	request(t, adminEmail, http.MethodPut, userPath(999999, "/team"), setTeamBody(team), http.StatusNotFound, nil)
 }
 
+func setRoleAndBranch(t *testing.T, id int64, role, branch string) {
+	t.Helper()
+	request(t, adminEmail, http.MethodPut, userPath(id, "/role"), fmt.Sprintf(`{"role":%q}`, role), http.StatusOK, nil)
+	body := "{}"
+	if branch != "" {
+		body = fmt.Sprintf(`{"branch":%q}`, branch)
+	}
+	request(t, adminEmail, http.MethodPut, userPath(id, "/branch"), body, http.StatusOK, nil)
+}
+
 func TestOnlyChiefsAndAboveManageBranchesAndTeams(t *testing.T) {
 	id := signIn(t, "assigned@generatenu.test").ID
+	setRoleAndBranch(t, id, "member", "data")
 	team := createTeam(t, "Who Can Assign")
 	const ok, created, forbidden = http.StatusOK, http.StatusCreated, http.StatusForbidden
 	for _, role := range []string{"member", "lead", "chief", "director", "executive_director"} {
 		email := "manager-" + role + "@generatenu.test"
 		managerID := signIn(t, email).ID
-		request(t, adminEmail, http.MethodPut, userPath(managerID, "/role"), fmt.Sprintf(`{"role":%q}`, role), ok, nil)
-		wantOK, wantCreated := ok, created
-		if role == "member" || role == "lead" {
+		setRoleAndBranch(t, managerID, role, "data")
+		wantOK, wantCreated, wantAdmin := ok, created, forbidden
+		switch role {
+		case "member", "lead":
 			wantOK, wantCreated = forbidden, forbidden
+		case "executive_director":
+			wantAdmin = ok
 		}
-		for _, target := range []int64{id, managerID} {
-			request(t, email, http.MethodPut, userPath(target, "/branch"), `{"branch":"data"}`, wantOK, nil)
-			request(t, email, http.MethodPut, userPath(target, "/team"), setTeamBody(team), wantOK, nil)
-		}
+		request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, wantOK, nil)
+		request(t, email, http.MethodPut, userPath(id, "/team"), setTeamBody(team), wantOK, nil)
+		request(t, email, http.MethodPut, userPath(managerID, "/team"), setTeamBody(team), wantOK, nil)
+		request(t, email, http.MethodPut, userPath(managerID, "/branch"), `{"branch":"games"}`, wantAdmin, nil)
 		request(t, email, http.MethodPost, "/api/teams", fmt.Sprintf(`{"name":"Created by %s","branch":"data","semester":"fall","year":2026}`, role), wantCreated, nil)
 		request(t, email, http.MethodGet, "/api/teams", "", wantOK, nil)
 		request(t, email, http.MethodGet, "/api/users", "", wantOK, nil)
 		request(t, email, http.MethodGet, userPath(id, ""), "", wantOK, nil)
-		request(t, email, http.MethodPut, userPath(id, "/role"), `{"role":"member"}`, forbidden, nil)
+		request(t, email, http.MethodPut, userPath(id, "/role"), `{"role":"member"}`, wantAdmin, nil)
 	}
+}
+
+func TestOnlyExecutiveDirectorsEditOutsideTheirBranch(t *testing.T) {
+	const ok, forbidden = http.StatusOK, http.StatusForbidden
+	targetID := signIn(t, "scope-target@generatenu.test").ID
+	for _, role := range []string{"lead", "chief", "director", "executive_director"} {
+		email := "scoped-" + role + "@generatenu.test"
+		editorID := signIn(t, email).ID
+		for _, c := range []string{"edit_roles", "edit_account_expiry", "grant_any_capability"} {
+			request(t, adminEmail, http.MethodPut, userPath(editorID, "/grants"), fmt.Sprintf(`{"capability":%q}`, c), ok, nil)
+		}
+		for _, c := range []struct {
+			editorBranch, targetBranch string
+			inScope                    bool
+		}{
+			{"data", "data", true}, {"data", "games", false}, {"data", "", false}, {"", "data", false}, {"", "", false},
+		} {
+			setRoleAndBranch(t, editorID, role, c.editorBranch)
+			setRoleAndBranch(t, targetID, "member", c.targetBranch)
+			want := forbidden
+			if c.inScope || role == "executive_director" {
+				want = ok
+			}
+			request(t, email, http.MethodPut, userPath(targetID, "/role"), `{"role":"member"}`, want, nil)
+			request(t, email, http.MethodPut, userPath(targetID, "/expiry"), `{"expiresAt":null}`, want, nil)
+			request(t, email, http.MethodPut, userPath(targetID, "/grants"), `{"capability":"finance_dashboard"}`, want, nil)
+			if role != "lead" {
+				request(t, email, http.MethodPut, userPath(targetID, "/team"), `{}`, want, nil)
+			}
+		}
+	}
+}
+
+func TestEditAllBranchesOnlyLiftsTheBranchLimit(t *testing.T) {
+	const email = "all-branches@generatenu.test"
+	id := signIn(t, email).ID
+	targetID := signIn(t, "all-branches-target@generatenu.test").ID
+	setRoleAndBranch(t, id, "chief", "data")
+	setRoleAndBranch(t, targetID, "member", "games")
+	create := func(name string, want int) {
+		t.Helper()
+		body := fmt.Sprintf(`{"name":%q,"branch":"games","semester":"fall","year":2026}`, name)
+		request(t, email, http.MethodPost, "/api/teams", body, want, nil)
+	}
+	edit := func(want int) {
+		t.Helper()
+		request(t, email, http.MethodPut, userPath(targetID, "/team"), `{}`, want, nil)
+		request(t, email, http.MethodPut, userPath(targetID, "/branch"), `{"branch":"software"}`, want, nil)
+	}
+	edit(http.StatusForbidden)
+	create("Outside", http.StatusForbidden)
+	request(t, adminEmail, http.MethodPut, userPath(id, "/grants"), `{"capability":"edit_all_branches"}`, http.StatusOK, nil)
+	edit(http.StatusOK)
+	create("Outside", http.StatusCreated)
+	request(t, email, http.MethodPut, userPath(targetID, "/role"), `{"role":"lead"}`, http.StatusForbidden, nil) // Needs edit_roles too.
+
+	setRoleAndBranch(t, targetID, "director", "games")
+	edit(http.StatusForbidden)
+}
+
+func TestChiefsAndDirectorsOnlyAssignTheirOwnBranch(t *testing.T) {
+	const ok, forbidden = http.StatusOK, http.StatusForbidden
+	targetID := signIn(t, "branch-target@generatenu.test").ID
+	for _, role := range []string{"chief", "director"} {
+		email := "branch-assigner-" + role + "@generatenu.test"
+		assignerID := signIn(t, email).ID
+		for _, c := range []struct {
+			assigner, from, to string
+			want               int
+		}{
+			{"data", "", "data", ok},
+			{"data", "", "games", forbidden},
+			{"data", "data", "", ok},
+			{"data", "data", "games", forbidden},
+			{"data", "games", "data", forbidden},
+			{"data", "games", "", forbidden},
+			{"", "", "data", forbidden},
+			{"", "data", "", forbidden},
+		} {
+			setRoleAndBranch(t, assignerID, role, c.assigner)
+			setRoleAndBranch(t, targetID, "member", c.from)
+			body := "{}"
+			if c.to != "" {
+				body = fmt.Sprintf(`{"branch":%q}`, c.to)
+			}
+			request(t, email, http.MethodPut, userPath(targetID, "/branch"), body, c.want, nil)
+		}
+	}
+}
+
+func TestExecutiveDirectorsAreAccessAdmins(t *testing.T) {
+	const email = "executive@generatenu.test"
+	id := signIn(t, email).ID
+	otherID := signIn(t, "other-executive@generatenu.test").ID
+	setRoleAndBranch(t, otherID, "executive_director", "games")
+	setRoleAndBranch(t, id, "executive_director", "")
+	if held := signIn(t, email).Capabilities; fmt.Sprint(held) != "[{access_admin []} {manage_branches []} {manage_teams []}]" {
+		t.Fatalf("capabilities = %+v, want access_admin, manage_branches and manage_teams", held)
+	}
+	request(t, email, http.MethodPut, userPath(otherID, "/role"), `{"role":"executive_director"}`, http.StatusOK, nil)
+	request(t, email, http.MethodPut, userPath(otherID, "/expiry"), `{"expiresAt":null}`, http.StatusOK, nil)
+	request(t, email, http.MethodPut, userPath(otherID, "/grants"), `{"capability":"access_admin"}`, http.StatusOK, nil)
+
+	setRoleAndBranch(t, id, "director", "")
+	request(t, email, http.MethodPut, userPath(otherID, "/expiry"), `{"expiresAt":null}`, http.StatusForbidden, nil)
 }
 
 func TestManageTeamsFollowsTheRoleButCanBeChanged(t *testing.T) {
 	const email = "team-manager@generatenu.test"
 	id := signIn(t, email).ID
+	setRoleAndBranch(t, id, "member", "data")
 	grants := userPath(id, "/grants")
 	setRole := func(role string) {
 		t.Helper()
@@ -494,13 +614,15 @@ func TestManageTeamsFollowsTheRoleButCanBeChanged(t *testing.T) {
 func TestManageBranchesCanBeGrantedAndRevoked(t *testing.T) {
 	const email = "branch-manager@generatenu.test"
 	id := signIn(t, email).ID
+	otherID := signIn(t, "branch-managed@generatenu.test").ID
 	grants := userPath(id, "/grants")
+	setRoleAndBranch(t, id, "member", "data")
 	request(t, adminEmail, http.MethodPut, grants, `{"capability":"manage_branches"}`, http.StatusOK, nil)
-	request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, http.StatusOK, nil)
+	request(t, email, http.MethodPut, userPath(otherID, "/branch"), `{"branch":"data"}`, http.StatusOK, nil)
 
 	request(t, adminEmail, http.MethodPut, userPath(id, "/role"), `{"role":"chief"}`, http.StatusOK, nil)
 	request(t, adminEmail, http.MethodDelete, grants+"?capability=manage_branches", "", http.StatusNoContent, nil)
-	request(t, email, http.MethodPut, userPath(id, "/branch"), `{"branch":"data"}`, http.StatusForbidden, nil)
+	request(t, email, http.MethodPut, userPath(otherID, "/branch"), `{"branch":"data"}`, http.StatusForbidden, nil)
 
 	request(t, email, http.MethodGet, "/api/users", "", http.StatusOK, nil)
 	request(t, adminEmail, http.MethodDelete, grants+"?capability=manage_teams", "", http.StatusNoContent, nil)
@@ -531,7 +653,7 @@ func TestCannotEditSomeoneRankedAbove(t *testing.T) {
 	for _, c := range []string{"edit_roles", "edit_account_expiry", "grant_any_capability"} {
 		request(t, adminEmail, http.MethodPut, userPath(editorID, "/grants"), fmt.Sprintf(`{"capability":%q}`, c), http.StatusOK, nil)
 	}
-	request(t, adminEmail, http.MethodPut, userPath(editorID, "/role"), `{"role":"chief"}`, http.StatusOK, nil)
+	setRoleAndBranch(t, editorID, "chief", "data")
 
 	edits := []struct{ method, path, body string }{
 		{http.MethodPut, "/role", `{"role":"lead"}`},
@@ -551,7 +673,7 @@ func TestCannotEditSomeoneRankedAbove(t *testing.T) {
 		id := signIn(t, "ranked-"+c.role+"@generatenu.test").ID
 		for _, edit := range edits {
 			// Each edit starts from the role under test, since one of them changes it.
-			request(t, adminEmail, http.MethodPut, userPath(id, "/role"), fmt.Sprintf(`{"role":%q}`, c.role), http.StatusOK, nil)
+			setRoleAndBranch(t, id, c.role, "data")
 			want := http.StatusForbidden
 			if c.allowed {
 				want = http.StatusOK
@@ -569,7 +691,8 @@ func TestCannotGiveARoleAboveYourOwn(t *testing.T) {
 	editorID := signIn(t, editor).ID
 	targetID := signIn(t, "role-receiver@generatenu.test").ID
 	request(t, adminEmail, http.MethodPut, userPath(editorID, "/grants"), `{"capability":"edit_roles"}`, http.StatusOK, nil)
-	request(t, adminEmail, http.MethodPut, userPath(editorID, "/role"), `{"role":"lead"}`, http.StatusOK, nil)
+	setRoleAndBranch(t, editorID, "lead", "data")
+	setRoleAndBranch(t, targetID, "member", "data")
 
 	request(t, editor, http.MethodPut, userPath(targetID, "/role"), `{"role":"chief"}`, http.StatusForbidden, nil)
 	request(t, editor, http.MethodPut, userPath(editorID, "/role"), `{"role":"chief"}`, http.StatusForbidden, nil)

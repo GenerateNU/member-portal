@@ -50,15 +50,57 @@ func (h *handlers) requireAnyCapability(ctx context.Context, reqs ...capability.
 	return nil
 }
 
-const outrankedNote = "Without access_admin, you can't edit someone whose role ranks above yours."
+const whoCanBeEditedNote = "Without access_admin, which executive directors always hold, you can't edit someone whose role ranks above yours. Without that or edit_all_branches, you can't edit anyone else outside your branch."
 
-// requireCanEdit checks that the user exists and doesn't outrank the caller.
+// requireCanEdit checks that the user exists, doesn't outrank the caller, and is in a branch the caller can edit.
 func (h *handlers) requireCanEdit(ctx context.Context, userID int64) error {
-	target, err := h.userByID(ctx, userID)
+	target, err := h.userNotOutrankingCaller(ctx, userID)
 	if err != nil {
 		return err
 	}
-	return h.requireRole(ctx, target.Role, "you can't edit someone whose role ranks above yours")
+	scope, err := h.callerEditScope(ctx)
+	if err != nil {
+		return err
+	}
+	if !scope.everyBranch && target.ID != scope.callerID && !scope.isOwnBranch(target.Branch) {
+		return huma.Error403Forbidden("you can only edit people in your own branch")
+	}
+	return nil
+}
+
+func (h *handlers) userNotOutrankingCaller(ctx context.Context, userID int64) (store.User, error) {
+	target, err := h.userByID(ctx, userID)
+	if err != nil {
+		return store.User{}, err
+	}
+	return target, h.requireRole(ctx, target.Role, "you can't edit someone whose role ranks above yours")
+}
+
+type editScope struct {
+	callerID    int64
+	everyBranch bool
+	branch      *string
+}
+
+func (s editScope) isOwnBranch(branchID *string) bool {
+	return branchID != nil && s.branch != nil && *branchID == *s.branch
+}
+
+func (h *handlers) callerEditScope(ctx context.Context) (editScope, error) {
+	set, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
+	if err != nil {
+		return editScope{}, err
+	}
+	me, _ := auth.UserFromContext(ctx)
+	caller, err := h.userByID(ctx, me.ID)
+	if err != nil {
+		return editScope{}, err
+	}
+	return editScope{
+		callerID:    caller.ID,
+		everyBranch: set.HasAny(capability.AccessAdmin, capability.EditAllBranches),
+		branch:      caller.Branch,
+	}, nil
 }
 
 // requireRole checks that the caller ranks at least as high as minimum. access_admin counts as every role, and an

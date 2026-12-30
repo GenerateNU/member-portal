@@ -45,7 +45,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/expiry",
 		Summary:     "Set or clear when a user's account expires",
-		Description: "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. " + whoseExpiryIsFixedNote + " " + outrankedNote,
+		Description: "An expired account can still sign in but holds no capabilities. Its grants are kept, and count again if the expiry is cleared or moved later. " + whoseExpiryIsFixedNote + " " + whoCanBeEditedNote,
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
 	}, capability.AccessAdmin, capability.EditAccountExpiry), h.setAccountExpiry)
@@ -55,7 +55,7 @@ func (h *handlers) registerUsers(api huma.API) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{userId}/role",
 		Summary:     "Set a user's role",
-		Description: "A role grants no capabilities, but it ranks people. " + outrankedNote + " Nor can you give anyone a role above yours.",
+		Description: "Executive directors hold access_admin through their role; other roles grant no capabilities, but they rank people. " + whoCanBeEditedNote + " Nor can you give anyone a role above yours.",
 		Tags:        []string{"Access"},
 		Errors:      []int{http.StatusNotFound},
 	}, capability.AccessAdmin, capability.EditRoles), h.setRole)
@@ -142,7 +142,7 @@ func (h *handlers) userWithCapabilities(ctx context.Context, id int64) (*UserWit
 		email = *u.Email
 	}
 	isTestUser := h.deps.Config.TestMode && u.SupabaseID == auth.TestModeUser.SupabaseID
-	held := h.deps.CapabilityLookup.CapabilitiesFromGrants(grants, u.Expired, email, isTestUser).Held()
+	held := h.deps.CapabilityLookup.CapabilitiesFromGrants(grants, u.Role, u.Expired, email, isTestUser).Held()
 	return &UserWithCapabilitiesOutput{Body: UserWithCapabilities{User: u, Capabilities: held}}, nil
 }
 
