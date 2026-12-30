@@ -58,6 +58,8 @@ Access is granted per user as capabilities (e.g. `finance_dashboard`) with optio
 Members request orders and reimbursements at `/requests` (labelled FinOps in the app); finance reviews them at `/finance` and manages budgets at `/finance/budgets`.
 
 - Everyone holds `request_funds`. Its modifier is `view_all_orders`.
+- A budget has an optional branch, an optional team name and a lowest role. Members and leads can charge budgets of their own team, chiefs and directors those of every team in their branch. A budget without a team is open to its whole branch, and one without a branch to every branch, always from the lowest role up. `finance_dashboard` and `access_admin` can charge any active budget.
+- A budget's team matches by name, ignoring case, in any semester. Renaming a team means renaming it on its budgets too.
 - A budget's spent amount counts approved, ordered, arrived and paid requests.
 
 ## Database

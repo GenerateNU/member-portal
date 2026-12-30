@@ -123,6 +123,20 @@ export type BudgetFields = {
     teamName: string | null;
 };
 
+export type BudgetName = {
+    /**
+     * The branch's name, or All branches.
+     */
+    branch: string;
+    code: string;
+    id: number;
+    lineItem: string;
+    /**
+     * The team's name, or who can charge it when it has no team, such as Chiefs.
+     */
+    team: string;
+};
+
 export type CapabilityDefinition = {
     default: boolean;
     description: string;
@@ -368,6 +382,18 @@ export type MemberActor = {
 export type ModifierDefinition = {
     description: string;
     name: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
+};
+
+export type NewRequestForm = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The budgets the caller can charge.
+     */
+    budgets: Array<BudgetName>;
+    orderNotice: string;
 };
 
 export type PreferredNameInputBody = {
@@ -735,6 +761,14 @@ export type HealthWritable = {
     testMode: boolean;
 };
 
+export type NewRequestFormWritable = {
+    /**
+     * The budgets the caller can charge.
+     */
+    budgets: Array<BudgetName>;
+    orderNotice: string;
+};
+
 export type PreferredNameInputBodyWritable = {
     /**
      * Empty to clear it.
@@ -1068,6 +1102,39 @@ export type UpdateBudgetResponses = {
 };
 
 export type UpdateBudgetResponse = UpdateBudgetResponses[keyof UpdateBudgetResponses];
+
+export type GetNewRequestFormData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/finance/new-request-form';
+};
+
+export type GetNewRequestFormErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetNewRequestFormError = GetNewRequestFormErrors[keyof GetNewRequestFormErrors];
+
+export type GetNewRequestFormResponses = {
+    /**
+     * OK
+     */
+    200: NewRequestForm;
+};
+
+export type GetNewRequestFormResponse = GetNewRequestFormResponses[keyof GetNewRequestFormResponses];
 
 export type GetFinanceSettingsData = {
     body?: never;

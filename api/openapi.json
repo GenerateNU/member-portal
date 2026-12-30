@@ -257,6 +257,37 @@
         ],
         "type": "object"
       },
+      "BudgetName": {
+        "additionalProperties": false,
+        "properties": {
+          "branch": {
+            "description": "The branch's name, or All branches.",
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lineItem": {
+            "type": "string"
+          },
+          "team": {
+            "description": "The team's name, or who can charge it when it has no team, such as Chiefs.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "branch",
+          "team",
+          "lineItem"
+        ],
+        "type": "object"
+      },
       "CapabilityDefinition": {
         "additionalProperties": false,
         "properties": {
@@ -885,6 +916,35 @@
         "required": [
           "name",
           "description"
+        ],
+        "type": "object"
+      },
+      "NewRequestForm": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/NewRequestForm.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "budgets": {
+            "description": "The budgets the caller can charge.",
+            "items": {
+              "$ref": "#/components/schemas/BudgetName"
+            },
+            "type": "array"
+          },
+          "orderNotice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "budgets",
+          "orderNotice"
         ],
         "type": "object"
       },
@@ -1685,6 +1745,63 @@
           }
         ],
         "summary": "Edit a budget",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/new-request-form": {
+      "get": {
+        "description": "Requires the request_funds capability.",
+        "operationId": "get-new-request-form",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewRequestForm"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What the caller needs to fill in a new request",
         "tags": [
           "Finance"
         ]
