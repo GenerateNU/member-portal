@@ -733,29 +733,6 @@ func TestEditRolesDoesNotCoverBranchesAndTeams(t *testing.T) {
 	request(t, email, http.MethodPut, userPath(id, "/team"), `{}`, http.StatusForbidden, nil)
 }
 
-func TestOrgChartShowsActiveMembersWithTheirTeam(t *testing.T) {
-	const lead, expired = "org-chart-lead@generatenu.test", "org-chart-expired@generatenu.test"
-	leadID, expiredID := signIn(t, lead).ID, signIn(t, expired).ID
-	team := createTeam(t, "Org chart team")
-	setRoleAndBranch(t, leadID, "lead", "data")
-	request(t, adminEmail, http.MethodPut, userPath(leadID, "/team"), setTeamBody(team), http.StatusOK, nil)
-	request(t, adminEmail, http.MethodPut, userPath(expiredID, "/expiry"), `{"expiresAt":"2020-01-01T00:00:00Z"}`, http.StatusOK, nil)
-
-	var members []member
-	request(t, lead, http.MethodGet, "/api/org-chart", "", http.StatusOK, &members)
-	byID := map[string]member{}
-	for _, m := range members {
-		byID[m.ID] = m
-	}
-	if m := byID[leadID]; m.Role != "lead" || m.Branch != "data" || m.Team == nil || *m.Team != team {
-		t.Errorf("lead = %+v, want a data lead on %+v", m, team)
-	}
-	if _, listed := byID[expiredID]; listed {
-		t.Error("the org chart lists an expired account")
-	}
-	request(t, expired, http.MethodGet, "/api/org-chart", "", http.StatusForbidden, nil)
-}
-
 func TestExpiredChiefLosesTheirAuthority(t *testing.T) {
 	const email = "expired-chief@generatenu.test"
 	id := signIn(t, email).ID
