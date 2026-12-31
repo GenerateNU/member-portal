@@ -363,6 +363,11 @@ export type FinanceRequestDetails = {
     productUrl?: string;
     purchasedOn?: string;
     quantity?: number;
+    receipts: Array<Receipt>;
+    /**
+     * The Google Drive folder. Absent until the first receipt.
+     */
+    receiptsFolderUrl?: string;
     requestedCents: number;
     requesterEmail: string;
     requesterId: number;
@@ -377,7 +382,7 @@ export type FinanceRequestDetails = {
 };
 
 export type FinanceRequestEvent = {
-    action: 'status' | 'archived' | 'restored' | 'edited';
+    action: 'status' | 'archived' | 'restored' | 'edited' | 'receipt_added' | 'receipt_removed';
     actorName?: string;
     finalCents?: number;
     id: number;
@@ -526,6 +531,18 @@ export type Profile = {
     major?: string;
     nuid: string;
     roles: Array<string> | null;
+};
+
+export type Receipt = {
+    contentType: string;
+    filename: string;
+    id: number;
+    /**
+     * Google Drive's embeddable viewer. Absent when files are stored locally.
+     */
+    previewUrl?: string;
+    sizeBytes: number;
+    uploadedAt: string;
 };
 
 export type ReimbursementFields = {
@@ -909,6 +926,11 @@ export type FinanceRequestDetailsWritable = {
     productUrl?: string;
     purchasedOn?: string;
     quantity?: number;
+    receipts: Array<Receipt>;
+    /**
+     * The Google Drive folder. Absent until the first receipt.
+     */
+    receiptsFolderUrl?: string;
     requestedCents: number;
     requesterEmail: string;
     requesterId: number;
@@ -1849,6 +1871,171 @@ export type CancelFinanceRequestResponses = {
 };
 
 export type CancelFinanceRequestResponse = CancelFinanceRequestResponses[keyof CancelFinanceRequestResponses];
+
+export type UploadReceiptData = {
+    body?: {
+        file: Blob | File;
+    };
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/receipts';
+};
+
+export type UploadReceiptErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Request Entity Too Large
+     */
+    413: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorModel;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorModel;
+};
+
+export type UploadReceiptError = UploadReceiptErrors[keyof UploadReceiptErrors];
+
+export type UploadReceiptResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type UploadReceiptResponse = UploadReceiptResponses[keyof UploadReceiptResponses];
+
+export type DeleteReceiptData = {
+    body?: never;
+    path: {
+        requestId: number;
+        receiptId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/receipts/{receiptId}';
+};
+
+export type DeleteReceiptErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorModel;
+};
+
+export type DeleteReceiptError = DeleteReceiptErrors[keyof DeleteReceiptErrors];
+
+export type DeleteReceiptResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type DeleteReceiptResponse = DeleteReceiptResponses[keyof DeleteReceiptResponses];
+
+export type DownloadReceiptData = {
+    body?: never;
+    path: {
+        requestId: number;
+        receiptId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/receipts/{receiptId}';
+};
+
+export type DownloadReceiptErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorModel;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorModel;
+};
+
+export type DownloadReceiptError = DownloadReceiptErrors[keyof DownloadReceiptErrors];
+
+export type DownloadReceiptResponses = {
+    /**
+     * OK
+     */
+    200: Blob | File;
+};
+
+export type DownloadReceiptResponse = DownloadReceiptResponses[keyof DownloadReceiptResponses];
 
 export type ReviewFinanceRequestData = {
     body: ReviewFinanceRequestInputBodyWritable;

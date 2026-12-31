@@ -28,9 +28,15 @@ type Config struct {
 	AlwaysAdminEmails []string
 
 	MemberPortalURL string
+
+	GoogleDriveCredentialsJSON  string
+	GoogleDriveReceiptsFolderID string
+	LocalReceiptsDir            string
 }
 
 func (c Config) IsProduction() bool { return c.AppEnv == "production" }
+
+func (c Config) UseGoogleDrive() bool { return c.GoogleDriveCredentialsJSON != "" }
 
 func (c Config) UseLocalDB() bool { return !c.IsProduction() && c.DatabaseURL == "" }
 
@@ -61,6 +67,10 @@ func Load() (Config, error) {
 		PortalURL:              strings.TrimRight(get("PORTAL_URL", ""), "/"),
 		AlwaysAdminEmails:      parseEmails(os.Getenv("ALWAYS_ADMIN_EMAILS")),
 		MemberPortalURL:        strings.TrimRight(get("MEMBER_PORTAL_URL", ""), "/"),
+
+		GoogleDriveCredentialsJSON:  get("GOOGLE_DRIVE_CREDENTIALS_JSON", ""),
+		GoogleDriveReceiptsFolderID: get("GOOGLE_DRIVE_RECEIPTS_FOLDER_ID", ""),
+		LocalReceiptsDir:            get("LOCAL_RECEIPTS_DIR", ".devdata/receipts"),
 	}
 	return cfg, cfg.validate()
 }
@@ -71,6 +81,9 @@ func (c Config) validate() error {
 	}
 	if c.DatabaseURL == "" && c.IsProduction() {
 		return errors.New("DATABASE_URL is required when APP_ENV=production")
+	}
+	if c.UseGoogleDrive() && c.GoogleDriveReceiptsFolderID == "" {
+		return errors.New("GOOGLE_DRIVE_RECEIPTS_FOLDER_ID is required with GOOGLE_DRIVE_CREDENTIALS_JSON")
 	}
 	if c.TestMode {
 		return nil

@@ -1,15 +1,10 @@
 package handlers
 
 import (
-	"bytes"
 	"context"
-	"encoding/csv"
 	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
-	"strings"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -132,74 +127,14 @@ func (h *handlers) registerFinanceRequests(api huma.API) {
 	}, capability.FinanceDashboard.WithModifier(capability.ManageClaims)), h.setFinanceRequestArchived)
 }
 
-func binaryResponse(contentTypes ...string) map[string]*huma.Response {
-	content := map[string]*huma.MediaType{}
-	for _, contentType := range contentTypes {
-		content[contentType] = &huma.MediaType{Schema: &huma.Schema{Type: huma.TypeString, Format: "binary"}}
-	}
-	return map[string]*huma.Response{"200": {Description: "OK", Content: content}}
-}
-
 type FinanceRequestOutput struct{ Body store.FinanceRequestDetails }
-
-func (h *handlers) createFinanceRequest(ctx context.Context, kind finance.Kind, fields store.FinanceRequestFields) (*FinanceRequestOutput, error) {
-	charger, err := h.budgetCharger(ctx)
-	if err != nil {
-		return nil, err
-	}
-	id, err := h.deps.Store.CreateFinanceRequest(ctx, store.NewFinanceRequest{
-		Kind: kind, RequesterID: charger.MemberID, FinanceRequestFields: fields,
-	}, charger.CanChargeAnyBudget)
-	if err != nil {
-		return nil, financeRequestError(err)
-	}
-	return h.financeRequestOutput(ctx, id)
-}
-
-func (h *handlers) budgetCharger(ctx context.Context) (store.BudgetCharger, error) {
-	canChargeAnyBudget, err := h.canChargeAnyBudget(ctx)
-	if err != nil {
-		return store.BudgetCharger{}, err
-	}
-	me, _ := auth.UserFromContext(ctx)
-	return store.BudgetCharger{MemberID: me.ID, CanChargeAnyBudget: canChargeAnyBudget}, nil
-}
-
-func (h *handlers) canChargeAnyBudget(ctx context.Context) (bool, error) {
-	set, err := h.deps.CapabilityLookup.CallerCapabilities(ctx)
-	return set.HasAny(capability.AccessAdmin, capability.FinanceDashboard), err
-}
-
-func trimRequiredText(fieldName, text string) (string, error) {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return "", huma.Error422UnprocessableEntity("the " + fieldName + " can't be blank")
-	}
-	return text, nil
-}
-
-func (h *handlers) editFinanceRequest(ctx context.Context, requestID int64, kind finance.Kind, fields store.FinanceRequestFields) (*FinanceRequestOutput, error) {
-	me, err := h.requireRequester(ctx, requestID)
-	if err != nil {
-		return nil, err
-	}
-	canChargeAnyBudget, err := h.canChargeAnyBudget(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := h.deps.Store.EditFinanceRequest(ctx, store.FinanceRequestEdit{
-		RequestID: requestID, Kind: kind, EditorID: me.ID, FinanceRequestFields: fields,
-	}, canChargeAnyBudget); err != nil {
-		return nil, financeRequestError(err)
-	}
-	return h.financeRequestOutput(ctx, requestID)
-}
 
 func (h *handlers) financeRequestOutput(ctx context.Context, id int64) (*FinanceRequestOutput, error) {
 	details, err := h.deps.Store.GetFinanceRequest(ctx, id)
 	if err != nil {
 		return nil, financeRequestError(err)
 	}
+	h.addReceiptLinks(&details)
 	return &FinanceRequestOutput{Body: details}, nil
 }
 
@@ -207,7 +142,8 @@ func financeRequestError(err error) error {
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return huma.Error404NotFound("request not found")
-	case errors.Is(err, store.ErrStatusNotAllowed), errors.Is(err, store.ErrBudgetNotChargeable):
+	case errors.Is(err, store.ErrStatusNotAllowed), errors.Is(err, store.ErrReceiptsNotAllowed), errors.Is(err, store.ErrTooManyReceipts),
+		errors.Is(err, store.ErrBudgetNotChargeable):
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.Is(err, store.ErrRequestCancelled), errors.Is(err, store.ErrReceiptRequired), errors.Is(err, store.ErrNoLongerInReview),
 		errors.Is(err, store.ErrRequestArchived), errors.Is(err, store.ErrRequestUnfinished),
@@ -217,141 +153,8 @@ func financeRequestError(err error) error {
 	return err
 }
 
-type FinanceRequestFilters struct {
-	Kind     finance.Kind     `query:"kind"`
-	Status   []finance.Status `query:"status,explode" doc:"Any of these. Leave out for every status."`
-	Branch   string           `query:"branch" maxLength:"100"`
-	Q        string           `query:"q" maxLength:"100" doc:"Matches the description, vendor, budget, team or requester."`
-	Archived string           `query:"archived" enum:"hide,only,include" default:"hide"`
-}
-
-func (f FinanceRequestFilters) params() store.ListFinanceRequestsParams {
-	return store.ListFinanceRequestsParams{Kind: f.Kind, Statuses: f.Status, Branch: f.Branch, Search: f.Q, Archived: store.ArchivedFilter(f.Archived)}
-}
-
-type ListFinanceRequestsInput struct {
-	FinanceRequestFilters
-	Scope  string `query:"scope" enum:"mine,orders,all" default:"mine"`
-	Before int64  `query:"before" minimum:"1" doc:"The previous page's nextBefore. Leave out for the newest."`
-	Limit  int    `query:"limit" minimum:"1" maximum:"100" default:"25"`
-}
-
-type FinanceRequestsPage struct {
-	Requests   []store.FinanceRequest `json:"requests" nullable:"false"`
-	NextBefore *int64                 `json:"nextBefore,omitempty" doc:"Pass as before for the next page. Absent on the last page."`
-}
-
-type FinanceRequestsOutput struct{ Body FinanceRequestsPage }
-
-func (h *handlers) listFinanceRequests(ctx context.Context, in *ListFinanceRequestsInput) (*FinanceRequestsOutput, error) {
-	params := in.params()
-	params.Before, params.Limit = in.Before, in.Limit
-	switch in.Scope {
-	case "all":
-		if err := h.requireCapability(ctx, capability.FinanceDashboard); err != nil {
-			return nil, err
-		}
-	case "orders":
-		if err := h.requireAnyCapability(ctx, orderViewers...); err != nil {
-			return nil, err
-		}
-		params.Kind = finance.Order
-	default:
-		me, _ := auth.UserFromContext(ctx)
-		params.RequesterID = me.ID
-	}
-	requests, more, err := h.deps.Store.ListFinanceRequests(ctx, params)
-	if err != nil {
-		return nil, err
-	}
-	page := FinanceRequestsPage{Requests: requests}
-	if more {
-		page.NextBefore = &requests[len(requests)-1].ID
-	}
-	return &FinanceRequestsOutput{Body: page}, nil
-}
-
-type FinanceRequestCount struct {
-	Count int  `json:"count"`
-	More  bool `json:"more" doc:"Counting stopped at count, and more requests match."`
-}
-
-type FinanceRequestCountOutput struct{ Body FinanceRequestCount }
-
-func (h *handlers) countFinanceRequests(ctx context.Context, in *struct{ FinanceRequestFilters }) (*FinanceRequestCountOutput, error) {
-	count, more, err := h.deps.Store.CountFinanceRequests(ctx, in.params())
-	if err != nil {
-		return nil, err
-	}
-	return &FinanceRequestCountOutput{Body: FinanceRequestCount{Count: count, More: more}}, nil
-}
-
 var orderViewers = []capability.Requirement{
 	capability.FinanceDashboard, capability.RequestFunds.WithModifier(capability.ViewAllOrders),
-}
-
-type FileOutput struct {
-	ContentType        string `header:"Content-Type"`
-	ContentDisposition string `header:"Content-Disposition"`
-	ContentTypeOptions string `header:"X-Content-Type-Options"`
-	Body               []byte
-}
-
-var exportedColumns = []struct {
-	heading string
-	cell    func(store.FinanceRequest) string
-}{
-	{"Type", func(r store.FinanceRequest) string { return string(r.Kind) }},
-	{"Status", func(r store.FinanceRequest) string { return string(r.Status) }},
-	{"Submitted", func(r store.FinanceRequest) string { return formatTimestamp(r.CreatedAt) }},
-	{"Requester", func(r store.FinanceRequest) string { return r.RequesterName }},
-	{"Email", func(r store.FinanceRequest) string { return r.RequesterEmail }},
-	{"Budget", func(r store.FinanceRequest) string { return r.Budget.Code }},
-	{"Branch", func(r store.FinanceRequest) string { return r.Budget.Branch }},
-	{"Team", func(r store.FinanceRequest) string { return r.Budget.Team }},
-	{"Line item", func(r store.FinanceRequest) string { return r.Budget.LineItem }},
-	{"Description", func(r store.FinanceRequest) string { return r.Description }},
-	{"Vendor", func(r store.FinanceRequest) string { return valueOrEmpty(r.Vendor) }},
-	{"Link", func(r store.FinanceRequest) string { return valueOrEmpty(r.ProductURL) }},
-	{"Quantity", func(r store.FinanceRequest) string { return formatOrEmpty(r.Quantity, formatQuantity) }},
-	{"Unit cost", func(r store.FinanceRequest) string { return formatOrEmpty(r.UnitCostCents, finance.FormatDollars) }},
-	{"Requested", func(r store.FinanceRequest) string { return finance.FormatDollars(r.RequestedCents) }},
-	{"Final", func(r store.FinanceRequest) string { return formatOrEmpty(r.FinalCents, finance.FormatDollars) }},
-	{"Purchased on", func(r store.FinanceRequest) string { return valueOrEmpty(r.PurchasedOn) }},
-	{"Archived", func(r store.FinanceRequest) string { return formatOrEmpty(r.ArchivedAt, formatTimestamp) }},
-}
-
-func formatTimestamp(timestamp time.Time) string { return timestamp.Format(time.RFC3339) }
-
-func formatQuantity(quantity int32) string { return strconv.Itoa(int(quantity)) }
-
-func (h *handlers) exportFinanceRequests(ctx context.Context, in *struct{ FinanceRequestFilters }) (*FileOutput, error) {
-	requests, _, err := h.deps.Store.ListFinanceRequests(ctx, in.params())
-	if err != nil {
-		return nil, err
-	}
-	var file bytes.Buffer
-	headings := []string{"Member portal link"}
-	for _, column := range exportedColumns {
-		headings = append(headings, column.heading)
-	}
-	csvRows := [][]string{headings}
-	for _, request := range requests {
-		cells := []string{h.memberPortalRequestURL(request.ID)}
-		for _, column := range exportedColumns {
-			cells = append(cells, escapeSpreadsheetFormula(column.cell(request)))
-		}
-		csvRows = append(csvRows, cells)
-	}
-	if err := csv.NewWriter(&file).WriteAll(csvRows); err != nil {
-		return nil, err
-	}
-	return &FileOutput{
-		ContentType:        "text/csv; charset=utf-8",
-		ContentDisposition: fmt.Sprintf(`attachment; filename="finance-requests-%s.csv"`, finance.TodayInBoston()),
-		ContentTypeOptions: "nosniff",
-		Body:               file.Bytes(),
-	}, nil
 }
 
 func (h *handlers) memberPortalRequestURL(requestID int64) string {
@@ -359,27 +162,6 @@ func (h *handlers) memberPortalRequestURL(requestID int64) string {
 		return ""
 	}
 	return fmt.Sprintf("%s/requests/%d", h.deps.Config.MemberPortalURL, requestID)
-}
-
-func formatOrEmpty[T any](value *T, format func(T) string) string {
-	if value == nil {
-		return ""
-	}
-	return format(*value)
-}
-
-func valueOrEmpty(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
-func escapeSpreadsheetFormula(cell string) string {
-	if cell != "" && strings.ContainsRune("=+-@\t\r", rune(cell[0])) {
-		return "'" + cell
-	}
-	return cell
 }
 
 type FinanceRequestIDInput struct {
@@ -421,64 +203,4 @@ func (h *handlers) requireRequester(ctx context.Context, requestID int64) (*auth
 		return nil, huma.Error404NotFound("request not found")
 	}
 	return me, nil
-}
-
-func (h *handlers) cancelFinanceRequest(ctx context.Context, in *FinanceRequestIDInput) (*FinanceRequestOutput, error) {
-	me, err := h.requireRequester(ctx, in.RequestID)
-	if err != nil {
-		return nil, err
-	}
-	if err := h.deps.Store.CancelFinanceRequest(ctx, in.RequestID, me.ID); err != nil {
-		return nil, financeRequestError(err)
-	}
-	return h.financeRequestOutput(ctx, in.RequestID)
-}
-
-type ReviewFinanceRequestInput struct {
-	RequestID int64 `path:"requestId" minimum:"1"`
-	Body      struct {
-		Status     finance.Status `json:"status"`
-		FinalCents *int64         `json:"finalCents" required:"true" nullable:"true" minimum:"0" maximum:"100000000000" doc:"What it really cost. null: not recorded, which clears any recorded amount."`
-		Note       string         `json:"note,omitempty" maxLength:"1000" doc:"Shown to the requester."`
-
-		LastSeenEventID int64 `json:"lastSeenEventId" minimum:"1" doc:"The newest event the reviewer was shown. The review is refused if the request has changed since."`
-	}
-}
-
-func (h *handlers) reviewFinanceRequest(ctx context.Context, in *ReviewFinanceRequestInput) (*FinanceRequestOutput, error) {
-	before, err := h.financeRequestOutput(ctx, in.RequestID)
-	if err != nil {
-		return nil, err
-	}
-	me, _ := auth.UserFromContext(ctx)
-	if before.Body.RequesterID == me.ID {
-		return nil, huma.Error403Forbidden("you can't review your own request")
-	}
-	note := strings.TrimSpace(in.Body.Note)
-	if in.Body.Status == finance.Rejected && note == "" {
-		return nil, huma.Error422UnprocessableEntity("say why it was rejected")
-	}
-	err = h.deps.Store.ReviewFinanceRequest(ctx, in.RequestID, store.FinanceReview{
-		Status: in.Body.Status, FinalCents: in.Body.FinalCents, Note: note, ReviewerID: me.ID,
-		LastSeenEventID: in.Body.LastSeenEventID,
-	})
-	if err != nil {
-		return nil, financeRequestError(err)
-	}
-	return h.financeRequestOutput(ctx, in.RequestID)
-}
-
-type SetFinanceRequestArchivedInput struct {
-	RequestID int64 `path:"requestId" minimum:"1"`
-	Body      struct {
-		Archived bool `json:"archived"`
-	}
-}
-
-func (h *handlers) setFinanceRequestArchived(ctx context.Context, in *SetFinanceRequestArchivedInput) (*FinanceRequestOutput, error) {
-	me, _ := auth.UserFromContext(ctx)
-	if err := h.deps.Store.SetFinanceRequestArchived(ctx, in.RequestID, in.Body.Archived, me.ID); err != nil {
-		return nil, financeRequestError(err)
-	}
-	return h.financeRequestOutput(ctx, in.RequestID)
 }

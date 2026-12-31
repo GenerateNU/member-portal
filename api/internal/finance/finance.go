@@ -9,7 +9,11 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 )
 
-const VoucherAccountCode = "73325"
+const (
+	VoucherAccountCode = "73325"
+	MaxReceiptBytes    = 5 << 20
+	MaxReceipts        = 10
+)
 
 type Kind string
 

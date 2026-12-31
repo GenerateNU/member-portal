@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { cancelFinanceRequest, countFinanceRequests, createBudget, createOrder, createReimbursement, createTeam, editOrder, editReimbursement, exportFinanceRequests, getAuthConfig, getFinanceRequest, getFinanceSettings, getHealth, getMe, getNewRequestForm, getUser, grantCapability, listBranches, listBudgets, listCapabilities, listCapabilityHistory, listFinanceRequests, listTeams, listUsers, type Options, reviewFinanceRequest, revokeCapability, saveFinanceSettings, setAccountExpiry, setBranch, setCapability, setFinanceRequestArchived, setPreferredName, setRole, setTeam, updateBudget } from '../sdk.gen';
-import type { CancelFinanceRequestData, CancelFinanceRequestError, CancelFinanceRequestResponse, CountFinanceRequestsData, CountFinanceRequestsError, CountFinanceRequestsResponse, CreateBudgetData, CreateBudgetError, CreateBudgetResponse, CreateOrderData, CreateOrderError, CreateOrderResponse, CreateReimbursementData, CreateReimbursementError, CreateReimbursementResponse, CreateTeamData, CreateTeamError, CreateTeamResponse, EditOrderData, EditOrderError, EditOrderResponse, EditReimbursementData, EditReimbursementError, EditReimbursementResponse, ExportFinanceRequestsData, ExportFinanceRequestsError, ExportFinanceRequestsResponse, GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetFinanceRequestData, GetFinanceRequestError, GetFinanceRequestResponse, GetFinanceSettingsData, GetFinanceSettingsError, GetFinanceSettingsResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetNewRequestFormData, GetNewRequestFormError, GetNewRequestFormResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListBranchesData, ListBranchesError, ListBranchesResponse, ListBudgetsData, ListBudgetsError, ListBudgetsResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListFinanceRequestsData, ListFinanceRequestsError, ListFinanceRequestsResponse, ListTeamsData, ListTeamsError, ListTeamsResponse, ListUsersData, ListUsersError, ListUsersResponse, ReviewFinanceRequestData, ReviewFinanceRequestError, ReviewFinanceRequestResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SaveFinanceSettingsData, SaveFinanceSettingsError, SaveFinanceSettingsResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetBranchData, SetBranchError, SetBranchResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetFinanceRequestArchivedData, SetFinanceRequestArchivedError, SetFinanceRequestArchivedResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse, SetTeamData, SetTeamError, SetTeamResponse, UpdateBudgetData, UpdateBudgetError, UpdateBudgetResponse } from '../types.gen';
+import { cancelFinanceRequest, countFinanceRequests, createBudget, createOrder, createReimbursement, createTeam, deleteReceipt, downloadReceipt, editOrder, editReimbursement, exportFinanceRequests, getAuthConfig, getFinanceRequest, getFinanceSettings, getHealth, getMe, getNewRequestForm, getUser, grantCapability, listBranches, listBudgets, listCapabilities, listCapabilityHistory, listFinanceRequests, listTeams, listUsers, type Options, reviewFinanceRequest, revokeCapability, saveFinanceSettings, setAccountExpiry, setBranch, setCapability, setFinanceRequestArchived, setPreferredName, setRole, setTeam, updateBudget, uploadReceipt } from '../sdk.gen';
+import type { CancelFinanceRequestData, CancelFinanceRequestError, CancelFinanceRequestResponse, CountFinanceRequestsData, CountFinanceRequestsError, CountFinanceRequestsResponse, CreateBudgetData, CreateBudgetError, CreateBudgetResponse, CreateOrderData, CreateOrderError, CreateOrderResponse, CreateReimbursementData, CreateReimbursementError, CreateReimbursementResponse, CreateTeamData, CreateTeamError, CreateTeamResponse, DeleteReceiptData, DeleteReceiptError, DeleteReceiptResponse, DownloadReceiptData, DownloadReceiptError, DownloadReceiptResponse, EditOrderData, EditOrderError, EditOrderResponse, EditReimbursementData, EditReimbursementError, EditReimbursementResponse, ExportFinanceRequestsData, ExportFinanceRequestsError, ExportFinanceRequestsResponse, GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetFinanceRequestData, GetFinanceRequestError, GetFinanceRequestResponse, GetFinanceSettingsData, GetFinanceSettingsError, GetFinanceSettingsResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetNewRequestFormData, GetNewRequestFormError, GetNewRequestFormResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListBranchesData, ListBranchesError, ListBranchesResponse, ListBudgetsData, ListBudgetsError, ListBudgetsResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListFinanceRequestsData, ListFinanceRequestsError, ListFinanceRequestsResponse, ListTeamsData, ListTeamsError, ListTeamsResponse, ListUsersData, ListUsersError, ListUsersResponse, ReviewFinanceRequestData, ReviewFinanceRequestError, ReviewFinanceRequestResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SaveFinanceSettingsData, SaveFinanceSettingsError, SaveFinanceSettingsResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetBranchData, SetBranchError, SetBranchResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetFinanceRequestArchivedData, SetFinanceRequestArchivedError, SetFinanceRequestArchivedResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse, SetTeamData, SetTeamError, SetTeamResponse, UpdateBudgetData, UpdateBudgetError, UpdateBudgetResponse, UploadReceiptData, UploadReceiptError, UploadReceiptResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -433,6 +433,66 @@ export const cancelFinanceRequestMutation = (options?: Partial<Options<CancelFin
     };
     return mutationOptions;
 };
+
+/**
+ * Add a receipt to your own reimbursement
+ *
+ * A JPEG, PNG, WebP or PDF of up to 5 MB. The first one sends the request to finance for review.
+ *
+ * Requires the request_funds capability.
+ */
+export const uploadReceiptMutation = (options?: Partial<Options<UploadReceiptData>>): UseMutationOptions<UploadReceiptResponse, UploadReceiptError, Options<UploadReceiptData>> => {
+    const mutationOptions: UseMutationOptions<UploadReceiptResponse, UploadReceiptError, Options<UploadReceiptData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await uploadReceipt({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Remove a receipt from your own reimbursement before finance decides on it
+ *
+ * Requires the request_funds capability.
+ */
+export const deleteReceiptMutation = (options?: Partial<Options<DeleteReceiptData>>): UseMutationOptions<DeleteReceiptResponse, DeleteReceiptError, Options<DeleteReceiptData>> => {
+    const mutationOptions: UseMutationOptions<DeleteReceiptResponse, DeleteReceiptError, Options<DeleteReceiptData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteReceipt({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const downloadReceiptQueryKey = (options: Options<DownloadReceiptData>) => createQueryKey('downloadReceipt', options);
+
+/**
+ * A receipt's file
+ *
+ * Requires the request_funds capability or the finance_dashboard capability.
+ */
+export const downloadReceiptOptions = (options: Options<DownloadReceiptData>) => queryOptions<DownloadReceiptResponse, DownloadReceiptError, DownloadReceiptResponse, ReturnType<typeof downloadReceiptQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await downloadReceipt({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: downloadReceiptQueryKey(options)
+});
 
 /**
  * Change a request's status
