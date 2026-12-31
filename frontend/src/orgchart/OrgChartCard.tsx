@@ -1,7 +1,5 @@
 import { ChevronDownIcon } from 'lucide-react'
-import { Avatar } from '../Avatar'
-import { MemberLink } from '../MemberLink'
-import { memberDisplayName } from '../names'
+import { MemberRow } from '../MemberRow'
 import { ROLE_LABELS } from '../roles'
 import { fadeInClassName } from '../ui/sharedClassNames'
 import { countPeopleBelow } from './buildOrgChart'
@@ -40,30 +38,19 @@ export function OrgChartCard({
         </header>
         {people.length > 0 ? (
           <ul>
-            {people.map((u) => {
-              const name = memberDisplayName(u)
-              const isMe = u.id === myId
-              return (
-                <li key={u.id}>
-                  <MemberLink
-                    userId={u.id}
-                    isMe={isMe}
-                    state={{ openedFromPath: '/org-chart' }}
-                    className={`${rowClassName} border-t border-gray-200 hover:bg-gray-100 focus-visible:-outline-offset-2`}
-                    style={{ height: CARD_ROW_HEIGHT }}
-                  >
-                    <Avatar name={name} size={28} />
-                    <span className="flex min-w-0 flex-col leading-tight">
-                      <span className="truncate font-semibold" title={name}>
-                        {name}
-                        {isMe && <span className="font-normal text-gray-500"> (you)</span>}
-                      </span>
-                      {showRoles && <span className="text-xs/tight text-gray-500">{ROLE_LABELS[u.role]}</span>}
-                    </span>
-                  </MemberLink>
-                </li>
-              )
-            })}
+            {people.map((u) => (
+              <li key={u.id}>
+                <MemberRow
+                  user={u}
+                  isMe={u.id === myId}
+                  avatarSize={28}
+                  detail={showRoles && ROLE_LABELS[u.role]}
+                  state={{ openedFromPath: '/org-chart' }}
+                  className={`${rowClassName} border-t border-gray-200 focus-visible:-outline-offset-2`}
+                  style={{ height: CARD_ROW_HEIGHT }}
+                />
+              </li>
+            ))}
           </ul>
         ) : (
           emptyText && (
