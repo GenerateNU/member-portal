@@ -522,28 +522,6 @@ export type OrderFields = {
     vendor: string;
 };
 
-export type OrgChartMember = {
-    /**
-     * A branch's id. Absent until someone sets it.
-     */
-    branch?: string;
-    email?: string;
-    /**
-     * From the portal profile.
-     */
-    fullName?: string;
-    id: string;
-    /**
-     * Set by the user in this app.
-     */
-    preferredName?: string;
-    role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
-    /**
-     * Absent when the user is not on a team.
-     */
-    team?: Team;
-};
-
 export type PreferredNameInputBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -1051,28 +1029,6 @@ export type OrderFieldsWritable = {
     quantity: number;
     unitCostCents: number;
     vendor: string;
-};
-
-export type OrgChartMemberWritable = {
-    /**
-     * A branch's id. Absent until someone sets it.
-     */
-    branch?: string;
-    email?: string;
-    /**
-     * From the portal profile.
-     */
-    fullName?: string;
-    id: string;
-    /**
-     * Set by the user in this app.
-     */
-    preferredName?: string;
-    role: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
-    /**
-     * Absent when the user is not on a team.
-     */
-    team?: TeamWritable;
 };
 
 export type PreferredNameInputBodyWritable = {
@@ -2343,39 +2299,6 @@ export type SetPreferredNameResponses = {
 };
 
 export type SetPreferredNameResponse = SetPreferredNameResponses[keyof SetPreferredNameResponses];
-
-export type GetOrgChartData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/org-chart';
-};
-
-export type GetOrgChartErrors = {
-    /**
-     * Unauthorized
-     */
-    401: ErrorModel;
-    /**
-     * Forbidden
-     */
-    403: ErrorModel;
-    /**
-     * Internal Server Error
-     */
-    500: ErrorModel;
-};
-
-export type GetOrgChartError = GetOrgChartErrors[keyof GetOrgChartErrors];
-
-export type GetOrgChartResponses = {
-    /**
-     * OK
-     */
-    200: Array<OrgChartMember>;
-};
-
-export type GetOrgChartResponse = GetOrgChartResponses[keyof GetOrgChartResponses];
 
 export type ListTeamsData = {
     body?: never;
