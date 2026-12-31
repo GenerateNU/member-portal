@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { twMerge } from 'tailwind-merge'
 import { useAuth } from '../useAuth'
+import { canRequestFunds } from '../capabilities'
 import { buttonClassName } from '../ui/buttonClassName'
 import { Card } from '../ui/Card'
 import { SectionHeading } from '../ui/Heading'
@@ -52,6 +53,12 @@ export function Home() {
         </Card>
 
         <div className="flex flex-col gap-2">
+          {canRequestFunds(user) && (
+            <Link to="/requests" className={bigActionClassName}>
+              FinOps
+              <ArrowRightIcon />
+            </Link>
+          )}
           <Link to="/profile" className={bigActionClassName}>
             View profile
             <ArrowRightIcon />
