@@ -1370,49 +1370,6 @@
         ],
         "type": "object"
       },
-      "OrgChartMember": {
-        "additionalProperties": false,
-        "properties": {
-          "branch": {
-            "description": "A branch's id. Absent until someone sets it.",
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "fullName": {
-            "description": "From the portal profile.",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "preferredName": {
-            "description": "Set by the user in this app.",
-            "type": "string"
-          },
-          "role": {
-            "enum": [
-              "member",
-              "lead",
-              "chief",
-              "director",
-              "executive_director"
-            ],
-            "type": "string"
-          },
-          "team": {
-            "$ref": "#/components/schemas/Team",
-            "description": "Absent when the user is not on a team."
-          }
-        },
-        "required": [
-          "id",
-          "role"
-        ],
-        "type": "object"
-      },
       "PreferredNameInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -4512,66 +4469,6 @@
         "summary": "Set your preferred name",
         "tags": [
           "Auth"
-        ]
-      }
-    },
-    "/api/org-chart": {
-      "get": {
-        "description": "Ordered by name, and not paged. Open to any account that hasn't expired.",
-        "operationId": "get-org-chart",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/OrgChartMember"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Everyone whose account hasn't expired, with their role, branch and team",
-        "tags": [
-          "Access"
         ]
       }
     },

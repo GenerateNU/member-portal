@@ -40,7 +40,6 @@ func Register(api huma.API, deps Deps) {
 	h.registerGrants(api)
 	h.registerBranches(api)
 	h.registerTeams(api)
-	h.registerOrgChart(api)
 	h.registerFinanceRequests(api)
 	h.registerFinanceReceipts(api)
 	h.registerProductPreview(api)
