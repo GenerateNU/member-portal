@@ -97,6 +97,8 @@ export function BranchSelect({
   )
 }
 
+const riskyButtonClassName = 'not-disabled:hover:border-error not-disabled:hover:bg-error'
+
 const EARLIEST_EXPIRY_DATE = '2000-01-01'
 const LATEST_EXPIRY_DATE = '9999-12-31'
 
@@ -110,8 +112,8 @@ export function AccountExpiryEditor({ user }: { user: User }) {
   const refetchMember = useRefetchMember(user.id)
   const showToast = useToast()
   const [draft, setDraft] = useState<string | null>(null)
-  /** The date waiting to be confirmed, because it would expire the account now. */
-  const [confirming, setConfirming] = useState<string | null>(null)
+  /** The change waiting to be confirmed: expiring the account now, or never (null). */
+  const [confirming, setConfirming] = useState<{ expiresAt: string | null } | null>(null)
   const modal = useRef<HTMLDialogElement>(null)
   const setExpiry = useMutation({
     ...setAccountExpiryMutation(),
@@ -126,6 +128,11 @@ export function AccountExpiryEditor({ user }: { user: User }) {
   const date = draft ?? savedDate
   const save = (expiresAt: string | null) => setExpiry.mutate({ path: { userId: user.id }, body: { expiresAt } })
 
+  function confirm(expiresAt: string | null) {
+    setExpiry.reset()
+    setConfirming({ expiresAt })
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!date) return
@@ -134,8 +141,7 @@ export function AccountExpiryEditor({ user }: { user: User }) {
       save(expiresAt)
       return
     }
-    setExpiry.reset()
-    setConfirming(expiresAt)
+    confirm(expiresAt)
   }
 
   return (
@@ -161,9 +167,10 @@ export function AccountExpiryEditor({ user }: { user: User }) {
         {user.expiresAt && (
           <Button
             variant="secondary"
-            busy={setExpiry.isPending && setExpiry.variables.body.expiresAt === null}
+            className={riskyButtonClassName}
+            aria-haspopup="dialog"
             disabled={setExpiry.isPending}
-            onClick={() => save(null)}
+            onClick={() => confirm(null)}
           >
             Never expire
           </Button>
@@ -173,7 +180,11 @@ export function AccountExpiryEditor({ user }: { user: User }) {
       {confirming && (
         <Modal
           ref={modal}
-          title={`Expire ${memberDisplayName(user)}’s account?`}
+          title={
+            confirming.expiresAt
+              ? `Expire ${memberDisplayName(user)}’s account?`
+              : `Stop ${memberDisplayName(user)}’s account from expiring?`
+          }
           locked={setExpiry.isPending}
           onClose={() => {
             setConfirming(null)
@@ -181,14 +192,22 @@ export function AccountExpiryEditor({ user }: { user: User }) {
           }}
         >
           <div className="mt-4 flex flex-col gap-4">
-            <p>The date you chose isn’t in the future, so they will lose all their access now.</p>
+            <p>
+              {confirming.expiresAt
+                ? 'The date you chose isn’t in the future, so they will lose all their access now.'
+                : 'They will have access until someone sets a new expiry date.'}
+            </p>
             <ErrorMessage role="alert" error={setExpiry.error} />
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secondary" disabled={setExpiry.isPending} onClick={() => void closeModal(modal.current)}>
                 Cancel
               </Button>
-              <Button busy={setExpiry.isPending} onClick={() => save(confirming)}>
-                Expire account
+              <Button
+                className={riskyButtonClassName}
+                busy={setExpiry.isPending}
+                onClick={() => save(confirming.expiresAt)}
+              >
+                {confirming.expiresAt ? 'Expire account' : 'Never expire'}
               </Button>
             </div>
           </div>
