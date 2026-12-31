@@ -24,12 +24,15 @@ const DRAG_THRESHOLD_PX = 4
 const WHEEL_LINE_PX = 16
 
 type Point = { x: number; y: number }
+type Area = Point & { width: number; height: number }
 /** Where the content's top left corner is, and its scale. */
 type View = Point & { scale: number; animated: boolean }
 
 export type PanZoomHandle = {
   /** Moves the view by a distance in the content's own pixels, over the same 200ms ease-out as its cards. */
   panBy: (distance: Point) => void
+  /** Moves and zooms so that all of an area, in the content's own pixels, is in view. */
+  fitArea: (area: Area) => void
 }
 
 /** Shows content of a known size that can be dragged around and zoomed. */
@@ -55,23 +58,30 @@ export function PanZoom({
   const pointers = useRef(new Map<number, Point>())
   const dragged = useRef(false)
 
-  function fit(minScale: number, animated: boolean) {
+  function fit(area: Area, minScale: number, animated: boolean) {
     const { clientWidth, clientHeight } = frameRef.current!
-    const fitting = Math.min(1, (clientWidth - FIT_MARGIN * 2) / width, (clientHeight - FIT_MARGIN * 2) / height)
+    const fitting = Math.min(
+      1,
+      (clientWidth - FIT_MARGIN * 2) / area.width,
+      (clientHeight - FIT_MARGIN * 2) / area.height,
+    )
     const scale = Math.max(minScale, fitting)
-    setView({ x: (clientWidth - width * scale) / 2, y: FIT_MARGIN, scale, animated })
+    setView({
+      x: (clientWidth - area.width * scale) / 2 - area.x * scale,
+      y: FIT_MARGIN - area.y * scale,
+      scale,
+      animated,
+    })
   }
 
-  const fitAtStart = useRef(() => fit(MIN_STARTING_SCALE, false))
+  const everything = { x: 0, y: 0, width, height }
+  const fitAtStart = useRef(() => fit(everything, MIN_STARTING_SCALE, false))
   useLayoutEffect(() => fitAtStart.current(), [])
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      panBy: ({ x, y }) => setView((v) => ({ ...v, x: v.x + x * v.scale, y: v.y + y * v.scale, animated: true })),
-    }),
-    [],
-  )
+  useImperativeHandle(ref, () => ({
+    panBy: ({ x, y }) => setView((v) => ({ ...v, x: v.x + x * v.scale, y: v.y + y * v.scale, animated: true })),
+    fitArea: (area) => fit(area, MIN_SCALE, true),
+  }))
 
   // React's own wheel listeners are passive, so they can't stop the page from scrolling or zooming.
   useEffect(() => {
@@ -202,7 +212,7 @@ export function PanZoom({
         >
           <MinusIcon size={18} />
         </ZoomButton>
-        <ZoomButton label="Fit everything" onClick={() => fit(MIN_SCALE, true)}>
+        <ZoomButton label="Fit everything" onClick={() => fit(everything, MIN_SCALE, true)}>
           <MaximizeIcon size={18} />
         </ZoomButton>
       </div>

@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 import { listUsers, listUsersQueryKey, type User } from '../api/client'
 import { useBranches } from '../branches'
 import { buildOrgChart, type OrgChartNode } from '../orgchart/buildOrgChart'
-import { layoutOrgChart } from '../orgchart/layoutOrgChart'
+import { CARD_WIDTH, layoutOrgChart } from '../orgchart/layoutOrgChart'
 import { OrgChartCard } from '../orgchart/OrgChartCard'
 import { Spinner } from '../Skeleton'
 import { Card } from '../ui/Card'
@@ -78,14 +78,25 @@ function Chart({ root, myId }: { root: OrgChartNode; myId: string }) {
   const layout = useMemo(() => layoutOrgChart(root, collapsedIds), [root, collapsedIds])
 
   function toggle(node: OrgChartNode) {
+    const opening = collapsedIds.has(node.id)
     const next = new Set(collapsedIds)
-    if (next.has(node.id)) expandAll(node, next)
+    if (opening) expandAll(node, next)
     else next.add(node.id)
     setCollapsedIds(next)
 
-    // The chart gets wider or narrower: move the view along, so that the card stays under the cursor.
+    const nextCards = layoutOrgChart(root, next).cards
+    if (opening) {
+      const opened = nextCards.filter((card) => contains(node, card.node))
+      const x = Math.min(...opened.map((card) => card.x))
+      const y = Math.min(...opened.map((card) => card.y))
+      const right = Math.max(...opened.map((card) => card.x + CARD_WIDTH))
+      const bottom = Math.max(...opened.map((card) => card.y + card.height))
+      panZoomRef.current?.fitArea({ x, y, width: right - x, height: bottom - y })
+      return
+    }
+    // The chart gets narrower: move the view along, so that the card stays under the cursor.
     const before = layout.cards.find((card) => card.node === node)!
-    const after = layoutOrgChart(root, next).cards.find((card) => card.node === node)!
+    const after = nextCards.find((card) => card.node === node)!
     panZoomRef.current?.panBy({ x: before.x - after.x, y: before.y - after.y })
   }
 
@@ -130,4 +141,8 @@ function Chart({ root, myId }: { root: OrgChartNode; myId: string }) {
 function expandAll(node: OrgChartNode, collapsedIds: Set<string>) {
   collapsedIds.delete(node.id)
   for (const child of node.children) expandAll(child, collapsedIds)
+}
+
+function contains(node: OrgChartNode, other: OrgChartNode): boolean {
+  return node === other || node.children.some((child) => contains(child, other))
 }
