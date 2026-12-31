@@ -6,6 +6,7 @@ import { GradientCircuitLines } from './GradientCircuitLines'
 import { OutlinedLogo } from './OutlinedLogo'
 import { Budgets } from './pages/Budgets'
 import { EditFinanceRequest } from './pages/EditFinanceRequest'
+import { Finance } from './pages/Finance'
 import { FinanceRequestDetails } from './pages/FinanceRequestDetails'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="/requests/new/reimbursement" element={<NewReimbursement />} />
           <Route path="/requests/:requestId" element={<FinanceRequestDetails />} />
           <Route path="/requests/:requestId/edit" element={<EditFinanceRequest />} />
+          <Route path="/finance" element={<Finance />} />
           <Route path="/finance/budgets" element={<Budgets />} />
         </Route>
 

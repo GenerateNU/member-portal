@@ -7,7 +7,7 @@ import {
   setFinanceRequestArchivedMutation,
   type FinanceRequestDetails as RequestDetails,
 } from '../api/client'
-import { holdsModifier } from '../capabilities'
+import { canViewFinance, holdsModifier } from '../capabilities'
 import { formatDate, formatDateTime } from '../dates'
 import { CopyRequestLinkButton } from '../finance/CopyRequestLinkButton'
 import { ProductPreview } from '../finance/ProductPreview'
@@ -79,11 +79,11 @@ export function FinanceRequestDetails() {
   const isArchived = request.archivedAt !== undefined
   const canReview = canManageClaims && !isRequester && request.status !== 'cancelled' && !isArchived
 
-  const listPath = openedFromPath ?? '/requests'
+  const listPath = openedFromPath ?? (isRequester || !canViewFinance(me) ? '/requests' : '/finance')
 
   return (
     <Page>
-      <BackButton to={listPath} label="Back to FinOps" />
+      <BackButton to={listPath} label={listPath.startsWith('/finance') ? 'Back to finance' : 'Back to FinOps'} />
       {receiptError && (
         <Notice className="whitespace-pre-line">
           Your request was saved, but not every receipt was. Add the missing ones below.{'\n'}
