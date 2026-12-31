@@ -71,18 +71,21 @@ export function OrgChart() {
 }
 
 function Chart({ root, myId }: { root: OrgChartNode; myId: string }) {
-  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(new Set())
+  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(
+    () => new Set(root.children.map((branch) => branch.id)),
+  )
   const panZoomRef = useRef<PanZoomHandle>(null)
   const layout = useMemo(() => layoutOrgChart(root, collapsedIds), [root, collapsedIds])
 
-  function toggle(id: string) {
+  function toggle(node: OrgChartNode) {
     const next = new Set(collapsedIds)
-    if (!next.delete(id)) next.add(id)
+    if (next.has(node.id)) expandAll(node, next)
+    else next.add(node.id)
     setCollapsedIds(next)
 
     // The chart gets wider or narrower: move the view along, so that the card stays under the cursor.
-    const before = layout.cards.find((card) => card.node.id === id)!
-    const after = layoutOrgChart(root, next).cards.find((card) => card.node.id === id)!
+    const before = layout.cards.find((card) => card.node === node)!
+    const after = layoutOrgChart(root, next).cards.find((card) => card.node === node)!
     panZoomRef.current?.panBy({ x: before.x - after.x, y: before.y - after.y })
   }
 
@@ -116,9 +119,15 @@ function Chart({ root, myId }: { root: OrgChartNode; myId: string }) {
           key={card.node.id}
           card={card}
           myId={myId}
-          onToggle={card.collapsible ? () => toggle(card.node.id) : undefined}
+          onToggle={card.collapsible ? () => toggle(card.node) : undefined}
         />
       ))}
     </PanZoom>
   )
+}
+
+/** Opens a node and everything below it, so that opening a branch shows all of it. */
+function expandAll(node: OrgChartNode, collapsedIds: Set<string>) {
+  collapsedIds.delete(node.id)
+  for (const child of node.children) expandAll(child, collapsedIds)
 }
