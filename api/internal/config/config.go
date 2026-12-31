@@ -26,6 +26,8 @@ type Config struct {
 	PortalURL              string
 
 	AlwaysAdminEmails []string
+
+	MemberPortalURL string
 }
 
 func (c Config) IsProduction() bool { return c.AppEnv == "production" }
@@ -58,6 +60,7 @@ func Load() (Config, error) {
 		PortalAPIURL:           strings.TrimRight(get("PORTAL_API_URL", ""), "/"),
 		PortalURL:              strings.TrimRight(get("PORTAL_URL", ""), "/"),
 		AlwaysAdminEmails:      parseEmails(os.Getenv("ALWAYS_ADMIN_EMAILS")),
+		MemberPortalURL:        strings.TrimRight(get("MEMBER_PORTAL_URL", ""), "/"),
 	}
 	return cfg, cfg.validate()
 }

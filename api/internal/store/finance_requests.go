@@ -99,6 +99,15 @@ func (p ListFinanceRequestsParams) filterArgs() []any {
 	return []any{p.RequesterID, string(p.Kind), statusNames(p.Statuses), p.Branch, escapeLike(strings.TrimSpace(p.Search)), string(p.Archived)}
 }
 
+const maxCountedFinanceRequests = 99
+
+func (s *Store) CountFinanceRequests(ctx context.Context, p ListFinanceRequestsParams) (count int, more bool, err error) {
+	err = s.pool.QueryRow(ctx,
+		`SELECT count(*) FROM (SELECT 1 FROM `+financeRequestsMatchingFilters+` LIMIT $7) AS counted`,
+		append(p.filterArgs(), maxCountedFinanceRequests+1)...).Scan(&count)
+	return min(count, maxCountedFinanceRequests), count > maxCountedFinanceRequests, err
+}
+
 func (s *Store) ListFinanceRequests(ctx context.Context, p ListFinanceRequestsParams) (requests []FinanceRequest, more bool, err error) {
 	var limit *int
 	if p.Limit > 0 {

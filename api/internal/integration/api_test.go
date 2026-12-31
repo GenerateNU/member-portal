@@ -28,6 +28,7 @@ import (
 )
 
 const adminEmail = "admin@generatenu.test"
+const memberPortalURL = "https://members.generatenu.test"
 
 var (
 	app      *fiber.App
@@ -79,7 +80,7 @@ func runWithDatabase(m *testing.M) (int, error) {
 	}
 
 	app, _ = server.New(server.Deps{
-		Config: config.Config{AlwaysAdminEmails: []string{adminEmail}},
+		Config: config.Config{AlwaysAdminEmails: []string{adminEmail}, MemberPortalURL: memberPortalURL},
 		Store:  store.New(database.Pool),
 		Auth:   emailAsTokenAuthenticator{},
 	})
