@@ -2,11 +2,10 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { listUsers, listUsersInfiniteQueryKey } from '../api/client'
 import { useAuth } from '../useAuth'
-import { Avatar } from '../Avatar'
 import { formatDate } from '../dates'
 import { useDebounced } from '../hooks/useDebounced'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
-import { MemberLink } from '../MemberLink'
+import { MemberRow } from '../MemberRow'
 import { memberDisplayName } from '../names'
 import { ROLE_LABELS } from '../roles'
 import { Select } from '../Select'
@@ -107,38 +106,34 @@ export function Members() {
               aria-busy={usersQuery.isPlaceholderData}
               data-stale={usersQuery.isPlaceholderData || undefined}
             >
-              {members.map((u) => {
-                const name = memberDisplayName(u)
-                const isMe = u.id === state.user.id
-                return (
-                  <li key={u.id}>
-                    <MemberLink userId={u.id} isMe={isMe} className={`${memberRowClassName} hover:bg-gray-100`}>
-                      <Avatar name={name} size={36} />
-                      <span className={memberTextClassName}>
-                        <span className="font-semibold">
-                          {name}
-                          {isMe && <span className="text-sm/[1.3] text-gray-500"> (you)</span>}
-                        </span>
-                        <span className="text-sm/[1.3] text-gray-500">
-                          {ROLE_LABELS[u.role]}
-                          {u.email && name !== u.email && ` · ${u.email}`}
-                        </span>
+              {members.map((u) => (
+                <li key={u.id}>
+                  <MemberRow
+                    user={u}
+                    isMe={u.id === state.user.id}
+                    avatarSize={36}
+                    detail={
+                      <>
+                        {ROLE_LABELS[u.role]}
+                        {u.email && memberDisplayName(u) !== u.email && ` · ${u.email}`}
+                      </>
+                    }
+                    className={memberRowClassName}
+                  >
+                    {u.expiresAt && (
+                      <span className="flex flex-wrap justify-end gap-1.5">
+                        {u.expired ? (
+                          <Chip tone="highlight">Expired</Chip>
+                        ) : (
+                          <Chip title="When this account stops holding capabilities">
+                            Expires {formatDate(u.expiresAt)}
+                          </Chip>
+                        )}
                       </span>
-                      {u.expiresAt && (
-                        <span className="flex flex-wrap justify-end gap-1.5">
-                          {u.expired ? (
-                            <Chip tone="highlight">Expired</Chip>
-                          ) : (
-                            <Chip title="When this account stops holding capabilities">
-                              Expires {formatDate(u.expiresAt)}
-                            </Chip>
-                          )}
-                        </span>
-                      )}
-                    </MemberLink>
-                  </li>
-                )
-              })}
+                    )}
+                  </MemberRow>
+                </li>
+              ))}
             </ul>
             {isFetchingNextPage && <MembersSkeleton rows={3} />}
             {isFetchNextPageError && (
