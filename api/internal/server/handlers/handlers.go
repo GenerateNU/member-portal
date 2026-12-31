@@ -8,6 +8,7 @@ import (
 	"github.com/GenerateNU/member-portal/api/internal/auth"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/config"
+	"github.com/GenerateNU/member-portal/api/internal/linkpreview"
 	"github.com/GenerateNU/member-portal/api/internal/portal"
 	"github.com/GenerateNU/member-portal/api/internal/role"
 	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
@@ -24,10 +25,13 @@ type Deps struct {
 	CapabilityLookup *capability.CapabilityLookup
 }
 
-type handlers struct{ deps Deps }
+type handlers struct {
+	deps         Deps
+	linkPreviews *linkpreview.Client
+}
 
 func Register(api huma.API, deps Deps) {
-	h := &handlers{deps: deps}
+	h := &handlers{deps: deps, linkPreviews: linkpreview.NewClient()}
 	h.registerSystem(api)
 	h.registerAuth(api)
 	h.registerMe(api)
@@ -38,6 +42,7 @@ func Register(api huma.API, deps Deps) {
 	h.registerTeams(api)
 	h.registerFinanceRequests(api)
 	h.registerFinanceReceipts(api)
+	h.registerProductPreview(api)
 	h.registerFinanceBudgets(api)
 }
 

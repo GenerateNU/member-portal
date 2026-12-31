@@ -66,6 +66,7 @@ Members request orders and reimbursements at `/requests` (labelled FinOps in the
 - Receipts are stored in Google Drive, up to 5 MB each. Postgres (`finance_receipts`) keeps only their Drive IDs.
 - A budget's spent amount counts approved, ordered, arrived and paid requests.
 - CSV exports link each request to the member portal at `MEMBER_PORTAL_URL`; the link is blank while that is unset.
+- Orders show a preview of their product page. The API fetches it, refusing addresses that aren't public. Some stores block this, and their orders show only the link.
 - Slack is optional. Set `SLACK_BOT_TOKEN` and `SLACK_FINANCE_CHANNEL_ID` (required with the token), and `MEMBER_PORTAL_URL` for links, to notify finance of requests ready for review and requesters of status changes.
 
 ### Google Drive

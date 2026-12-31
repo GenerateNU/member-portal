@@ -466,6 +466,16 @@ export type HeldCapability = {
     modifiers: Array<'view_all_orders' | 'manage_budgets' | 'manage_claims'>;
 };
 
+export type LinkPreview = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    description?: string;
+    imageUrl?: string;
+    title?: string;
+};
+
 export type MemberActor = {
     /**
      * Absent once the member has been deleted.
@@ -992,6 +1002,12 @@ export type HealthWritable = {
     database: 'ok' | 'unavailable';
     status: 'ok' | 'degraded';
     testMode: boolean;
+};
+
+export type LinkPreviewWritable = {
+    description?: string;
+    imageUrl?: string;
+    title?: string;
 };
 
 export type NewRequestFormWritable = {
@@ -1871,6 +1887,49 @@ export type CancelFinanceRequestResponses = {
 };
 
 export type CancelFinanceRequestResponse = CancelFinanceRequestResponses[keyof CancelFinanceRequestResponses];
+
+export type GetProductPreviewData = {
+    body?: never;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/product-preview';
+};
+
+export type GetProductPreviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetProductPreviewError = GetProductPreviewErrors[keyof GetProductPreviewErrors];
+
+export type GetProductPreviewResponses = {
+    /**
+     * OK
+     */
+    200: LinkPreview;
+};
+
+export type GetProductPreviewResponse = GetProductPreviewResponses[keyof GetProductPreviewResponses];
 
 export type UploadReceiptData = {
     body?: {
