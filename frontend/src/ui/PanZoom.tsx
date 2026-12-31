@@ -16,8 +16,8 @@ import { iconButtonClassName } from './sharedClassNames'
 
 const MIN_SCALE = 0.1
 const MAX_SCALE = 2
-// Below this, nothing is recognizable, so on a phone a large chart starts partly out of view instead.
-const MIN_STARTING_SCALE = 0.3
+// Below this, text is too small to read, so on a phone a large chart starts partly out of view instead.
+const MIN_STARTING_SCALE = 0.6
 const BUTTON_ZOOM_FACTOR = 1.3
 const FIT_MARGIN = 32
 const DRAG_THRESHOLD_PX = 4
