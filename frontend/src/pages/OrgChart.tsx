@@ -69,12 +69,15 @@ export function OrgChart() {
 }
 
 function Chart({ root, myId }: { root: OrgChartNode; myId: string }) {
-  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(new Set())
+  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(
+    () => new Set(root.children.map((branch) => branch.id)),
+  )
   const layout = useMemo(() => layoutOrgChart(root, collapsedIds), [root, collapsedIds])
 
-  function toggle(id: string) {
+  function toggle(node: OrgChartNode) {
     const next = new Set(collapsedIds)
-    if (!next.delete(id)) next.add(id)
+    if (next.has(node.id)) expandAll(node, next)
+    else next.add(node.id)
     setCollapsedIds(next)
   }
 
@@ -103,10 +106,16 @@ function Chart({ root, myId }: { root: OrgChartNode; myId: string }) {
             key={card.node.id}
             card={card}
             myId={myId}
-            onToggle={card.collapsible ? () => toggle(card.node.id) : undefined}
+            onToggle={card.collapsible ? () => toggle(card.node) : undefined}
           />
         ))}
       </div>
     </div>
   )
+}
+
+/** Opens a node and everything below it, so that opening a branch shows all of it. */
+function expandAll(node: OrgChartNode, collapsedIds: Set<string>) {
+  collapsedIds.delete(node.id)
+  for (const child of node.children) expandAll(child, collapsedIds)
 }
