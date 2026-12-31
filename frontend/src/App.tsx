@@ -15,6 +15,7 @@ import { MyProfile } from './pages/MyProfile'
 import { MemberProfile } from './pages/MemberProfile'
 import { NewOrder } from './pages/NewOrder'
 import { NewReimbursement } from './pages/NewReimbursement'
+import { OrgChart } from './pages/OrgChart'
 import { Requests } from './pages/Requests'
 import { Voucher } from './pages/Voucher'
 import { Sidebar } from './Sidebar'
@@ -38,6 +39,7 @@ export default function App() {
             <Route path="/profile" element={<MyProfile />} />
             <Route path="/profile/:userId" element={<MemberProfile />} />
             <Route path="/members" element={<Members />} />
+            <Route path="/org-chart" element={<OrgChart />} />
             <Route path="/requests" element={<Requests />} />
             <Route path="/requests/new/order" element={<NewOrder />} />
             <Route path="/requests/new/reimbursement" element={<NewReimbursement />} />
