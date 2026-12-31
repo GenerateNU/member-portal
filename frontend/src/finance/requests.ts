@@ -1,0 +1,61 @@
+import type { BudgetName, FinanceRequest } from '../api/client'
+
+export type RequestKind = FinanceRequest['kind']
+export type RequestStatus = FinanceRequest['status']
+
+export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
+  pending_review: 'Pending review',
+  missing_receipt: 'Missing receipt',
+  in_review: 'In review',
+  approved: 'Approved',
+  ordered: 'Ordered',
+  arrived: 'Ready for pickup',
+  paid: 'Paid',
+  rejected: 'Rejected',
+  cancelled: 'Cancelled',
+}
+
+export const REVIEW_STATUSES: Record<RequestKind, RequestStatus[]> = {
+  order: ['pending_review', 'approved', 'ordered', 'arrived', 'rejected'],
+  reimbursement: ['missing_receipt', 'in_review', 'approved', 'paid', 'rejected'],
+}
+
+export function isAwaitingReview(status: RequestStatus) {
+  return status === 'pending_review' || status === 'missing_receipt' || status === 'in_review'
+}
+
+export function isFinished(status: RequestStatus) {
+  return status === 'arrived' || status === 'paid' || status === 'rejected' || status === 'cancelled'
+}
+
+export function needsRequesterAction(status: RequestStatus) {
+  return status === 'missing_receipt' || status === 'arrived'
+}
+
+const dollarFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
+export function formatCents(cents: number) {
+  return dollarFormat.format(cents / 100)
+}
+
+export function centsFromDollars(dollars: string): number | null {
+  const amount = Number(dollars)
+  return dollars.trim() && Number.isFinite(amount) && amount >= 0 ? Math.round(amount * 100) : null
+}
+
+export function dollarsFromCents(cents: number | null | undefined) {
+  return cents == null ? '' : (cents / 100).toFixed(2)
+}
+
+export function requestAmount(request: FinanceRequest) {
+  return formatCents(request.finalCents ?? request.requestedCents)
+}
+
+export function formatDateOnly(date: string) {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Date(year!, month! - 1, day).toLocaleDateString()
+}
+
+export function budgetLabel({ team, lineItem, code }: BudgetName) {
+  return `${team} · ${lineItem} (${code})`
+}

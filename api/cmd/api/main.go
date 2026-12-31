@@ -21,8 +21,12 @@ import (
 	"github.com/GenerateNU/member-portal/api/internal/config"
 	"github.com/GenerateNU/member-portal/api/internal/db"
 	"github.com/GenerateNU/member-portal/api/internal/devtools"
+	"github.com/GenerateNU/member-portal/api/internal/googledrive"
+	"github.com/GenerateNU/member-portal/api/internal/localfiles"
 	"github.com/GenerateNU/member-portal/api/internal/portal"
 	"github.com/GenerateNU/member-portal/api/internal/server"
+	"github.com/GenerateNU/member-portal/api/internal/server/handlers"
+	"github.com/GenerateNU/member-portal/api/internal/slack"
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
@@ -86,11 +90,23 @@ func serve() error {
 		}
 	}
 
+	var slackClient *slack.Client
+	if cfg.SlackBotToken != "" {
+		slackClient = slack.NewClient(slack.APIURL, cfg.SlackBotToken)
+	}
+
+	receiptFiles, err := openReceiptFiles(cfg)
+	if err != nil {
+		return err
+	}
+
 	deps := server.Deps{
-		Config: cfg,
-		Store:  st,
-		Auth:   authn,
-		Portal: portal.NewClient(cfg.PortalAPIURL),
+		Config:       cfg,
+		Store:        st,
+		Auth:         authn,
+		Portal:       portal.NewClient(cfg.PortalAPIURL),
+		Slack:        slackClient,
+		ReceiptFiles: receiptFiles,
 	}
 	app, _ := server.New(deps)
 	if cfg.TestMode {
@@ -118,6 +134,21 @@ func serve() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return app.ShutdownWithContext(shutdownCtx)
+}
+
+func openReceiptFiles(cfg config.Config) (handlers.ReceiptFiles, error) {
+	if cfg.UseGoogleDrive() {
+		authorized, err := googledrive.AuthorizedHTTPClient(cfg.GoogleDriveCredentialsJSON)
+		if err != nil {
+			return nil, err
+		}
+		return googledrive.NewClient(googledrive.APIURL, cfg.GoogleDriveReceiptsFolderID, authorized), nil
+	}
+	if cfg.IsProduction() {
+		slog.Warn("GOOGLE_DRIVE_CREDENTIALS_JSON is not set: receipts can't be uploaded")
+		return nil, nil
+	}
+	return localfiles.NewDirectory(cfg.LocalReceiptsDir), nil
 }
 
 func applyPendingMigrations() error {

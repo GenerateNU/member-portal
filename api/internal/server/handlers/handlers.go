@@ -8,9 +8,11 @@ import (
 	"github.com/GenerateNU/member-portal/api/internal/auth"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/config"
+	"github.com/GenerateNU/member-portal/api/internal/linkpreview"
 	"github.com/GenerateNU/member-portal/api/internal/portal"
 	"github.com/GenerateNU/member-portal/api/internal/role"
 	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
+	"github.com/GenerateNU/member-portal/api/internal/slack"
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
@@ -18,13 +20,18 @@ type Deps struct {
 	Config           config.Config
 	Store            *store.Store
 	Portal           *portal.Client
+	Slack            *slack.Client
+	ReceiptFiles     ReceiptFiles
 	CapabilityLookup *capability.CapabilityLookup
 }
 
-type handlers struct{ deps Deps }
+type handlers struct {
+	deps         Deps
+	linkPreviews *linkpreview.Client
+}
 
 func Register(api huma.API, deps Deps) {
-	h := &handlers{deps: deps}
+	h := &handlers{deps: deps, linkPreviews: linkpreview.NewClient()}
 	h.registerSystem(api)
 	h.registerAuth(api)
 	h.registerMe(api)
@@ -33,6 +40,10 @@ func Register(api huma.API, deps Deps) {
 	h.registerGrants(api)
 	h.registerBranches(api)
 	h.registerTeams(api)
+	h.registerFinanceRequests(api)
+	h.registerFinanceReceipts(api)
+	h.registerProductPreview(api)
+	h.registerFinanceBudgets(api)
 }
 
 func missingCapability(purpose string, reqs ...capability.Requirement) error {

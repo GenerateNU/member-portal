@@ -26,7 +26,7 @@ func TestInList(t *testing.T) {
 		want bool
 	}{
 		{FinanceDashboard, "", true},
-		{FinanceDashboard, CreateClaims, true},
+		{FinanceDashboard, ManageBudgets, true},
 		{FinanceDashboard, ManageClaims, true},
 		{AccessAdmin, ManageClaims, false},
 		{FinanceDashboard, "adjudicate_claims", false},

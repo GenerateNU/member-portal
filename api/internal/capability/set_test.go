@@ -10,19 +10,19 @@ func TestHeldFromGrants(t *testing.T) {
 		{FinanceDashboard, ManageClaims}, // listed before its base: order must not matter
 		{FinanceDashboard, ""},
 		{FinanceDashboard, ManageClaims}, // duplicate
-		{FinanceDashboard, CreateClaims},
+		{FinanceDashboard, ManageBudgets},
 		{"retired_capability", ""},      // no longer in the catalog
 		{AccessAdmin, "not_a_modifier"}, // modifier without base, and unknown
 	})
 
-	if !s.Has(FinanceDashboard) || !s.Has(FinanceDashboard.WithModifier(CreateClaims)) || !s.Has(FinanceDashboard.WithModifier(ManageClaims)) {
-		t.Error("expected finance_dashboard with create_claims and manage_claims")
+	if !s.Has(FinanceDashboard) || !s.Has(FinanceDashboard.WithModifier(ManageBudgets)) || !s.Has(FinanceDashboard.WithModifier(ManageClaims)) {
+		t.Error("expected finance_dashboard with manage_budgets and manage_claims")
 	}
 	if s.Has(AccessAdmin) {
 		t.Error("a modifier row must not grant its capability")
 	}
 	// Modifiers come back in catalog order, not grant order.
-	want := []Held{{FinanceDashboard, []Modifier{CreateClaims, ManageClaims}}}
+	want := []Held{{RequestFunds, []Modifier{}}, {FinanceDashboard, []Modifier{ManageBudgets, ManageClaims}}}
 	if got := s.Held(); !reflect.DeepEqual(got, want) {
 		t.Errorf("Held() = %+v, want %+v", got, want)
 	}
@@ -47,14 +47,14 @@ func TestWithCapability(t *testing.T) {
 }
 
 func TestRequirement(t *testing.T) {
-	s := HeldFromGrants([]Permission{{FinanceDashboard, ""}, {FinanceDashboard, CreateClaims}})
-	if !s.Has(FinanceDashboard) || !s.Has(FinanceDashboard.WithModifier("")) || !s.Has(FinanceDashboard.WithModifier(CreateClaims)) {
-		t.Error("expected finance_dashboard with create_claims")
+	s := HeldFromGrants([]Permission{{FinanceDashboard, ""}, {FinanceDashboard, ManageBudgets}})
+	if !s.Has(FinanceDashboard) || !s.Has(FinanceDashboard.WithModifier("")) || !s.Has(FinanceDashboard.WithModifier(ManageBudgets)) {
+		t.Error("expected finance_dashboard with manage_budgets")
 	}
 	if s.Has(FinanceDashboard.WithModifier(ManageClaims)) {
 		t.Error("manage_claims was not granted")
 	}
-	if !s.HasAny(AccessAdmin, FinanceDashboard.WithModifier(CreateClaims)) || s.HasAny(AccessAdmin, FinanceDashboard.WithModifier(ManageClaims)) {
+	if !s.HasAny(AccessAdmin, FinanceDashboard.WithModifier(ManageBudgets)) || s.HasAny(AccessAdmin, FinanceDashboard.WithModifier(ManageClaims)) {
 		t.Error("HasAny should hold when any requirement does")
 	}
 	if s.HasAny() {

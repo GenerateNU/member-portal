@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createTeam, getAuthConfig, getHealth, getMe, getUser, grantCapability, listBranches, listCapabilities, listCapabilityHistory, listTeams, listUsers, type Options, revokeCapability, setAccountExpiry, setBranch, setCapability, setPreferredName, setRole, setTeam } from '../sdk.gen';
-import type { CreateTeamData, CreateTeamError, CreateTeamResponse, GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListBranchesData, ListBranchesError, ListBranchesResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListTeamsData, ListTeamsError, ListTeamsResponse, ListUsersData, ListUsersError, ListUsersResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetBranchData, SetBranchError, SetBranchResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse, SetTeamData, SetTeamError, SetTeamResponse } from '../types.gen';
+import { cancelFinanceRequest, countFinanceRequests, createBudget, createOrder, createReimbursement, createTeam, deleteReceipt, downloadReceipt, editOrder, editReimbursement, exportFinanceRequests, getAuthConfig, getFinanceRequest, getFinanceSettings, getHealth, getMe, getNewRequestForm, getProductPreview, getUser, grantCapability, listBranches, listBudgets, listCapabilities, listCapabilityHistory, listFinanceRequests, listTeams, listUsers, type Options, reviewFinanceRequest, revokeCapability, saveFinanceSettings, setAccountExpiry, setBranch, setCapability, setFinanceRequestArchived, setPreferredName, setRole, setTeam, updateBudget, uploadReceipt } from '../sdk.gen';
+import type { CancelFinanceRequestData, CancelFinanceRequestError, CancelFinanceRequestResponse, CountFinanceRequestsData, CountFinanceRequestsError, CountFinanceRequestsResponse, CreateBudgetData, CreateBudgetError, CreateBudgetResponse, CreateOrderData, CreateOrderError, CreateOrderResponse, CreateReimbursementData, CreateReimbursementError, CreateReimbursementResponse, CreateTeamData, CreateTeamError, CreateTeamResponse, DeleteReceiptData, DeleteReceiptError, DeleteReceiptResponse, DownloadReceiptData, DownloadReceiptError, DownloadReceiptResponse, EditOrderData, EditOrderError, EditOrderResponse, EditReimbursementData, EditReimbursementError, EditReimbursementResponse, ExportFinanceRequestsData, ExportFinanceRequestsError, ExportFinanceRequestsResponse, GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponse, GetFinanceRequestData, GetFinanceRequestError, GetFinanceRequestResponse, GetFinanceSettingsData, GetFinanceSettingsError, GetFinanceSettingsResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetNewRequestFormData, GetNewRequestFormError, GetNewRequestFormResponse, GetProductPreviewData, GetProductPreviewError, GetProductPreviewResponse, GetUserData, GetUserError, GetUserResponse, GrantCapabilityData, GrantCapabilityError, GrantCapabilityResponse, ListBranchesData, ListBranchesError, ListBranchesResponse, ListBudgetsData, ListBudgetsError, ListBudgetsResponse, ListCapabilitiesData, ListCapabilitiesError, ListCapabilitiesResponse, ListCapabilityHistoryData, ListCapabilityHistoryError, ListCapabilityHistoryResponse, ListFinanceRequestsData, ListFinanceRequestsError, ListFinanceRequestsResponse, ListTeamsData, ListTeamsError, ListTeamsResponse, ListUsersData, ListUsersError, ListUsersResponse, ReviewFinanceRequestData, ReviewFinanceRequestError, ReviewFinanceRequestResponse, RevokeCapabilityData, RevokeCapabilityError, RevokeCapabilityResponse, SaveFinanceSettingsData, SaveFinanceSettingsError, SaveFinanceSettingsResponse, SetAccountExpiryData, SetAccountExpiryError, SetAccountExpiryResponse, SetBranchData, SetBranchError, SetBranchResponse, SetCapabilityData, SetCapabilityError, SetCapabilityResponse, SetFinanceRequestArchivedData, SetFinanceRequestArchivedError, SetFinanceRequestArchivedResponse, SetPreferredNameData, SetPreferredNameError, SetPreferredNameResponse, SetRoleData, SetRoleError, SetRoleResponse, SetTeamData, SetTeamError, SetTeamResponse, UpdateBudgetData, UpdateBudgetError, UpdateBudgetResponse, UploadReceiptData, UploadReceiptError, UploadReceiptResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -92,6 +92,489 @@ export const listCapabilitiesOptions = (options?: Options<ListCapabilitiesData>)
     },
     queryKey: listCapabilitiesQueryKey(options)
 });
+
+export const listBudgetsQueryKey = (options?: Options<ListBudgetsData>) => createQueryKey('listBudgets', options);
+
+/**
+ * Every budget and how much of it is spent
+ *
+ * Requires the finance_dashboard capability.
+ */
+export const listBudgetsOptions = (options?: Options<ListBudgetsData>) => queryOptions<ListBudgetsResponse, ListBudgetsError, ListBudgetsResponse, ReturnType<typeof listBudgetsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listBudgets({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listBudgetsQueryKey(options)
+});
+
+/**
+ * Add a budget
+ *
+ * Requires the finance_dashboard capability with manage_budgets.
+ */
+export const createBudgetMutation = (options?: Partial<Options<CreateBudgetData>>): UseMutationOptions<CreateBudgetResponse, CreateBudgetError, Options<CreateBudgetData>> => {
+    const mutationOptions: UseMutationOptions<CreateBudgetResponse, CreateBudgetError, Options<CreateBudgetData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createBudget({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Edit a budget
+ *
+ * Requires the finance_dashboard capability with manage_budgets.
+ */
+export const updateBudgetMutation = (options?: Partial<Options<UpdateBudgetData>>): UseMutationOptions<UpdateBudgetResponse, UpdateBudgetError, Options<UpdateBudgetData>> => {
+    const mutationOptions: UseMutationOptions<UpdateBudgetResponse, UpdateBudgetError, Options<UpdateBudgetData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateBudget({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getNewRequestFormQueryKey = (options?: Options<GetNewRequestFormData>) => createQueryKey('getNewRequestForm', options);
+
+/**
+ * What the caller needs to fill in a new request
+ *
+ * Requires the request_funds capability.
+ */
+export const getNewRequestFormOptions = (options?: Options<GetNewRequestFormData>) => queryOptions<GetNewRequestFormResponse, GetNewRequestFormError, GetNewRequestFormResponse, ReturnType<typeof getNewRequestFormQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getNewRequestForm({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getNewRequestFormQueryKey(options)
+});
+
+/**
+ * Request an order
+ *
+ * Requires the request_funds capability.
+ */
+export const createOrderMutation = (options?: Partial<Options<CreateOrderData>>): UseMutationOptions<CreateOrderResponse, CreateOrderError, Options<CreateOrderData>> => {
+    const mutationOptions: UseMutationOptions<CreateOrderResponse, CreateOrderError, Options<CreateOrderData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createOrder({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Edit your own order before finance decides on it
+ *
+ * Requires the request_funds capability.
+ */
+export const editOrderMutation = (options?: Partial<Options<EditOrderData>>): UseMutationOptions<EditOrderResponse, EditOrderError, Options<EditOrderData>> => {
+    const mutationOptions: UseMutationOptions<EditOrderResponse, EditOrderError, Options<EditOrderData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await editOrder({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Request a reimbursement
+ *
+ * It waits for a receipt before finance reviews it.
+ *
+ * Requires the request_funds capability.
+ */
+export const createReimbursementMutation = (options?: Partial<Options<CreateReimbursementData>>): UseMutationOptions<CreateReimbursementResponse, CreateReimbursementError, Options<CreateReimbursementData>> => {
+    const mutationOptions: UseMutationOptions<CreateReimbursementResponse, CreateReimbursementError, Options<CreateReimbursementData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createReimbursement({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Edit your own reimbursement before finance decides on it
+ *
+ * Requires the request_funds capability.
+ */
+export const editReimbursementMutation = (options?: Partial<Options<EditReimbursementData>>): UseMutationOptions<EditReimbursementResponse, EditReimbursementError, Options<EditReimbursementData>> => {
+    const mutationOptions: UseMutationOptions<EditReimbursementResponse, EditReimbursementError, Options<EditReimbursementData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await editReimbursement({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const countFinanceRequestsQueryKey = (options?: Options<CountFinanceRequestsData>) => createQueryKey('countFinanceRequests', options);
+
+/**
+ * How many orders and reimbursements match, up to a limit
+ *
+ * Requires the finance_dashboard capability.
+ */
+export const countFinanceRequestsOptions = (options?: Options<CountFinanceRequestsData>) => queryOptions<CountFinanceRequestsResponse, CountFinanceRequestsError, CountFinanceRequestsResponse, ReturnType<typeof countFinanceRequestsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await countFinanceRequests({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: countFinanceRequestsQueryKey(options)
+});
+
+export const listFinanceRequestsQueryKey = (options?: Options<ListFinanceRequestsData>) => createQueryKey('listFinanceRequests', options);
+
+/**
+ * Orders and reimbursements, newest first, a page at a time
+ *
+ * `scope=mine` lists the caller's own. `scope=orders` lists everyone's orders and needs view_all_orders. `scope=all` lists everything and needs finance_dashboard.
+ *
+ * Requires the request_funds capability or the finance_dashboard capability.
+ */
+export const listFinanceRequestsOptions = (options?: Options<ListFinanceRequestsData>) => queryOptions<ListFinanceRequestsResponse, ListFinanceRequestsError, ListFinanceRequestsResponse, ReturnType<typeof listFinanceRequestsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listFinanceRequests({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listFinanceRequestsQueryKey(options)
+});
+
+const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'headers' | 'path' | 'query'>>(queryKey: QueryKey<Options>, page: K) => {
+    const params = { ...queryKey[0] };
+    if (page.body) {
+        params.body = {
+            ...queryKey[0].body as any,
+            ...page.body as any
+        };
+    }
+    if (page.headers) {
+        params.headers = {
+            ...queryKey[0].headers,
+            ...page.headers
+        };
+    }
+    if (page.path) {
+        params.path = {
+            ...queryKey[0].path as any,
+            ...page.path as any
+        };
+    }
+    if (page.query) {
+        params.query = {
+            ...queryKey[0].query as any,
+            ...page.query as any
+        };
+    }
+    return params as unknown as typeof page;
+};
+
+export const listFinanceRequestsInfiniteQueryKey = (options?: Options<ListFinanceRequestsData>): QueryKey<Options<ListFinanceRequestsData>> => createQueryKey('listFinanceRequests', options, true);
+
+/**
+ * Orders and reimbursements, newest first, a page at a time
+ *
+ * `scope=mine` lists the caller's own. `scope=orders` lists everyone's orders and needs view_all_orders. `scope=all` lists everything and needs finance_dashboard.
+ *
+ * Requires the request_funds capability or the finance_dashboard capability.
+ */
+export const listFinanceRequestsInfiniteOptions = (options?: Options<ListFinanceRequestsData>) => {
+    const opts = infiniteQueryOptions<ListFinanceRequestsResponse, ListFinanceRequestsError, InfiniteData<ListFinanceRequestsResponse>, QueryKey<Options<ListFinanceRequestsData>>, number | Pick<QueryKey<Options<ListFinanceRequestsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListFinanceRequestsData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    before: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listFinanceRequests({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listFinanceRequestsInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+export const exportFinanceRequestsQueryKey = (options?: Options<ExportFinanceRequestsData>) => createQueryKey('exportFinanceRequests', options);
+
+/**
+ * Every matching order and reimbursement as CSV
+ *
+ * Requires the finance_dashboard capability.
+ */
+export const exportFinanceRequestsOptions = (options?: Options<ExportFinanceRequestsData>) => queryOptions<ExportFinanceRequestsResponse, ExportFinanceRequestsError, ExportFinanceRequestsResponse, ReturnType<typeof exportFinanceRequestsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await exportFinanceRequests({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: exportFinanceRequestsQueryKey(options)
+});
+
+export const getFinanceRequestQueryKey = (options: Options<GetFinanceRequestData>) => createQueryKey('getFinanceRequest', options);
+
+/**
+ * One request, with its history and receipts
+ *
+ * Requires the request_funds capability or the finance_dashboard capability.
+ */
+export const getFinanceRequestOptions = (options: Options<GetFinanceRequestData>) => queryOptions<GetFinanceRequestResponse, GetFinanceRequestError, GetFinanceRequestResponse, ReturnType<typeof getFinanceRequestQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getFinanceRequest({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getFinanceRequestQueryKey(options)
+});
+
+/**
+ * Archive a finished request, or restore it
+ *
+ * Archived requests are hidden from lists by default and still count against their budget. Requests are never deleted.
+ *
+ * Requires the finance_dashboard capability with manage_claims.
+ */
+export const setFinanceRequestArchivedMutation = (options?: Partial<Options<SetFinanceRequestArchivedData>>): UseMutationOptions<SetFinanceRequestArchivedResponse, SetFinanceRequestArchivedError, Options<SetFinanceRequestArchivedData>> => {
+    const mutationOptions: UseMutationOptions<SetFinanceRequestArchivedResponse, SetFinanceRequestArchivedError, Options<SetFinanceRequestArchivedData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await setFinanceRequestArchived({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Cancel your own request before finance decides on it
+ *
+ * Requires the request_funds capability.
+ */
+export const cancelFinanceRequestMutation = (options?: Partial<Options<CancelFinanceRequestData>>): UseMutationOptions<CancelFinanceRequestResponse, CancelFinanceRequestError, Options<CancelFinanceRequestData>> => {
+    const mutationOptions: UseMutationOptions<CancelFinanceRequestResponse, CancelFinanceRequestError, Options<CancelFinanceRequestData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await cancelFinanceRequest({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getProductPreviewQueryKey = (options: Options<GetProductPreviewData>) => createQueryKey('getProductPreview', options);
+
+/**
+ * The title, description and image of an order's product page
+ *
+ * Empty when the store's website can't be previewed.
+ *
+ * Requires the request_funds capability or the finance_dashboard capability.
+ */
+export const getProductPreviewOptions = (options: Options<GetProductPreviewData>) => queryOptions<GetProductPreviewResponse, GetProductPreviewError, GetProductPreviewResponse, ReturnType<typeof getProductPreviewQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getProductPreview({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getProductPreviewQueryKey(options)
+});
+
+/**
+ * Add a receipt to your own reimbursement
+ *
+ * A JPEG, PNG, WebP or PDF of up to 5 MB. The first one sends the request to finance for review.
+ *
+ * Requires the request_funds capability.
+ */
+export const uploadReceiptMutation = (options?: Partial<Options<UploadReceiptData>>): UseMutationOptions<UploadReceiptResponse, UploadReceiptError, Options<UploadReceiptData>> => {
+    const mutationOptions: UseMutationOptions<UploadReceiptResponse, UploadReceiptError, Options<UploadReceiptData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await uploadReceipt({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Remove a receipt from your own reimbursement before finance decides on it
+ *
+ * Requires the request_funds capability.
+ */
+export const deleteReceiptMutation = (options?: Partial<Options<DeleteReceiptData>>): UseMutationOptions<DeleteReceiptResponse, DeleteReceiptError, Options<DeleteReceiptData>> => {
+    const mutationOptions: UseMutationOptions<DeleteReceiptResponse, DeleteReceiptError, Options<DeleteReceiptData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteReceipt({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const downloadReceiptQueryKey = (options: Options<DownloadReceiptData>) => createQueryKey('downloadReceipt', options);
+
+/**
+ * A receipt's file
+ *
+ * Requires the request_funds capability or the finance_dashboard capability.
+ */
+export const downloadReceiptOptions = (options: Options<DownloadReceiptData>) => queryOptions<DownloadReceiptResponse, DownloadReceiptError, DownloadReceiptResponse, ReturnType<typeof downloadReceiptQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await downloadReceipt({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: downloadReceiptQueryKey(options)
+});
+
+/**
+ * Change a request's status
+ *
+ * Nobody can review their own request. Rejecting needs a note.
+ *
+ * Requires the finance_dashboard capability with manage_claims.
+ */
+export const reviewFinanceRequestMutation = (options?: Partial<Options<ReviewFinanceRequestData>>): UseMutationOptions<ReviewFinanceRequestResponse, ReviewFinanceRequestError, Options<ReviewFinanceRequestData>> => {
+    const mutationOptions: UseMutationOptions<ReviewFinanceRequestResponse, ReviewFinanceRequestError, Options<ReviewFinanceRequestData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await reviewFinanceRequest({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getFinanceSettingsQueryKey = (options?: Options<GetFinanceSettingsData>) => createQueryKey('getFinanceSettings', options);
+
+/**
+ * Finance settings
+ *
+ * Requires the finance_dashboard capability.
+ */
+export const getFinanceSettingsOptions = (options?: Options<GetFinanceSettingsData>) => queryOptions<GetFinanceSettingsResponse, GetFinanceSettingsError, GetFinanceSettingsResponse, ReturnType<typeof getFinanceSettingsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getFinanceSettings({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getFinanceSettingsQueryKey(options)
+});
+
+/**
+ * Change finance settings
+ *
+ * Requires the finance_dashboard capability with manage_budgets.
+ */
+export const saveFinanceSettingsMutation = (options?: Partial<Options<SaveFinanceSettingsData>>): UseMutationOptions<SaveFinanceSettingsResponse, SaveFinanceSettingsError, Options<SaveFinanceSettingsData>> => {
+    const mutationOptions: UseMutationOptions<SaveFinanceSettingsResponse, SaveFinanceSettingsError, Options<SaveFinanceSettingsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await saveFinanceSettings({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const getHealthQueryKey = (options?: Options<GetHealthData>) => createQueryKey('getHealth', options);
 
@@ -206,35 +689,6 @@ export const listUsersOptions = (options?: Options<ListUsersData>) => queryOptio
     },
     queryKey: listUsersQueryKey(options)
 });
-
-const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'headers' | 'path' | 'query'>>(queryKey: QueryKey<Options>, page: K) => {
-    const params = { ...queryKey[0] };
-    if (page.body) {
-        params.body = {
-            ...queryKey[0].body as any,
-            ...page.body as any
-        };
-    }
-    if (page.headers) {
-        params.headers = {
-            ...queryKey[0].headers,
-            ...page.headers
-        };
-    }
-    if (page.path) {
-        params.path = {
-            ...queryKey[0].path as any,
-            ...page.path as any
-        };
-    }
-    if (page.query) {
-        params.query = {
-            ...queryKey[0].query as any,
-            ...page.query as any
-        };
-    }
-    return params as unknown as typeof page;
-};
 
 export const listUsersInfiniteQueryKey = (options?: Options<ListUsersData>): QueryKey<Options<ListUsersData>> => createQueryKey('listUsers', options, true);
 

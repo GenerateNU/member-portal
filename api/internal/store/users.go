@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/GenerateNU/member-portal/api/internal/auth"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/role"
 )
@@ -405,11 +406,16 @@ var testUsers = []struct {
 	role                              role.Role
 	grants                            []capability.Permission
 }{
+	{auth.TestModeUser.SupabaseID, auth.TestModeUser.Email, "000000000", "Dev User", role.Member, []capability.Permission{
+		{Capability: capability.FinanceDashboard},
+		{Capability: capability.FinanceDashboard, Modifier: capability.ManageBudgets},
+		{Capability: capability.FinanceDashboard, Modifier: capability.ManageClaims},
+	}},
 	{"00000000-0000-0000-0000-000000000002", "ada@generatenu.test", "000000002", "Ada Lovelace", role.Lead, nil},
 	{"00000000-0000-0000-0000-000000000003", "grace@generatenu.test", "000000003", "Grace Hopper", role.Director, []capability.Permission{
 		{Capability: capability.GrantAnyCapability},
 		{Capability: capability.FinanceDashboard},
-		{Capability: capability.FinanceDashboard, Modifier: capability.CreateClaims},
+		{Capability: capability.FinanceDashboard, Modifier: capability.ManageClaims},
 	}},
 }
 
@@ -432,5 +438,5 @@ func (s *Store) SeedTestUsers(ctx context.Context) error {
 			}
 		}
 	}
-	return nil
+	return s.seedTestFinanceRequests(ctx)
 }

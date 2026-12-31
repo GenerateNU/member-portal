@@ -28,7 +28,10 @@
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_yI5BggBiGBpPH8X3KL12DA_K0VDMaSi",
     "PORTAL_API_URL": "https://appportal-background-5p7fv.ondigitalocean.app",
     "PORTAL_URL": "https://portal.generatenu.com",
-    "ALWAYS_ADMIN_EMAILS": ""
+    "ALWAYS_ADMIN_EMAILS": "",
+    "MEMBER_PORTAL_URL": "",
+    "SLACK_FINANCE_CHANNEL_ID": "",
+    "GOOGLE_DRIVE_RECEIPTS_FOLDER_ID": ""
   },
   "secrets": { "required": ["DATABASE_URL"] }
 }

@@ -13,18 +13,21 @@ import (
 	"github.com/GenerateNU/member-portal/api/internal/portal"
 	"github.com/GenerateNU/member-portal/api/internal/server/handlers"
 	"github.com/GenerateNU/member-portal/api/internal/server/middleware"
+	"github.com/GenerateNU/member-portal/api/internal/slack"
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
 type Deps struct {
-	Config config.Config
-	Store  *store.Store
-	Auth   auth.Authenticator
-	Portal *portal.Client
+	Config       config.Config
+	Store        *store.Store
+	Auth         auth.Authenticator
+	Portal       *portal.Client
+	Slack        *slack.Client
+	ReceiptFiles handlers.ReceiptFiles
 }
 
 func New(deps Deps) (*fiber.App, huma.API) {
-	app := fiber.New(fiber.Config{AppName: Title})
+	app := fiber.New(fiber.Config{AppName: Title, BodyLimit: handlers.MaxReceiptUploadBytes})
 	app.Use(recover.New())
 	app.Use(logger.New())
 
@@ -35,6 +38,8 @@ func New(deps Deps) (*fiber.App, huma.API) {
 		Config:           deps.Config,
 		Store:            deps.Store,
 		Portal:           deps.Portal,
+		Slack:            deps.Slack,
+		ReceiptFiles:     deps.ReceiptFiles,
 		CapabilityLookup: capabilityLookup,
 	})
 	return app, api

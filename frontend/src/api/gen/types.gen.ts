@@ -44,6 +44,99 @@ export type BranchInputBody = {
     branch?: string;
 };
 
+export type Budget = {
+    /**
+     * Inactive budgets can't be charged, but keep their requests.
+     */
+    active: boolean;
+    /**
+     * null: no allocation is tracked.
+     */
+    allocatedCents: number | null;
+    /**
+     * The branch's name, or All branches.
+     */
+    branch: string;
+    /**
+     * Only members of this branch can charge it. null: every branch can.
+     */
+    branchId: string | null;
+    code: string;
+    /**
+     * Approved, ordered, arrived and paid requests.
+     */
+    committedCents: number;
+    id: number;
+    /**
+     * University index code printed on expense vouchers.
+     */
+    indexCode: string;
+    lineItem: string;
+    /**
+     * The lowest role that can charge it.
+     */
+    minimumRole: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
+    /**
+     * Requests still awaiting review.
+     */
+    pendingCents: number;
+    /**
+     * The team's name, or who can charge it when it has no team, such as Chiefs.
+     */
+    team: string;
+    /**
+     * Below chief, only members of the branch's team with this name can charge it, whatever its semester. null: every team can.
+     */
+    teamName: string | null;
+};
+
+export type BudgetFields = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Inactive budgets can't be charged, but keep their requests.
+     */
+    active: boolean;
+    /**
+     * null: no allocation is tracked.
+     */
+    allocatedCents: number | null;
+    /**
+     * Only members of this branch can charge it. null: every branch can.
+     */
+    branchId: string | null;
+    code: string;
+    /**
+     * University index code printed on expense vouchers.
+     */
+    indexCode: string;
+    lineItem: string;
+    /**
+     * The lowest role that can charge it.
+     */
+    minimumRole: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
+    /**
+     * Below chief, only members of the branch's team with this name can charge it, whatever its semester. null: every team can.
+     */
+    teamName: string | null;
+};
+
+export type BudgetName = {
+    /**
+     * The branch's name, or All branches.
+     */
+    branch: string;
+    code: string;
+    id: number;
+    lineItem: string;
+    /**
+     * The team's name, or who can charge it when it has no team, such as Chiefs.
+     */
+    team: string;
+};
+
 export type CapabilityDefinition = {
     default: boolean;
     description: string;
@@ -52,7 +145,7 @@ export type CapabilityDefinition = {
      */
     grantedFromRole?: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
     modifiers: Array<ModifierDefinition>;
-    name: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+    name: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
 };
 
 export type CapabilityGrantEvent = {
@@ -101,6 +194,14 @@ export type CreateTeamInputBody = {
     name: string;
     semester: 'spring' | 'fall';
     year: number;
+};
+
+export type CreatedBudgetOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    id: number;
 };
 
 export type CurrentUser = {
@@ -203,12 +304,126 @@ export type ExpiryInputBody = {
     expiresAt: string | null;
 };
 
+export type FinanceRequest = {
+    archivedAt?: string;
+    budget: BudgetName;
+    createdAt: string;
+    description: string;
+    /**
+     * What it really cost, once finance records it.
+     */
+    finalCents?: number;
+    id: number;
+    kind: 'order' | 'reimbursement';
+    preApproved: boolean;
+    productUrl?: string;
+    purchasedOn?: string;
+    quantity?: number;
+    requestedCents: number;
+    requesterEmail: string;
+    requesterId: number;
+    requesterName: string;
+    status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
+    unitCostCents?: number;
+    vendor?: string;
+};
+
+export type FinanceRequestCount = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    count: number;
+    /**
+     * Counting stopped at count, and more requests match.
+     */
+    more: boolean;
+};
+
+export type FinanceRequestDetails = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    archivedAt?: string;
+    budget: BudgetName;
+    createdAt: string;
+    description: string;
+    /**
+     * Oldest first.
+     */
+    events: Array<FinanceRequestEvent>;
+    /**
+     * What it really cost, once finance records it.
+     */
+    finalCents?: number;
+    id: number;
+    kind: 'order' | 'reimbursement';
+    preApproved: boolean;
+    productUrl?: string;
+    purchasedOn?: string;
+    quantity?: number;
+    receipts: Array<Receipt>;
+    /**
+     * The Google Drive folder. Absent until the first receipt.
+     */
+    receiptsFolderUrl?: string;
+    requestedCents: number;
+    requesterEmail: string;
+    requesterId: number;
+    requesterName: string;
+    status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
+    unitCostCents?: number;
+    vendor?: string;
+    /**
+     * Reimbursements only.
+     */
+    voucher?: VoucherDetails;
+};
+
+export type FinanceRequestEvent = {
+    action: 'status' | 'archived' | 'restored' | 'edited' | 'receipt_added' | 'receipt_removed';
+    actorName?: string;
+    finalCents?: number;
+    id: number;
+    note?: string;
+    occurredAt: string;
+    status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
+};
+
+export type FinanceRequestsPage = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Pass as before for the next page. Absent on the last page.
+     */
+    nextBefore?: number;
+    requests: Array<FinanceRequest>;
+};
+
+export type FinanceSettings = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Shown to finance beside the budgets: what the parts of a budget code and the index codes mean.
+     */
+    budgetCodeGuide: string;
+    /**
+     * Shown to everyone requesting an order, such as when orders are placed.
+     */
+    orderNotice: string;
+};
+
 export type Grant = {
     /**
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
@@ -221,7 +436,7 @@ export type Grant = {
     /**
      * Absent for the capability itself.
      */
-    modifier?: 'create_claims' | 'manage_claims';
+    modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type GrantRequest = {
@@ -229,11 +444,11 @@ export type GrantRequest = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
-    modifier?: 'create_claims' | 'manage_claims';
+    modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type Health = {
@@ -247,8 +462,18 @@ export type Health = {
 };
 
 export type HeldCapability = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
-    modifiers: Array<'create_claims' | 'manage_claims'>;
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
+    modifiers: Array<'view_all_orders' | 'manage_budgets' | 'manage_claims'>;
+};
+
+export type LinkPreview = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    description?: string;
+    imageUrl?: string;
+    title?: string;
 };
 
 export type MemberActor = {
@@ -265,7 +490,36 @@ export type MemberActor = {
 
 export type ModifierDefinition = {
     description: string;
-    name: 'create_claims' | 'manage_claims';
+    name: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
+};
+
+export type NewRequestForm = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The budgets the caller can charge.
+     */
+    budgets: Array<BudgetName>;
+    /**
+     * From the caller's latest reimbursement.
+     */
+    lastMailingAddress: string;
+    orderNotice: string;
+};
+
+export type OrderFields = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    budgetId: number;
+    description: string;
+    productUrl: string;
+    quantity: number;
+    unitCostCents: number;
+    vendor: string;
 };
 
 export type PreferredNameInputBody = {
@@ -289,6 +543,54 @@ export type Profile = {
     roles: Array<string> | null;
 };
 
+export type Receipt = {
+    contentType: string;
+    filename: string;
+    id: number;
+    /**
+     * Google Drive's embeddable viewer. Absent when files are stored locally.
+     */
+    previewUrl?: string;
+    sizeBytes: number;
+    uploadedAt: string;
+};
+
+export type ReimbursementFields = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    budgetId: number;
+    description: string;
+    /**
+     * Where the check is sent.
+     */
+    mailingAddress: string;
+    preApproved: boolean;
+    purchasedOn: string;
+    totalCents: number;
+};
+
+export type ReviewFinanceRequestInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * What it really cost. null: not recorded, which clears any recorded amount.
+     */
+    finalCents: number | null;
+    /**
+     * The newest event the reviewer was shown. The review is refused if the request has changed since.
+     */
+    lastSeenEventId: number;
+    /**
+     * Shown to the requester.
+     */
+    note?: string;
+    status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
+};
+
 export type RoleInputBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -305,7 +607,15 @@ export type SetCapabilityInputBody = {
     /**
      * The modifiers of the capability the user should hold. Empty for the capability alone.
      */
-    modifiers: Array<'create_claims' | 'manage_claims'>;
+    modifiers: Array<'view_all_orders' | 'manage_budgets' | 'manage_claims'>;
+};
+
+export type SetFinanceRequestArchivedInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    archived: boolean;
 };
 
 export type SetTeamInputBody = {
@@ -444,6 +754,14 @@ export type UsersPage = {
     users: Array<User>;
 };
 
+export type VoucherDetails = {
+    accountCode: string;
+    indexCode: string;
+    mailingAddress: string;
+    payeeName: string;
+    payeeNuid: string;
+};
+
 export type AuthConfigWritable = {
     /**
      * Where users create accounts and reset passwords.
@@ -467,6 +785,35 @@ export type BranchInputBodyWritable = {
     branch?: string;
 };
 
+export type BudgetFieldsWritable = {
+    /**
+     * Inactive budgets can't be charged, but keep their requests.
+     */
+    active: boolean;
+    /**
+     * null: no allocation is tracked.
+     */
+    allocatedCents: number | null;
+    /**
+     * Only members of this branch can charge it. null: every branch can.
+     */
+    branchId: string | null;
+    code: string;
+    /**
+     * University index code printed on expense vouchers.
+     */
+    indexCode: string;
+    lineItem: string;
+    /**
+     * The lowest role that can charge it.
+     */
+    minimumRole: 'member' | 'lead' | 'chief' | 'director' | 'executive_director';
+    /**
+     * Below chief, only members of the branch's team with this name can charge it, whatever its semester. null: every team can.
+     */
+    teamName: string | null;
+};
+
 export type CapabilityHistoryPageWritable = {
     events: Array<CapabilityGrantEvent>;
     /**
@@ -483,6 +830,10 @@ export type CreateTeamInputBodyWritable = {
     name: string;
     semester: 'spring' | 'fall';
     year: number;
+};
+
+export type CreatedBudgetOutputBodyWritable = {
+    id: number;
 };
 
 export type CurrentUserWritable = {
@@ -558,8 +909,72 @@ export type ExpiryInputBodyWritable = {
     expiresAt: string | null;
 };
 
+export type FinanceRequestCountWritable = {
+    count: number;
+    /**
+     * Counting stopped at count, and more requests match.
+     */
+    more: boolean;
+};
+
+export type FinanceRequestDetailsWritable = {
+    archivedAt?: string;
+    budget: BudgetName;
+    createdAt: string;
+    description: string;
+    /**
+     * Oldest first.
+     */
+    events: Array<FinanceRequestEvent>;
+    /**
+     * What it really cost, once finance records it.
+     */
+    finalCents?: number;
+    id: number;
+    kind: 'order' | 'reimbursement';
+    preApproved: boolean;
+    productUrl?: string;
+    purchasedOn?: string;
+    quantity?: number;
+    receipts: Array<Receipt>;
+    /**
+     * The Google Drive folder. Absent until the first receipt.
+     */
+    receiptsFolderUrl?: string;
+    requestedCents: number;
+    requesterEmail: string;
+    requesterId: number;
+    requesterName: string;
+    status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
+    unitCostCents?: number;
+    vendor?: string;
+    /**
+     * Reimbursements only.
+     */
+    voucher?: VoucherDetails;
+};
+
+export type FinanceRequestsPageWritable = {
+    /**
+     * Pass as before for the next page. Absent on the last page.
+     */
+    nextBefore?: number;
+    requests: Array<FinanceRequest>;
+};
+
+export type FinanceSettingsWritable = {
+    /**
+     * Shown to finance beside the budgets: what the parts of a budget code and the index codes mean.
+     */
+    budgetCodeGuide: string;
+    /**
+     * Shown to everyone requesting an order, such as when orders are placed.
+     */
+    orderNotice: string;
+};
+
 export type GrantWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
     grantedAt: string;
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
@@ -572,15 +987,15 @@ export type GrantWritable = {
     /**
      * Absent for the capability itself.
      */
-    modifier?: 'create_claims' | 'manage_claims';
+    modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type GrantRequestWritable = {
-    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+    capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
     /**
      * Leave out to grant the capability itself.
      */
-    modifier?: 'create_claims' | 'manage_claims';
+    modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
 };
 
 export type HealthWritable = {
@@ -589,11 +1004,66 @@ export type HealthWritable = {
     testMode: boolean;
 };
 
+export type LinkPreviewWritable = {
+    description?: string;
+    imageUrl?: string;
+    title?: string;
+};
+
+export type NewRequestFormWritable = {
+    /**
+     * The budgets the caller can charge.
+     */
+    budgets: Array<BudgetName>;
+    /**
+     * From the caller's latest reimbursement.
+     */
+    lastMailingAddress: string;
+    orderNotice: string;
+};
+
+export type OrderFieldsWritable = {
+    budgetId: number;
+    description: string;
+    productUrl: string;
+    quantity: number;
+    unitCostCents: number;
+    vendor: string;
+};
+
 export type PreferredNameInputBodyWritable = {
     /**
      * Empty to clear it.
      */
     preferredName: string;
+};
+
+export type ReimbursementFieldsWritable = {
+    budgetId: number;
+    description: string;
+    /**
+     * Where the check is sent.
+     */
+    mailingAddress: string;
+    preApproved: boolean;
+    purchasedOn: string;
+    totalCents: number;
+};
+
+export type ReviewFinanceRequestInputBodyWritable = {
+    /**
+     * What it really cost. null: not recorded, which clears any recorded amount.
+     */
+    finalCents: number | null;
+    /**
+     * The newest event the reviewer was shown. The review is refused if the request has changed since.
+     */
+    lastSeenEventId: number;
+    /**
+     * Shown to the requester.
+     */
+    note?: string;
+    status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
 };
 
 export type RoleInputBodyWritable = {
@@ -604,7 +1074,11 @@ export type SetCapabilityInputBodyWritable = {
     /**
      * The modifiers of the capability the user should hold. Empty for the capability alone.
      */
-    modifiers: Array<'create_claims' | 'manage_claims'>;
+    modifiers: Array<'view_all_orders' | 'manage_budgets' | 'manage_claims'>;
+};
+
+export type SetFinanceRequestArchivedInputBodyWritable = {
+    archived: boolean;
 };
 
 export type SetTeamInputBodyWritable = {
@@ -801,6 +1275,943 @@ export type ListCapabilitiesResponses = {
 };
 
 export type ListCapabilitiesResponse = ListCapabilitiesResponses[keyof ListCapabilitiesResponses];
+
+export type ListBudgetsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/finance/budgets';
+};
+
+export type ListBudgetsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ListBudgetsError = ListBudgetsErrors[keyof ListBudgetsErrors];
+
+export type ListBudgetsResponses = {
+    /**
+     * OK
+     */
+    200: Array<Budget>;
+};
+
+export type ListBudgetsResponse = ListBudgetsResponses[keyof ListBudgetsResponses];
+
+export type CreateBudgetData = {
+    body: BudgetFieldsWritable;
+    path?: never;
+    query?: never;
+    url: '/api/finance/budgets';
+};
+
+export type CreateBudgetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CreateBudgetError = CreateBudgetErrors[keyof CreateBudgetErrors];
+
+export type CreateBudgetResponses = {
+    /**
+     * Created
+     */
+    201: CreatedBudgetOutputBody;
+};
+
+export type CreateBudgetResponse = CreateBudgetResponses[keyof CreateBudgetResponses];
+
+export type UpdateBudgetData = {
+    body: BudgetFieldsWritable;
+    path: {
+        budgetId: number;
+    };
+    query?: never;
+    url: '/api/finance/budgets/{budgetId}';
+};
+
+export type UpdateBudgetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type UpdateBudgetError = UpdateBudgetErrors[keyof UpdateBudgetErrors];
+
+export type UpdateBudgetResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UpdateBudgetResponse = UpdateBudgetResponses[keyof UpdateBudgetResponses];
+
+export type GetNewRequestFormData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/finance/new-request-form';
+};
+
+export type GetNewRequestFormErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetNewRequestFormError = GetNewRequestFormErrors[keyof GetNewRequestFormErrors];
+
+export type GetNewRequestFormResponses = {
+    /**
+     * OK
+     */
+    200: NewRequestForm;
+};
+
+export type GetNewRequestFormResponse = GetNewRequestFormResponses[keyof GetNewRequestFormResponses];
+
+export type CreateOrderData = {
+    body: OrderFieldsWritable;
+    path?: never;
+    query?: never;
+    url: '/api/finance/orders';
+};
+
+export type CreateOrderErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CreateOrderError = CreateOrderErrors[keyof CreateOrderErrors];
+
+export type CreateOrderResponses = {
+    /**
+     * Created
+     */
+    201: FinanceRequestDetails;
+};
+
+export type CreateOrderResponse = CreateOrderResponses[keyof CreateOrderResponses];
+
+export type EditOrderData = {
+    body: OrderFieldsWritable;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/orders/{requestId}';
+};
+
+export type EditOrderErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type EditOrderError = EditOrderErrors[keyof EditOrderErrors];
+
+export type EditOrderResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type EditOrderResponse = EditOrderResponses[keyof EditOrderResponses];
+
+export type CreateReimbursementData = {
+    body: ReimbursementFieldsWritable;
+    path?: never;
+    query?: never;
+    url: '/api/finance/reimbursements';
+};
+
+export type CreateReimbursementErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CreateReimbursementError = CreateReimbursementErrors[keyof CreateReimbursementErrors];
+
+export type CreateReimbursementResponses = {
+    /**
+     * Created
+     */
+    201: FinanceRequestDetails;
+};
+
+export type CreateReimbursementResponse = CreateReimbursementResponses[keyof CreateReimbursementResponses];
+
+export type EditReimbursementData = {
+    body: ReimbursementFieldsWritable;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/reimbursements/{requestId}';
+};
+
+export type EditReimbursementErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type EditReimbursementError = EditReimbursementErrors[keyof EditReimbursementErrors];
+
+export type EditReimbursementResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type EditReimbursementResponse = EditReimbursementResponses[keyof EditReimbursementResponses];
+
+export type CountFinanceRequestsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        kind?: 'order' | 'reimbursement';
+        /**
+         * Any of these. Leave out for every status.
+         */
+        status?: Array<'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled'> | null;
+        branch?: string;
+        /**
+         * Matches the description, vendor, budget, team or requester.
+         */
+        q?: string;
+        archived?: 'hide' | 'only' | 'include';
+    };
+    url: '/api/finance/request-count';
+};
+
+export type CountFinanceRequestsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CountFinanceRequestsError = CountFinanceRequestsErrors[keyof CountFinanceRequestsErrors];
+
+export type CountFinanceRequestsResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestCount;
+};
+
+export type CountFinanceRequestsResponse = CountFinanceRequestsResponses[keyof CountFinanceRequestsResponses];
+
+export type ListFinanceRequestsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        kind?: 'order' | 'reimbursement';
+        /**
+         * Any of these. Leave out for every status.
+         */
+        status?: Array<'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled'> | null;
+        branch?: string;
+        /**
+         * Matches the description, vendor, budget, team or requester.
+         */
+        q?: string;
+        archived?: 'hide' | 'only' | 'include';
+        scope?: 'mine' | 'orders' | 'all';
+        /**
+         * The previous page's nextBefore. Leave out for the newest.
+         */
+        before?: number;
+        limit?: number;
+    };
+    url: '/api/finance/requests';
+};
+
+export type ListFinanceRequestsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ListFinanceRequestsError = ListFinanceRequestsErrors[keyof ListFinanceRequestsErrors];
+
+export type ListFinanceRequestsResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestsPage;
+};
+
+export type ListFinanceRequestsResponse = ListFinanceRequestsResponses[keyof ListFinanceRequestsResponses];
+
+export type ExportFinanceRequestsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        kind?: 'order' | 'reimbursement';
+        /**
+         * Any of these. Leave out for every status.
+         */
+        status?: Array<'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled'> | null;
+        branch?: string;
+        /**
+         * Matches the description, vendor, budget, team or requester.
+         */
+        q?: string;
+        archived?: 'hide' | 'only' | 'include';
+    };
+    url: '/api/finance/requests.csv';
+};
+
+export type ExportFinanceRequestsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ExportFinanceRequestsError = ExportFinanceRequestsErrors[keyof ExportFinanceRequestsErrors];
+
+export type ExportFinanceRequestsResponses = {
+    /**
+     * OK
+     */
+    200: Blob | File;
+};
+
+export type ExportFinanceRequestsResponse = ExportFinanceRequestsResponses[keyof ExportFinanceRequestsResponses];
+
+export type GetFinanceRequestData = {
+    body?: never;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}';
+};
+
+export type GetFinanceRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetFinanceRequestError = GetFinanceRequestErrors[keyof GetFinanceRequestErrors];
+
+export type GetFinanceRequestResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type GetFinanceRequestResponse = GetFinanceRequestResponses[keyof GetFinanceRequestResponses];
+
+export type SetFinanceRequestArchivedData = {
+    body: SetFinanceRequestArchivedInputBodyWritable;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/archived';
+};
+
+export type SetFinanceRequestArchivedErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type SetFinanceRequestArchivedError = SetFinanceRequestArchivedErrors[keyof SetFinanceRequestArchivedErrors];
+
+export type SetFinanceRequestArchivedResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type SetFinanceRequestArchivedResponse = SetFinanceRequestArchivedResponses[keyof SetFinanceRequestArchivedResponses];
+
+export type CancelFinanceRequestData = {
+    body?: never;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/cancel';
+};
+
+export type CancelFinanceRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CancelFinanceRequestError = CancelFinanceRequestErrors[keyof CancelFinanceRequestErrors];
+
+export type CancelFinanceRequestResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type CancelFinanceRequestResponse = CancelFinanceRequestResponses[keyof CancelFinanceRequestResponses];
+
+export type GetProductPreviewData = {
+    body?: never;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/product-preview';
+};
+
+export type GetProductPreviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetProductPreviewError = GetProductPreviewErrors[keyof GetProductPreviewErrors];
+
+export type GetProductPreviewResponses = {
+    /**
+     * OK
+     */
+    200: LinkPreview;
+};
+
+export type GetProductPreviewResponse = GetProductPreviewResponses[keyof GetProductPreviewResponses];
+
+export type UploadReceiptData = {
+    body?: {
+        file: Blob | File;
+    };
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/receipts';
+};
+
+export type UploadReceiptErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Request Entity Too Large
+     */
+    413: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorModel;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorModel;
+};
+
+export type UploadReceiptError = UploadReceiptErrors[keyof UploadReceiptErrors];
+
+export type UploadReceiptResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type UploadReceiptResponse = UploadReceiptResponses[keyof UploadReceiptResponses];
+
+export type DeleteReceiptData = {
+    body?: never;
+    path: {
+        requestId: number;
+        receiptId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/receipts/{receiptId}';
+};
+
+export type DeleteReceiptErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorModel;
+};
+
+export type DeleteReceiptError = DeleteReceiptErrors[keyof DeleteReceiptErrors];
+
+export type DeleteReceiptResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type DeleteReceiptResponse = DeleteReceiptResponses[keyof DeleteReceiptResponses];
+
+export type DownloadReceiptData = {
+    body?: never;
+    path: {
+        requestId: number;
+        receiptId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/receipts/{receiptId}';
+};
+
+export type DownloadReceiptErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorModel;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorModel;
+};
+
+export type DownloadReceiptError = DownloadReceiptErrors[keyof DownloadReceiptErrors];
+
+export type DownloadReceiptResponses = {
+    /**
+     * OK
+     */
+    200: Blob | File;
+};
+
+export type DownloadReceiptResponse = DownloadReceiptResponses[keyof DownloadReceiptResponses];
+
+export type ReviewFinanceRequestData = {
+    body: ReviewFinanceRequestInputBodyWritable;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}/status';
+};
+
+export type ReviewFinanceRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ReviewFinanceRequestError = ReviewFinanceRequestErrors[keyof ReviewFinanceRequestErrors];
+
+export type ReviewFinanceRequestResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type ReviewFinanceRequestResponse = ReviewFinanceRequestResponses[keyof ReviewFinanceRequestResponses];
+
+export type GetFinanceSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/finance/settings';
+};
+
+export type GetFinanceSettingsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetFinanceSettingsError = GetFinanceSettingsErrors[keyof GetFinanceSettingsErrors];
+
+export type GetFinanceSettingsResponses = {
+    /**
+     * OK
+     */
+    200: FinanceSettings;
+};
+
+export type GetFinanceSettingsResponse = GetFinanceSettingsResponses[keyof GetFinanceSettingsResponses];
+
+export type SaveFinanceSettingsData = {
+    body: FinanceSettingsWritable;
+    path?: never;
+    query?: never;
+    url: '/api/finance/settings';
+};
+
+export type SaveFinanceSettingsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type SaveFinanceSettingsError = SaveFinanceSettingsErrors[keyof SaveFinanceSettingsErrors];
+
+export type SaveFinanceSettingsResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type SaveFinanceSettingsResponse = SaveFinanceSettingsResponses[keyof SaveFinanceSettingsResponses];
 
 export type GetHealthData = {
     body?: never;
@@ -1107,7 +2518,7 @@ export type SetCapabilityData = {
     body: SetCapabilityInputBodyWritable;
     path: {
         userId: number;
-        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
     };
     query?: never;
     url: '/api/users/{userId}/capabilities/{capability}';
@@ -1248,11 +2659,11 @@ export type RevokeCapabilityData = {
         userId: number;
     };
     query: {
-        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'finance_dashboard';
+        capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
         /**
          * Leave out to revoke the capability and all its modifiers.
          */
-        modifier?: 'create_claims' | 'manage_claims';
+        modifier?: 'view_all_orders' | 'manage_budgets' | 'manage_claims';
     };
     url: '/api/users/{userId}/grants';
 };

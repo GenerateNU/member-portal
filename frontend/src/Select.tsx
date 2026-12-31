@@ -1,15 +1,19 @@
+import { CheckIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { twMerge } from 'tailwind-merge'
 import { usePopover } from './hooks/usePopover'
-import { CheckIcon } from './icons'
 import type { Option } from './MultiSelect'
 import { SelectTrigger, selectPanelClassName } from './ui/SelectTrigger'
 
+export type SelectOption<T extends string> = Pick<Option<T>, 'value' | 'label'> & { icon?: ReactNode; group?: string }
+
 type Props<T extends string> = {
-  options: (Pick<Option<T>, 'value' | 'label'> & { icon?: ReactNode })[]
+  options: SelectOption<T>[]
   value: T
   onChange: (value: T) => void
   label: string
+  placeholder?: string
+  required?: boolean
   disabled?: boolean
   pending?: boolean
   autoFocus?: boolean
@@ -20,10 +24,12 @@ const TYPEAHEAD_RESET_MS = 500
 
 /** Focus stays on the trigger; arrow keys and typing move the highlight, and only Enter, Space or a click chooses. */
 export function Select<T extends string>({
-  options,
+  options: ungroupedOptions,
   value,
   onChange,
   label,
+  placeholder,
+  required,
   disabled,
   pending,
   autoFocus,
@@ -36,6 +42,8 @@ export function Select<T extends string>({
   const listId = useId()
   const optionId = (i: number) => `${listId}-${i}`
 
+  const groups = [...new Set(ungroupedOptions.map((o) => o.group))]
+  const options = groups.flatMap((group) => ungroupedOptions.filter((o) => o.group === group))
   const selectedIndex = options.findIndex((o) => o.value === value)
 
   useEffect(() => {
@@ -87,6 +95,31 @@ export function Select<T extends string>({
     e.preventDefault()
   }
 
+  function optionsInGroup(group: string | undefined) {
+    return options.map(
+      (o, i) =>
+        o.group === group && (
+          <li
+            key={o.value}
+            id={optionId(i)}
+            ref={i === activeIndex ? activeRef : undefined}
+            role="option"
+            aria-selected={i === selectedIndex}
+            className="flex cursor-pointer items-center justify-between gap-2.5 p-2 text-[0.9375rem] data-active:bg-gray-100"
+            data-active={i === activeIndex || undefined}
+            onPointerMove={() => setActiveIndex(i)}
+            onClick={() => choose(i)}
+          >
+            <span>
+              {o.icon}
+              {o.label}
+            </span>
+            {i === selectedIndex && <CheckIcon size={16} className="flex-none text-blue" />}
+          </li>
+        ),
+    )
+  }
+
   return (
     <div className={twMerge('relative min-w-0', className)} ref={rootRef} aria-busy={pending || undefined}>
       <SelectTrigger
@@ -100,6 +133,7 @@ export function Select<T extends string>({
         autoFocus={autoFocus}
         disabled={disabled}
         pending={pending}
+        muted={selectedIndex === -1}
         onKeyDown={onKeyDown}
         onClick={(e) => {
           // Safari doesn't focus a clicked button, and the keyboard handling needs focus here.
@@ -109,8 +143,20 @@ export function Select<T extends string>({
         }}
       >
         {options[selectedIndex]?.icon}
-        {options[selectedIndex]?.label}
+        {options[selectedIndex]?.label ?? placeholder}
       </SelectTrigger>
+      {required && (
+        <input
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-0"
+          aria-label={label}
+          tabIndex={-1}
+          autoComplete="off"
+          required
+          value={value}
+          onChange={() => {}}
+          onFocus={() => triggerRef.current?.focus()}
+        />
+      )}
       {open && (
         <ul
           id={listId}
@@ -118,26 +164,19 @@ export function Select<T extends string>({
           aria-label={label}
           className={twMerge(selectPanelClassName, 'max-h-72 overflow-y-auto')}
           onMouseDown={(e) => e.preventDefault()}
+          // A surrounding label would otherwise pass the click on to the trigger, which reopens the list.
+          onClick={(e) => e.preventDefault()}
         >
-          {options.map((o, i) => (
-            <li
-              key={o.value}
-              id={optionId(i)}
-              ref={i === activeIndex ? activeRef : undefined}
-              role="option"
-              aria-selected={i === selectedIndex}
-              className="flex cursor-pointer items-center justify-between gap-2.5 p-2 text-[0.9375rem] data-active:bg-gray-100"
-              data-active={i === activeIndex || undefined}
-              onPointerMove={() => setActiveIndex(i)}
-              onClick={() => choose(i)}
-            >
-              <span>
-                {o.icon}
-                {o.label}
-              </span>
-              {i === selectedIndex && <CheckIcon className="flex-none text-blue" />}
-            </li>
-          ))}
+          {groups.map((group) =>
+            group ? (
+              <li key={group} role="group" aria-label={group}>
+                <p className="px-2 pt-2 pb-1 text-sm font-semibold text-gray-500">{group}</p>
+                <ul role="presentation">{optionsInGroup(group)}</ul>
+              </li>
+            ) : (
+              optionsInGroup(group)
+            ),
+          )}
         </ul>
       )}
     </div>

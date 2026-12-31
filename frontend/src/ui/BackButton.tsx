@@ -1,6 +1,6 @@
+import { ChevronLeftIcon } from 'lucide-react'
 import { Link, type LinkProps } from 'react-router'
 import { twMerge } from 'tailwind-merge'
-import { ChevronLeftIcon } from '../icons'
 
 type BackButtonProps = Omit<LinkProps, 'children' | 'aria-label' | 'title'> & {
   label: string

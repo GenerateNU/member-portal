@@ -31,7 +31,7 @@ var accounts = []account{
 		supabaseID: "00000000-0000-0000-0000-000000000002", nuid: "000000002",
 	},
 	{
-		email: "grace@generatenu.test", name: "Grace Hopper", description: "Director, can grant any capability and create claims",
+		email: "grace@generatenu.test", name: "Grace Hopper", description: "Director, can grant any capability and manage claims",
 		supabaseID: "00000000-0000-0000-0000-000000000003", nuid: "000000003",
 	},
 	{

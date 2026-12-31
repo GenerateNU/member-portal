@@ -1,3 +1,4 @@
+import { ChevronUpIcon, HouseIcon, LandmarkIcon, LogOutIcon, ReceiptIcon, UserIcon, UsersIcon } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import { twMerge } from 'tailwind-merge'
@@ -5,13 +6,13 @@ import { useAuth } from './useAuth'
 import { Avatar } from './Avatar'
 import { Brand } from './Brand'
 import { currentUserDisplayName } from './names'
+import { canRequestFunds, canViewFinance } from './capabilities'
 import { usePopover } from './hooks/usePopover'
 import { Spinner } from './Skeleton'
-import { ChevronIcon, HomeIcon, LogOutIcon, UserIcon, UsersIcon } from './icons'
 import { Chip } from './ui/Chip'
 
 const revealWhenExpanded =
-  'whitespace-nowrap md:opacity-0 md:transition-opacity md:duration-200 md:group-hover/sidebar:opacity-100 md:group-has-focus-visible/sidebar:opacity-100 md:group-data-open/sidebar:opacity-100'
+  'max-md:sr-only whitespace-nowrap md:opacity-0 md:transition-opacity md:duration-200 md:group-hover/sidebar:opacity-100 md:group-has-focus-visible/sidebar:opacity-100 md:group-data-open/sidebar:opacity-100'
 
 const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
   twMerge(
@@ -41,7 +42,7 @@ export function Sidebar() {
   return (
     <aside
       data-open={menuOpen || undefined}
-      className="group/sidebar sticky top-0 z-20 flex items-center gap-4 border-b border-ink bg-white px-4 py-2 md:fixed md:inset-y-0 md:left-0 md:w-18.25 md:flex-col md:items-stretch md:gap-6 md:overflow-hidden md:border-r md:border-b-0 md:p-4 md:transition-[width] md:duration-200 md:hover:w-64 md:has-focus-visible:w-64 md:data-open:w-64"
+      className="group/sidebar print:hidden sticky top-0 z-20 flex items-center gap-4 border-b border-ink bg-white px-4 py-2 md:fixed md:inset-y-0 md:left-0 md:w-18.25 md:flex-col md:items-stretch md:gap-6 md:overflow-hidden md:border-r md:border-b-0 md:p-4 md:transition-[width] md:duration-200 md:hover:w-64 md:has-focus-visible:w-64 md:data-open:w-64"
     >
       <Link to="/" className="block p-1" aria-label="Generate Member Portal, home">
         <Brand nameClassName={twMerge('hidden md:inline', revealWhenExpanded)} />
@@ -49,9 +50,21 @@ export function Sidebar() {
 
       <nav className="flex gap-1 md:flex-col" aria-label="Main">
         <NavLink to="/" end title="Home" className={navLinkClassName}>
-          <HomeIcon />
+          <HouseIcon />
           <span className={revealWhenExpanded}>Home</span>
         </NavLink>
+        {canRequestFunds(user) && (
+          <NavLink to="/requests" title="FinOps" className={navLinkClassName}>
+            <ReceiptIcon />
+            <span className={revealWhenExpanded}>FinOps</span>
+          </NavLink>
+        )}
+        {canViewFinance(user) && (
+          <NavLink to="/finance" title="Finance" className={navLinkClassName}>
+            <LandmarkIcon />
+            <span className={revealWhenExpanded}>Finance</span>
+          </NavLink>
+        )}
         {!user.expired && (
           <NavLink to="/members" title="Members" className={navLinkClassName}>
             <UsersIcon />
@@ -109,7 +122,10 @@ export function Sidebar() {
             {name !== user.email && <span className="truncate text-sm/tight text-gray-500">{user.email}</span>}
           </span>
           <span className={twMerge('hidden pr-1 md:flex', revealWhenExpanded)}>
-            <ChevronIcon className="rotate-180 transition-[rotate] duration-200 group-aria-expanded/profile:rotate-0" />
+            <ChevronUpIcon
+              size={16}
+              className="rotate-180 transition-[rotate] duration-200 group-aria-expanded/profile:rotate-0"
+            />
           </span>
         </button>
       </div>
