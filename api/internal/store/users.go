@@ -17,15 +17,15 @@ import (
 
 var ErrNUIDTaken = errors.New("NUID belongs to another user")
 
-func (s *Store) EnsureUser(ctx context.Context, supabaseID, email string) (int64, error) {
+func (s *Store) EnsureUser(ctx context.Context, supabaseID, email string) (string, error) {
 	var (
-		id     int64
+		id     string
 		stored *string
 	)
 	err := s.pool.QueryRow(ctx, `SELECT id, email FROM users WHERE supabase_id = $1`, supabaseID).Scan(&id, &stored)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		// Insert only when missing: ON CONFLICT on every request would burn an identity value each time.
+		// Insert only when missing, so that most requests write nothing.
 		err = s.pool.QueryRow(ctx,
 			`INSERT INTO users (supabase_id, email) VALUES ($1, NULLIF($2, ''))
 			 ON CONFLICT (supabase_id) DO UPDATE SET email = EXCLUDED.email
@@ -33,14 +33,14 @@ func (s *Store) EnsureUser(ctx context.Context, supabaseID, email string) (int64
 		).Scan(&id)
 		return id, err
 	case err != nil:
-		return 0, err
+		return "", err
 	case email != "" && (stored == nil || *stored != email):
 		_, err = s.pool.Exec(ctx, `UPDATE users SET email = $2 WHERE id = $1`, id, email)
 	}
 	return id, err
 }
 
-func (s *Store) SavePortalProfile(ctx context.Context, id int64, nuid, fullName string) error {
+func (s *Store) SavePortalProfile(ctx context.Context, id, nuid, fullName string) error {
 	_, err := s.pool.Exec(ctx,
 		`UPDATE users SET nuid = NULLIF($2, ''), full_name = NULLIF($3, '')
 		 WHERE id = $1 AND (nuid IS DISTINCT FROM NULLIF($2, '') OR full_name IS DISTINCT FROM NULLIF($3, ''))`,
@@ -51,19 +51,19 @@ func (s *Store) SavePortalProfile(ctx context.Context, id int64, nuid, fullName 
 	return err
 }
 
-func (s *Store) SetPreferredName(ctx context.Context, id int64, name string) error {
+func (s *Store) SetPreferredName(ctx context.Context, id, name string) error {
 	_, err := s.pool.Exec(ctx, `UPDATE users SET preferred_name = NULLIF($2, '') WHERE id = $1`, id, name)
 	return err
 }
 
-func (s *Store) SetExpiry(ctx context.Context, id int64, expiresAt *time.Time) (bool, error) {
+func (s *Store) SetExpiry(ctx context.Context, id string, expiresAt *time.Time) (bool, error) {
 	tag, err := s.pool.Exec(ctx, `UPDATE users SET expires_at = $2 WHERE id = $1`, id, expiresAt)
 	return tag.RowsAffected() == 1, err
 }
 
 // SetRole also grants what the new role brings and the old one didn't, and removes what only the old one brought. It leaves
 // alone what both bring, so a revoked grant stays revoked, and anything a member granted by hand.
-func (s *Store) SetRole(ctx context.Context, id int64, r role.Role) (bool, error) {
+func (s *Store) SetRole(ctx context.Context, id string, r role.Role) (bool, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return false, err
@@ -123,7 +123,7 @@ func capabilityNamesMissingFrom(others, ps []capability.Permission) []string {
 	return names
 }
 
-func (s *Store) Grants(ctx context.Context, userID int64) (grants []capability.Permission, r role.Role, expired bool, err error) {
+func (s *Store) Grants(ctx context.Context, userID string) (grants []capability.Permission, r role.Role, expired bool, err error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+accountExpired+`, users.role, g.capability, g.modifier
 		 FROM users LEFT JOIN capability_grants g ON g.user_id = users.id
@@ -148,12 +148,12 @@ type Grant struct {
 	Capability    capability.Capability `json:"capability"`
 	Modifier      capability.Modifier   `json:"modifier,omitempty" doc:"Absent for the capability itself."`
 	GrantedByKind ActorKind             `json:"grantedByKind" doc:"system: granted by the app itself rather than by a member."`
-	GrantedBy     *int64                `json:"grantedBy,omitempty" doc:"users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted."`
+	GrantedBy     *string               `json:"grantedBy,omitempty" format:"uuid" doc:"users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted."`
 	GrantedAt     time.Time             `json:"grantedAt"`
 }
 
 type User struct {
-	ID            int64      `json:"id"`
+	ID            string     `json:"id" format:"uuid"`
 	SupabaseID    string     `json:"supabaseId,omitempty"`
 	Email         *string    `json:"email,omitempty"`
 	NUID          *string    `json:"nuid,omitempty" doc:"From the portal profile. Absent until the user has one and has loaded the app."`
@@ -182,7 +182,7 @@ func scanUser(r pgx.CollectableRow) (User, error) {
 		&u.Branch, &u.Team, &u.ExpiresAt, &u.Expired, &u.CreatedAt)
 }
 
-func (s *Store) GetUser(ctx context.Context, id int64) (User, error) {
+func (s *Store) GetUser(ctx context.Context, id string) (User, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1`, id)
 	if err != nil {
 		return User{}, err
@@ -265,8 +265,8 @@ func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User,
 		return users, false, nil
 	}
 
-	ids := make([]int64, len(users))
-	index := make(map[int64]int, len(users))
+	ids := make([]string, len(users))
+	index := make(map[string]int, len(users))
 	for i, u := range users {
 		ids[i] = u.ID
 		index[u.ID] = i
@@ -280,7 +280,7 @@ func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User,
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			userID int64
+			userID string
 			g      Grant
 		)
 		if err := rows.Scan(append([]any{&userID}, grantFields(&g)...)...); err != nil {
@@ -297,7 +297,7 @@ func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
-func (s *Store) UserExists(ctx context.Context, id int64) (bool, error) {
+func (s *Store) UserExists(ctx context.Context, id string) (bool, error) {
 	var ok bool
 	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, id).Scan(&ok)
 	return ok, err
@@ -309,9 +309,9 @@ const insertGrantEvents = `INSERT INTO capability_grant_events (user_id, capabil
 const logGranted = insertGrantEvents + `SELECT user_id, capability, modifier, 'granted', granted_by_kind, granted_by FROM added`
 
 // logRevoked records the rows of a CTE named removed. The query's $4 and $5 must be the actor's kind and id.
-const logRevoked = insertGrantEvents + `SELECT user_id, capability, modifier, 'revoked', $4::text, $5::bigint FROM removed`
+const logRevoked = insertGrantEvents + `SELECT user_id, capability, modifier, 'revoked', $4::text, $5::uuid FROM removed`
 
-func (s *Store) AddGrant(ctx context.Context, userID int64, c capability.Capability, m capability.Modifier, grantedBy ChangedBy) (Grant, error) {
+func (s *Store) AddGrant(ctx context.Context, userID string, c capability.Capability, m capability.Modifier, grantedBy ChangedBy) (Grant, error) {
 	var g Grant
 	err := s.pool.QueryRow(ctx,
 		`WITH added AS (
@@ -334,7 +334,7 @@ func (s *Store) AddGrant(ctx context.Context, userID int64, c capability.Capabil
 	return g, err
 }
 
-func (s *Store) DeleteGrant(ctx context.Context, userID int64, c capability.Capability, m capability.Modifier, revokedBy ChangedBy) (bool, error) {
+func (s *Store) DeleteGrant(ctx context.Context, userID string, c capability.Capability, m capability.Modifier, revokedBy ChangedBy) (bool, error) {
 	var revoked int
 	err := s.pool.QueryRow(ctx,
 		`WITH removed AS (
@@ -351,7 +351,7 @@ func (s *Store) DeleteGrant(ctx context.Context, userID int64, c capability.Capa
 }
 
 // SetCapabilityModifiers grants c and sets its modifiers to exactly modifiers.
-func (s *Store) SetCapabilityModifiers(ctx context.Context, userID int64, c capability.Capability, modifiers []capability.Modifier, changedBy ChangedBy) error {
+func (s *Store) SetCapabilityModifiers(ctx context.Context, userID string, c capability.Capability, modifiers []capability.Modifier, changedBy ChangedBy) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -421,7 +421,7 @@ var testUsers = []struct {
 
 func (s *Store) SeedTestUsers(ctx context.Context) error {
 	for _, u := range testUsers {
-		var id int64
+		var id string
 		err := s.pool.QueryRow(ctx,
 			`INSERT INTO users (supabase_id, email, nuid, full_name, role) VALUES ($1, $2, $3, $4, $5)
 			 ON CONFLICT DO NOTHING RETURNING id`, u.supabaseID, u.email, u.nuid, u.fullName, u.role,

@@ -49,7 +49,7 @@ const EVENT_ACTION_LABELS: Record<Exclude<RequestEvent['action'], 'status'>, str
 
 export function FinanceRequestDetails() {
   const { state } = useAuth()
-  const requestId = Number(useParams().requestId)
+  const requestId = useParams().requestId!
   const location = useLocation()
   const { receiptError, openedFromPath } = (location.state ?? {}) as { receiptError?: string; openedFromPath?: string }
   const query = useQuery(getFinanceRequestOptions({ path: { requestId } }))
@@ -208,7 +208,7 @@ function RequestFacts({ request }: { request: RequestDetails }) {
   )
 }
 
-function CancelButton({ requestId }: { requestId: number }) {
+function CancelButton({ requestId }: { requestId: string }) {
   const showUpdatedRequest = useShowUpdatedRequest()
   const cancel = useMutation({
     ...cancelFinanceRequestMutation(),
@@ -230,7 +230,7 @@ function CancelButton({ requestId }: { requestId: number }) {
   )
 }
 
-function ArchiveButton({ requestId, isArchived }: { requestId: number; isArchived: boolean }) {
+function ArchiveButton({ requestId, isArchived }: { requestId: string; isArchived: boolean }) {
   const showUpdatedRequest = useShowUpdatedRequest()
   const setArchived = useMutation({
     ...setFinanceRequestArchivedMutation(),

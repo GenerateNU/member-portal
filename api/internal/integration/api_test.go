@@ -134,7 +134,7 @@ func request(t *testing.T, email, method, path, body string, wantStatus int, out
 }
 
 type member struct {
-	ID            int64       `json:"id"`
+	ID            string      `json:"id" format:"uuid"`
 	PreferredName string      `json:"preferredName"`
 	Role          string      `json:"role"`
 	Branch        string      `json:"branch"`
@@ -154,8 +154,8 @@ func signIn(t *testing.T, email string) member {
 	return m
 }
 
-func userPath(id int64, suffix string) string {
-	return fmt.Sprintf("/api/users/%d%s", id, suffix)
+func userPath(id string, suffix string) string {
+	return fmt.Sprintf("/api/users/%s%s", id, suffix)
 }
 
 func TestHealthReportsDatabase(t *testing.T) {
@@ -183,7 +183,7 @@ func TestSignInKeepsOneUserAndPreferredName(t *testing.T) {
 	request(t, email, http.MethodPut, "/api/me/preferred-name", `{"preferredName":" Ada "}`, http.StatusNoContent, nil)
 	second := signIn(t, email)
 	if second.ID != first.ID {
-		t.Errorf("second sign-in got user %d, want %d", second.ID, first.ID)
+		t.Errorf("second sign-in got user %s, want %s", second.ID, first.ID)
 	}
 	if second.PreferredName != "Ada" {
 		t.Errorf("preferredName = %q, want Ada", second.PreferredName)
@@ -209,7 +209,7 @@ func TestAnyActiveMemberCanReadMembers(t *testing.T) {
 	}
 
 	type readUser struct {
-		ID           int64
+		ID           string
 		NUID         string
 		SupabaseID   string
 		Grants       []struct{ Capability string }
@@ -223,13 +223,13 @@ func TestAnyActiveMemberCanReadMembers(t *testing.T) {
 		var page struct{ Users []readUser }
 		request(t, c.caller, http.MethodGet, "/api/users?q=zebulon", "", http.StatusOK, &page)
 		if len(page.Users) != 1 {
-			t.Fatalf("%s listed %+v, want only user %d", c.caller, page.Users, targetID)
+			t.Fatalf("%s listed %+v, want only user %s", c.caller, page.Users, targetID)
 		}
 		var profile readUser
 		request(t, c.caller, http.MethodGet, userPath(targetID, ""), "", http.StatusOK, &profile)
 		for _, u := range []readUser{page.Users[0], profile} {
 			if u.ID != targetID || u.NUID != c.wantNUID || (u.SupabaseID != "") != c.wantSupabaseID || len(u.Grants) != c.wantGrants {
-				t.Errorf("%s read %+v, want user %d with NUID %q, a Supabase ID = %t and %d grants",
+				t.Errorf("%s read %+v, want user %s with NUID %q, a Supabase ID = %t and %d grants",
 					c.caller, u, targetID, c.wantNUID, c.wantSupabaseID, c.wantGrants)
 			}
 		}
@@ -393,7 +393,7 @@ func TestSetRole(t *testing.T) {
 	if role := signIn(t, email).Role; role != "director" {
 		t.Errorf("role = %q, want director", role)
 	}
-	request(t, adminEmail, http.MethodPut, userPath(999999, "/role"), `{"role":"director"}`, http.StatusNotFound, nil)
+	request(t, adminEmail, http.MethodPut, userPath("00000000-0000-0000-0000-000000999999", "/role"), `{"role":"director"}`, http.StatusNotFound, nil)
 }
 
 func TestSetBranch(t *testing.T) {
@@ -409,7 +409,7 @@ func TestSetBranch(t *testing.T) {
 	if branch := signIn(t, email).Branch; branch != "" {
 		t.Errorf("branch after clearing = %q, want none", branch)
 	}
-	request(t, adminEmail, http.MethodPut, userPath(999999, "/branch"), `{"branch":"software"}`, http.StatusNotFound, nil)
+	request(t, adminEmail, http.MethodPut, userPath("00000000-0000-0000-0000-000000999999", "/branch"), `{"branch":"software"}`, http.StatusNotFound, nil)
 }
 
 func TestAnyoneSignedInCanListBranches(t *testing.T) {
@@ -499,10 +499,10 @@ func TestSetTeam(t *testing.T) {
 			t.Errorf("team after changing branch to %s = %+v, want none", body, got)
 		}
 	}
-	request(t, adminEmail, http.MethodPut, userPath(999999, "/team"), setTeamBody(team), http.StatusNotFound, nil)
+	request(t, adminEmail, http.MethodPut, userPath("00000000-0000-0000-0000-000000999999", "/team"), setTeamBody(team), http.StatusNotFound, nil)
 }
 
-func setRoleAndBranch(t *testing.T, id int64, role, branch string) {
+func setRoleAndBranch(t *testing.T, id string, role, branch string) {
 	t.Helper()
 	request(t, adminEmail, http.MethodPut, userPath(id, "/role"), fmt.Sprintf(`{"role":%q}`, role), http.StatusOK, nil)
 	body := "{}"
@@ -803,7 +803,71 @@ func TestMemberSearchToleratesTypos(t *testing.T) {
 		var page struct{ Users []member }
 		request(t, adminEmail, http.MethodGet, "/api/users?q="+query, "", http.StatusOK, &page)
 		if len(page.Users) != 1 || page.Users[0].ID != id {
-			t.Errorf("search %q = %+v, want only user %d", query, page.Users, id)
+			t.Errorf("search %q = %+v, want only user %s", query, page.Users, id)
+		}
+	}
+}
+
+func TestCapabilityHistoryIsPagedNewestFirst(t *testing.T) {
+	id := signIn(t, "history-paging@generatenu.test").ID
+	for range 2 {
+		request(t, adminEmail, http.MethodPut, userPath(id, "/capabilities/finance_dashboard"), `{"modifiers":[]}`, http.StatusOK, nil)
+		request(t, adminEmail, http.MethodPut, userPath(id, "/capabilities/finance_dashboard"), `{"modifiers":["manage_claims"]}`, http.StatusOK, nil)
+	}
+	var modifiersAndActions []string
+	for before := ""; ; {
+		var page struct {
+			Events     []struct{ Modifier, Action string }
+			NextBefore *int64
+		}
+		request(t, adminEmail, http.MethodGet, userPath(id, "/capability-history?limit=1"+before), "", http.StatusOK, &page)
+		for _, e := range page.Events {
+			modifiersAndActions = append(modifiersAndActions, e.Modifier+" "+e.Action)
+		}
+		if page.NextBefore == nil {
+			break
+		}
+		before = fmt.Sprintf("&before=%d", *page.NextBefore)
+	}
+	want := []string{"manage_claims granted", "manage_claims revoked", "manage_claims granted", " granted"}
+	if !slices.Equal(modifiersAndActions, want) {
+		t.Errorf("history = %q, want %q", modifiersAndActions, want)
+	}
+}
+
+func TestNobodyCanChangeTheirOwnExpiry(t *testing.T) {
+	email := "own-expiry@generatenu.test"
+	id := signIn(t, email).ID
+	request(t, adminEmail, http.MethodPut, userPath(id, "/capabilities/edit_account_expiry"), `{"modifiers":[]}`, http.StatusOK, nil)
+	for _, ownID := range []string{id, strings.ToUpper(id), strings.ReplaceAll(id, "-", "")} {
+		request(t, email, http.MethodPut, userPath(ownID, "/expiry"), `{"expiresAt":"2099-01-01T00:00:00Z"}`, http.StatusForbidden, nil)
+	}
+}
+
+func TestMalformedIDsAreRefused(t *testing.T) {
+	finance := signInFinanceReviewer(t)
+	id := signIn(t, "malformed-ids@generatenu.test").ID
+	b := createBudget(t, "TEST-MALFORMED-IDS")
+	var order financeRequest
+	request(t, adminEmail, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com"), http.StatusCreated, &order)
+	for _, malformedID := range []string{"12", "not-a-uuid", "urn:uuid:" + id} {
+		setTeam := fmt.Sprintf(`{"teamId":%q}`, malformedID)
+		reviewOrder := fmt.Sprintf(`{"status":"approved","finalCents":null,"lastSeenEventId":%q}`, malformedID)
+		for _, c := range []struct{ caller, method, path, body string }{
+			{adminEmail, http.MethodGet, userPath(malformedID, ""), ""},
+			{adminEmail, http.MethodPut, userPath(id, "/team"), setTeam},
+			{finance, http.MethodPut, "/api/finance/budgets/" + malformedID, `{"code":"TEST-MALFORMED-IDS","branchId":null,"teamName":null,"minimumRole":"member","lineItem":"Materials","indexCode":"390255","active":true,"allocatedCents":null}`},
+			{finance, http.MethodGet, requestPath(malformedID, ""), ""},
+			{finance, http.MethodPut, requestPath(malformedID, "/archived"), `{"archived":true}`},
+			{finance, http.MethodPut, requestPath(order.ID, "/status"), reviewOrder},
+			{finance, http.MethodGet, requestPath(malformedID, "/receipts/"+id), ""},
+			{finance, http.MethodGet, requestPath(order.ID, "/receipts/"+malformedID), ""},
+			{finance, http.MethodPost, "/api/finance/orders", orderBody(malformedID, "https://example.com")},
+			{finance, http.MethodPut, "/api/finance/orders/" + malformedID, orderBody(b.ID, "https://example.com")},
+			{finance, http.MethodPost, "/api/finance/reimbursements", reimbursementBody(malformedID, "2026-01-02")},
+			{finance, http.MethodPut, "/api/finance/reimbursements/" + malformedID, reimbursementBody(b.ID, "2026-01-02")},
+		} {
+			request(t, c.caller, c.method, c.path, c.body, http.StatusUnprocessableEntity, nil)
 		}
 	}
 }

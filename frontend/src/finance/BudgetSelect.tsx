@@ -17,7 +17,7 @@ export function BudgetSelect({
       placeholder="Choose a budget"
       required
       options={budgets.map((b) => ({
-        value: String(b.id),
+        value: b.id,
         label: budgetLabel(b),
         group: b.branch,
       }))}

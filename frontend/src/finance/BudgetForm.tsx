@@ -23,7 +23,7 @@ const BUDGET_TEXT_FIELDS = [
   { name: 'indexCode', label: 'Index code', maxLength: 40 },
 ] as const
 
-export type SavedBudget = { id: number; branchId: string | null }
+export type SavedBudget = { id: string; branchId: string | null }
 
 type Props = { budget?: Budget; onSaved: (saved: SavedBudget) => void; onClose: () => void }
 

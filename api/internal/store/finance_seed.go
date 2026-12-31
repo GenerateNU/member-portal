@@ -19,7 +19,7 @@ func (s *Store) seedTestFinanceRequests(ctx context.Context) error {
 	); err != nil {
 		return err
 	}
-	var requesterID, materialsBudgetID, moraleBudgetID int64
+	var requesterID, materialsBudgetID, moraleBudgetID string
 	if err := s.pool.QueryRow(ctx,
 		`SELECT (SELECT id FROM users WHERE email = 'ada@generatenu.test'),
 			(SELECT id FROM finance_budgets WHERE code = 'HW-CD-01'),

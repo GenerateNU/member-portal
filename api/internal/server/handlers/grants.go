@@ -88,7 +88,7 @@ func (h *handlers) listCapabilityHistory(ctx context.Context, in *CapabilityHist
 		page.Events = []store.CapabilityGrantEvent{}
 	}
 	if more {
-		page.NextBefore = &events[len(events)-1].ID
+		page.NextBefore = &events[len(events)-1].SequenceNumber
 	}
 	return &CapabilityHistoryOutput{Body: page}, nil
 }

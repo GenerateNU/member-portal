@@ -17,7 +17,7 @@ import { Page } from '../ui/Page'
 const cellClassName = 'border border-ink px-3 py-2 text-left'
 
 export function Voucher() {
-  const requestId = Number(useParams().requestId)
+  const requestId = useParams().requestId!
   const location = useLocation()
   const [today] = useState(() => new Date().toLocaleDateString())
   const query = useQuery(getFinanceRequestOptions({ path: { requestId } }))

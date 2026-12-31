@@ -18,7 +18,7 @@ const (
 )
 
 type ListFinanceRequestsParams struct {
-	RequesterID int64
+	RequesterID *string
 	Kind        finance.Kind
 	Statuses    []finance.Status
 	Branch      string
@@ -32,7 +32,7 @@ const (
 	searchedRequestText = `concat_ws(' ', r.description, r.vendor, b.code, ` + budgetTeamLabel + `,
 		users.preferred_name, users.full_name, users.email)`
 
-	matchesRequester = `($1 = 0 OR r.requester_id = $1)`
+	matchesRequester = `($1::uuid IS NULL OR r.requester_id = $1)`
 	matchesKind      = `($2 = '' OR r.kind = $2)`
 	matchesStatuses  = `(cardinality($3::text[]) = 0 OR r.status = ANY($3))`
 	matchesBranch    = `($4 = '' OR ` + budgetBranchLabel + ` = $4)`
@@ -65,8 +65,8 @@ func (s *Store) ListFinanceRequests(ctx context.Context, p ListFinanceRequestsPa
 	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+financeRequestColumns+` FROM `+financeRequestsMatchingFilters+`
-			AND ($7 = 0 OR r.id < $7)
-		 ORDER BY r.id DESC LIMIT $8`,
+			AND ($7 = 0 OR r.sequence_number < $7)
+		 ORDER BY r.sequence_number DESC LIMIT $8`,
 		append(p.filterArgs(), p.Before, limit)...)
 	if err != nil {
 		return nil, false, err

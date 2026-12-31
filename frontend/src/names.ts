@@ -4,6 +4,6 @@ export function currentUserDisplayName(user: CurrentUser) {
   return user.preferredName || user.profile?.full_name || user.email
 }
 
-export function memberDisplayName(user: { preferredName?: string; fullName?: string; email?: string; id: number }) {
+export function memberDisplayName(user: { preferredName?: string; fullName?: string; email?: string; id: string }) {
   return user.preferredName || user.fullName || user.email || `User ${user.id}`
 }

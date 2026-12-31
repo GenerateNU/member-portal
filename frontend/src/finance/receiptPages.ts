@@ -3,7 +3,7 @@ import { fetchReceiptFile } from './receiptFiles'
 
 const PDF_PAGE_WIDTH_PIXELS = 1600
 
-export async function fetchReceiptPages(requestId: number, receipt: Receipt): Promise<string[]> {
+export async function fetchReceiptPages(requestId: string, receipt: Receipt): Promise<string[]> {
   const file = await fetchReceiptFile(requestId, receipt.id)
   return receipt.contentType === 'application/pdf' ? imagesFromPdf(file) : [await dataUrlFromBlob(file)]
 }

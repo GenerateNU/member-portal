@@ -22,7 +22,7 @@ const (
 )
 
 type BudgetCharger struct {
-	MemberID           int64
+	MemberID           string
 	CanChargeAnyBudget bool
 }
 
@@ -43,7 +43,7 @@ func chargeableBudgetCondition(memberID, canChargeAnyBudget, rankedRoles string)
 }
 
 type BudgetName struct {
-	ID       int64  `json:"id"`
+	ID       string `json:"id" format:"uuid"`
 	Code     string `json:"code"`
 	Branch   string `json:"branch" doc:"The branch's name, or All branches."`
 	Team     string `json:"team" doc:"The team's name, or who can charge it when it has no team, such as Chiefs."`
@@ -62,7 +62,7 @@ type BudgetFields struct {
 }
 
 type Budget struct {
-	ID int64 `json:"id"`
+	ID string `json:"id" format:"uuid"`
 	BudgetFields
 	Branch         string `json:"branch" doc:"The branch's name, or All branches."`
 	Team           string `json:"team" doc:"The team's name, or who can charge it when it has no team, such as Chiefs."`
@@ -102,7 +102,7 @@ func (s *Store) ListBudgets(ctx context.Context) ([]Budget, error) {
 	})
 }
 
-func (s *Store) CreateBudget(ctx context.Context, f BudgetFields) (id int64, err error) {
+func (s *Store) CreateBudget(ctx context.Context, f BudgetFields) (id string, err error) {
 	err = s.pool.QueryRow(ctx,
 		`INSERT INTO finance_budgets (code, branch_id, team_name, minimum_role, line_item, index_code, active, allocated_cents)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
@@ -110,7 +110,7 @@ func (s *Store) CreateBudget(ctx context.Context, f BudgetFields) (id int64, err
 	return id, budgetSaveError(err)
 }
 
-func (s *Store) UpdateBudget(ctx context.Context, id int64, f BudgetFields) (bool, error) {
+func (s *Store) UpdateBudget(ctx context.Context, id string, f BudgetFields) (bool, error) {
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE finance_budgets SET code = $2, branch_id = $3, team_name = $4, minimum_role = $5, line_item = $6,
 			index_code = $7, active = $8, allocated_cents = $9 WHERE id = $1`,

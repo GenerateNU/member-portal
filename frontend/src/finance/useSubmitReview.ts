@@ -31,7 +31,7 @@ export function useSubmitReview(request: FinanceRequestDetails) {
     pendingStatus: review.isPending ? review.variables.body.status : undefined,
     error: review.error,
     clearError: review.reset,
-    hasUncheckedChanges: !review.isPending && latestEventId(request) > lastCheckedEventId,
+    hasUncheckedChanges: !review.isPending && latestEventId(request) !== lastCheckedEventId,
     markChangesChecked: () => {
       setLastCheckedEventId(latestEventId(request))
       review.reset()

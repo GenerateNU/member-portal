@@ -50,7 +50,7 @@ func (h *handlers) listFinanceRequests(ctx context.Context, in *ListFinanceReque
 		params.Kind = finance.Order
 	default:
 		me, _ := auth.UserFromContext(ctx)
-		params.RequesterID = me.ID
+		params.RequesterID = &me.ID
 	}
 	requests, more, err := h.deps.Store.ListFinanceRequests(ctx, params)
 	if err != nil {
@@ -58,7 +58,7 @@ func (h *handlers) listFinanceRequests(ctx context.Context, in *ListFinanceReque
 	}
 	page := FinanceRequestsPage{Requests: requests}
 	if more {
-		page.NextBefore = &requests[len(requests)-1].ID
+		page.NextBefore = &requests[len(requests)-1].SequenceNumber
 	}
 	return &FinanceRequestsOutput{Body: page}, nil
 }

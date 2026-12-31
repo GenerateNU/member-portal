@@ -103,7 +103,7 @@ func (h *handlers) createTeam(ctx context.Context, in *CreateTeamInput) (*TeamOu
 type SetTeamInput struct {
 	UserIDInput
 	Body struct {
-		TeamID *string `json:"teamId,omitempty" format:"uuid" doc:"Leave out to remove them from their team."`
+		TeamID *string `json:"teamId,omitempty" format:"uuid" maxLength:"36" doc:"Leave out to remove them from their team."`
 	}
 }
 

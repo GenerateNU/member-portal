@@ -33,14 +33,13 @@ import { fadeInClassName, textLinkClassName } from '../ui/sharedClassNames'
 
 export function MemberProfile() {
   const { state } = useAuth()
-  const userId = Number(useParams().userId)
-  const valid = Number.isSafeInteger(userId) && userId > 0
-  const query = useQuery({ ...getUserOptions({ path: { userId } }), enabled: valid })
+  const userId = useParams().userId!
+  const query = useQuery(getUserOptions({ path: { userId } }))
 
   if (state.status !== 'signed-in') return null
   const me = state.user
-  if (!valid) return <Navigate to="/members" replace />
   if (userId === me.id) return <Navigate to="/profile" replace />
+  if (query.error?.status === 422) return <Navigate to="/members" replace />
 
   if (query.isPending) return <MemberProfileSkeleton />
   if (query.isError) {

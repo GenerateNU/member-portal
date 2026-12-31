@@ -46,7 +46,7 @@ func (s *Store) CreateTeam(ctx context.Context, name string, branchID string, se
 }
 
 // SetTeam puts the user on a team of their branch, or on none when teamID is nil.
-func (s *Store) SetTeam(ctx context.Context, userID int64, teamID *string) (bool, error) {
+func (s *Store) SetTeam(ctx context.Context, userID string, teamID *string) (bool, error) {
 	tag, err := s.pool.Exec(ctx, `UPDATE users SET team_id = $2 WHERE id = $1`, userID, teamID)
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && (pgErr.ConstraintName == "users_team_in_branch" || pgErr.ConstraintName == "users_team_needs_branch") {
 		return false, ErrTeamNotInBranch

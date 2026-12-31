@@ -67,7 +67,7 @@ func (h *handlers) registerFinanceReceipts(api huma.API) {
 }
 
 type UploadReceiptInput struct {
-	RequestID int64 `path:"requestId" minimum:"1"`
+	RequestID string `path:"requestId" format:"uuid" maxLength:"36"`
 	RawBody   huma.MultipartFormFiles[struct {
 		File huma.FormFile `form:"file" contentType:"image/jpeg,image/png,image/webp,application/pdf" required:"true"`
 	}]
@@ -125,12 +125,12 @@ func (h *handlers) uploadReceipt(ctx context.Context, in *UploadReceiptInput) (*
 
 var errReceiptFilesNotSetUp = huma.Error503ServiceUnavailable("receipt storage isn't set up yet")
 
-func receiptFilesError(action string, requestID int64, err error) error {
+func receiptFilesError(action, requestID string, err error) error {
 	slog.Error(action, "request", requestID, "err", err)
 	return huma.Error502BadGateway("Google Drive didn't respond as expected. Try again in a moment")
 }
 
-func (h *handlers) receiptsFolder(ctx context.Context, requestID int64) (folderID string, err error) {
+func (h *handlers) receiptsFolder(ctx context.Context, requestID string) (folderID string, err error) {
 	request, err := h.deps.Store.GetFinanceRequest(ctx, requestID)
 	if err != nil {
 		return "", financeRequestError(err)
@@ -150,7 +150,7 @@ func (h *handlers) receiptsFolder(ctx context.Context, requestID int64) (folderI
 	return kept, err
 }
 
-func (h *handlers) trashReceiptFile(ctx context.Context, requestID int64, fileOrFolderID string) {
+func (h *handlers) trashReceiptFile(ctx context.Context, requestID, fileOrFolderID string) {
 	if err := h.deps.ReceiptFiles.Trash(context.WithoutCancel(ctx), fileOrFolderID); err != nil {
 		slog.Error("trashing receipt file", "request", requestID, "file", fileOrFolderID, "err", err)
 	}
@@ -180,8 +180,8 @@ func receiptFilename(uploaded string) string {
 }
 
 type ReceiptInput struct {
-	RequestID int64 `path:"requestId" minimum:"1"`
-	ReceiptID int64 `path:"receiptId" minimum:"1"`
+	RequestID string `path:"requestId" format:"uuid" maxLength:"36"`
+	ReceiptID string `path:"receiptId" format:"uuid" maxLength:"36"`
 }
 
 func (h *handlers) downloadReceipt(ctx context.Context, in *ReceiptInput) (*FileOutput, error) {
@@ -204,7 +204,7 @@ func (h *handlers) downloadReceipt(ctx context.Context, in *ReceiptInput) (*File
 	}
 	return &FileOutput{
 		ContentType:        contentType,
-		ContentDisposition: fmt.Sprintf(`inline; filename="receipt-%d"`, in.ReceiptID),
+		ContentDisposition: fmt.Sprintf(`inline; filename="receipt-%s"`, in.ReceiptID),
 		ContentTypeOptions: "nosniff",
 		CacheControl:       "private, no-store",
 		Body:               content,

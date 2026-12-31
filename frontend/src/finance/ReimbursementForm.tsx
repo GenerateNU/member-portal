@@ -40,13 +40,13 @@ export function ReimbursementForm({
   const [preApproved, setPreApproved] = useState(reimbursement?.preApproved ?? false)
 
   const totalCents = centsFromDollars(total) ?? 0
-  const isMorale = budgets.find((b) => String(b.id) === budgetId)?.lineItem === 'Morale'
+  const isMorale = budgets.find((b) => b.id === budgetId)?.lineItem === 'Morale'
   const asksForPreApproval = totalCents > PRE_APPROVAL_OVER_CENTS && !isMorale
 
   function submit(e: FormEvent) {
     e.preventDefault()
     onSubmit({
-      budgetId: Number(budgetId),
+      budgetId,
       description: description.trim(),
       totalCents,
       purchasedOn,

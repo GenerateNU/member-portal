@@ -8,5 +8,5 @@ export function rememberBudget(budgetId: string) {
 
 export function rememberedBudget(budgets: BudgetName[]) {
   const id = localStorage.getItem(LAST_BUDGET_KEY)
-  return budgets.some((b) => String(b.id) === id) ? id! : ''
+  return budgets.some((b) => b.id === id) ? id! : ''
 }

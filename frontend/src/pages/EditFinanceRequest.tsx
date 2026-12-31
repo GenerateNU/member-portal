@@ -20,7 +20,7 @@ import { useAuth } from '../useAuth'
 
 export function EditFinanceRequest() {
   const { state } = useAuth()
-  const requestId = Number(useParams().requestId)
+  const requestId = useParams().requestId!
   const location = useLocation()
   const { data: request, error } = useQuery(getFinanceRequestOptions({ path: { requestId } }))
   if (state.status !== 'signed-in') return null
