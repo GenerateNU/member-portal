@@ -18,7 +18,8 @@ import { Button } from './ui/Button'
 import { ErrorMessage } from './ui/ErrorMessage'
 import { Input } from './ui/FormControls'
 import { closeModal } from './ui/closeModal'
-import { Modal } from './ui/Modal'
+import { ConfirmModal } from './ui/ConfirmModal'
+import { dangerHoverClassName } from './ui/sharedClassNames'
 import { useToast } from './useToast'
 
 const membershipFieldClassName = 'flex max-w-md flex-col gap-2'
@@ -97,8 +98,6 @@ export function BranchSelect({
   )
 }
 
-const riskyButtonClassName = 'not-disabled:hover:border-error not-disabled:hover:bg-error'
-
 const EARLIEST_EXPIRY_DATE = '2000-01-01'
 const LATEST_EXPIRY_DATE = '9999-12-31'
 
@@ -167,7 +166,7 @@ export function AccountExpiryEditor({ user }: { user: User }) {
         {user.expiresAt && (
           <Button
             variant="secondary"
-            className={riskyButtonClassName}
+            className={dangerHoverClassName}
             aria-haspopup="dialog"
             disabled={setExpiry.isPending}
             onClick={() => confirm(null)}
@@ -178,40 +177,26 @@ export function AccountExpiryEditor({ user }: { user: User }) {
       </form>
       {!confirming && <ErrorMessage role="alert" error={setExpiry.error} />}
       {confirming && (
-        <Modal
+        <ConfirmModal
           ref={modal}
           title={
             confirming.expiresAt
               ? `Expire ${memberDisplayName(user)}’s account?`
               : `Stop ${memberDisplayName(user)}’s account from expiring?`
           }
-          locked={setExpiry.isPending}
+          confirmLabel={confirming.expiresAt ? 'Expire account' : 'Never expire'}
+          busy={setExpiry.isPending}
+          error={setExpiry.error}
+          onConfirm={() => save(confirming.expiresAt)}
           onClose={() => {
             setConfirming(null)
             if (setExpiry.isError) setExpiry.reset()
           }}
         >
-          <div className="mt-4 flex flex-col gap-4">
-            <p>
-              {confirming.expiresAt
-                ? 'The date you chose isn’t in the future, so they will lose all their access now.'
-                : 'They will have access until someone sets a new expiry date.'}
-            </p>
-            <ErrorMessage role="alert" error={setExpiry.error} />
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" disabled={setExpiry.isPending} onClick={() => void closeModal(modal.current)}>
-                Cancel
-              </Button>
-              <Button
-                className={riskyButtonClassName}
-                busy={setExpiry.isPending}
-                onClick={() => save(confirming.expiresAt)}
-              >
-                {confirming.expiresAt ? 'Expire account' : 'Never expire'}
-              </Button>
-            </div>
-          </div>
-        </Modal>
+          {confirming.expiresAt
+            ? 'The date you chose isn’t in the future, so they will lose all their access now.'
+            : 'They will have access until someone sets a new expiry date.'}
+        </ConfirmModal>
       )}
     </div>
   )
