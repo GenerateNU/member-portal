@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -114,21 +115,36 @@ func TestEnsureUserKeepsEmailCurrent(t *testing.T) {
 	}
 }
 
-func TestSimultaneousFirstSignInsCreateOneUser(t *testing.T) {
-	const email = "simultaneous@generatenu.test"
-	var signIns sync.WaitGroup
-	for range 12 {
-		signIns.Go(func() {
-			// One that loses the race can fail on the email's unique constraint, which ON CONFLICT (supabase_id) doesn't cover.
-			if _, err := dataStore.EnsureUser(context.Background(), supabaseIDForEmail(email), email); err != nil && !strings.Contains(err.Error(), "users_email_key") {
-				t.Error(err)
-			}
-		})
+func TestSimultaneousFirstSignInsAllGetTheSameUser(t *testing.T) {
+	for attempt := range 20 {
+		email := fmt.Sprintf("simultaneous-%d@generatenu.test", attempt)
+		ids := make([]string, 12)
+		var signIns sync.WaitGroup
+		for i := range ids {
+			signIns.Go(func() {
+				id, err := dataStore.EnsureUser(context.Background(), supabaseIDForEmail(email), email)
+				if err != nil {
+					t.Error(err)
+				}
+				ids[i] = id
+			})
+		}
+		signIns.Wait()
+		if distinct := slices.Compact(ids); len(distinct) != 1 || distinct[0] == "" {
+			t.Errorf("sign-ins returned IDs %q, want one", distinct)
+		}
 	}
-	signIns.Wait()
-	id := addMember(t, email)
-	if count := countRows(t, `users WHERE email = $1 AND id = $2`, email, id); count != 1 {
-		t.Errorf("%d users, want 1", count)
+}
+
+func TestAnotherUsersEmailIsStillRefused(t *testing.T) {
+	const email = "email-owner@generatenu.test"
+	addMember(t, email)
+	supabaseID := supabaseIDForEmail("not-the-email-owner")
+	if id, err := dataStore.EnsureUser(t.Context(), supabaseID, email); err == nil || id != "" {
+		t.Errorf("EnsureUser with another user's email = %q, %v, want an error", id, err)
+	}
+	if count := countRows(t, `users WHERE supabase_id = $1`, supabaseID); count != 0 {
+		t.Errorf("%d users created, want none", count)
 	}
 }
 

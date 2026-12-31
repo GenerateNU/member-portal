@@ -29,6 +29,16 @@ func (s *Store) EnsureUser(ctx context.Context, supabaseID, email string) (strin
 			Columns:   []clause.Column{{Name: "supabase_id"}},
 			DoUpdates: clause.AssignmentColumns([]string{"email"}),
 		}).Create(&user).Error
+		// A simultaneous first sign-in can break the email's unique constraint, which ON CONFLICT (supabase_id) doesn't cover.
+		if isUniqueViolation(err) {
+			var existing User
+			if s.db.WithContext(ctx).Select("id").Take(&existing, "supabase_id = ?", supabaseID).Error == nil {
+				return existing.ID, nil
+			}
+		}
+		if err != nil {
+			return "", err
+		}
 	case err != nil:
 		return "", err
 	case email != "" && (user.Email == nil || *user.Email != email):
