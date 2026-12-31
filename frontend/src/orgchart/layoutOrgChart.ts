@@ -31,6 +31,7 @@ export function layoutOrgChart(root: OrgChartNode, collapsedIds: ReadonlySet<str
   const isExpanded = (node: OrgChartNode) => !collapsedIds.has(node.id)
   const shownChildren = (node: OrgChartNode) => (isExpanded(node) ? node.children : [])
 
+  // Wide enough for the card and everything showing below it.
   function widthOf(node: OrgChartNode): number {
     const children = shownChildren(node)
     const childrenWidth = children.reduce((total, child) => total + widthOf(child), 0)
@@ -44,6 +45,7 @@ export function layoutOrgChart(root: OrgChartNode, collapsedIds: ReadonlySet<str
     const height = cardHeight(node, collapsible)
     cards.push({ node, x, y: 0, height, collapsible, expanded: isExpanded(node) })
 
+    // Lay the children out side by side, each in the space its own part of the chart needs.
     let childLeft = left
     for (const child of shownChildren(node)) {
       place(child, childLeft)
@@ -52,11 +54,12 @@ export function layoutOrgChart(root: OrgChartNode, collapsedIds: ReadonlySet<str
   }
   place(root, 0)
 
-  // One row per level that has a card showing.
+  // One row per level that has a card showing, as tall as its tallest card.
   const rows = new Map<number, { top: number; nextTop: number }>()
   let top = 0
   for (const level of [...new Set(cards.map((card) => card.node.level))].toSorted()) {
     const tallest = Math.max(...cards.filter((card) => card.node.level === level).map((card) => card.height))
+    // The gap below the top card also fits a turn for each branch's line.
     const gap = level === 0 ? BRANCH_LINE_MARGIN * 2 + BRANCH_LINE_SPACING * (root.children.length - 1) : LEVEL_GAP
     const nextTop = top + tallest + gap
     rows.set(level, { top, nextTop })
@@ -64,6 +67,7 @@ export function layoutOrgChart(root: OrgChartNode, collapsedIds: ReadonlySet<str
   }
   for (const card of cards) card.y = rows.get(card.node.level)!.top
 
+  // Draw a line from each card to each of its children: down, across, then down.
   const placed = new Map(cards.map((card) => [card.node, card]))
   for (const { node, x, y, height } of cards) {
     const bottom = y + height
@@ -72,8 +76,10 @@ export function layoutOrgChart(root: OrgChartNode, collapsedIds: ReadonlySet<str
       const childCard = placed.get(child)!
       const childCenter = childCard.x + CARD_WIDTH / 2
       let startX = x + CARD_WIDTH / 2
+      // Turn just above the next row, so that lines from cards of different heights line up.
       let turnY = rows.get(node.level)!.nextTop - LEVEL_GAP / 2
       if (node === root) {
+        // Spread where the lines start around the card's center.
         startX += (i - (children.length - 1) / 2) * BRANCH_LINE_SPACING
         // The outermost lines turn first, so that none crosses another.
         const turnOrder = childCenter < startX ? i : children.length - 1 - i
@@ -92,6 +98,7 @@ export function layoutOrgChart(root: OrgChartNode, collapsedIds: ReadonlySet<str
 }
 
 function cardHeight({ people, emptyText }: OrgChartNode, hasToggle: boolean) {
+  // The text for an empty position takes up one row.
   const rows = people.length || (emptyText ? 1 : 0)
   return CARD_BORDERS_HEIGHT + CARD_HEADER_HEIGHT + rows * CARD_ROW_HEIGHT + (hasToggle ? CARD_TOGGLE_HEIGHT : 0)
 }
