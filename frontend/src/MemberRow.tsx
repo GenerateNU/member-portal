@@ -2,27 +2,31 @@ import type { LinkProps } from 'react-router'
 import { twMerge } from 'tailwind-merge'
 import type { User } from './api/client'
 import { Avatar } from './Avatar'
+import { formatDate } from './dates'
 import { MemberLink } from './MemberLink'
 import { memberDisplayName } from './names'
 import { ROLE_LABELS } from './roles'
+import { Chip } from './ui/Chip'
 
-/** A member's avatar and name, linking to their profile. Any children go at the end of the row. */
+/** A member's avatar and name, linking to their profile. */
 export function MemberRow({
   user,
   isMe,
   avatarSize,
   showRole,
   showEmail,
+  showExpiry,
   className,
-  children,
   ...props
-}: Omit<LinkProps, 'to'> & {
+}: Omit<LinkProps, 'to' | 'children'> & {
   user: User
   isMe: boolean
   avatarSize: number
   showRole?: boolean
   /** Has no effect when the email already stands in for a missing name. */
   showEmail?: boolean
+  /** Has no effect when the account never expires. */
+  showExpiry?: boolean
 }) {
   const name = memberDisplayName(user)
   const labels = [showRole && ROLE_LABELS[user.role], showEmail && user.email !== name && user.email].filter(Boolean)
@@ -41,7 +45,13 @@ export function MemberRow({
         </span>
         {labels.length > 0 && <span className="text-sm/[1.3] text-gray-500">{labels.join(' · ')}</span>}
       </span>
-      {children}
+      {showExpiry &&
+        user.expiresAt &&
+        (user.expired ? (
+          <Chip tone="highlight">Expired</Chip>
+        ) : (
+          <Chip title="When this account stops holding capabilities">Expires {formatDate(user.expiresAt)}</Chip>
+        ))}
     </MemberLink>
   )
 }

@@ -2,7 +2,6 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { listUsers, listUsersInfiniteQueryKey } from '../api/client'
 import { useAuth } from '../useAuth'
-import { formatDate } from '../dates'
 import { useDebounced } from '../hooks/useDebounced'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import { MemberRow } from '../MemberRow'
@@ -10,7 +9,6 @@ import { Select } from '../Select'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
-import { Chip } from '../ui/Chip'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { PageHeading } from '../ui/Heading'
 import { Page } from '../ui/Page'
@@ -112,20 +110,9 @@ export function Members() {
                     avatarSize={36}
                     showRole
                     showEmail
+                    showExpiry
                     className={memberRowClassName}
-                  >
-                    {u.expiresAt && (
-                      <span className="flex flex-wrap justify-end gap-1.5">
-                        {u.expired ? (
-                          <Chip tone="highlight">Expired</Chip>
-                        ) : (
-                          <Chip title="When this account stops holding capabilities">
-                            Expires {formatDate(u.expiresAt)}
-                          </Chip>
-                        )}
-                      </span>
-                    )}
-                  </MemberRow>
+                  />
                 </li>
               ))}
             </ul>
