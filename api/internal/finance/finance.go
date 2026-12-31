@@ -1,6 +1,7 @@
 package finance
 
 import (
+	"slices"
 	"time"
 	_ "time/tzdata"
 
@@ -48,6 +49,8 @@ func (Status) Schema(huma.Registry) *huma.Schema {
 	}
 	return s
 }
+
+func (s Status) AwaitingReview() bool { return slices.Contains(AwaitingReviewStatuses, s) }
 
 func (k Kind) InitialStatus() Status {
 	if k == Order {

@@ -68,3 +68,16 @@ func (h *handlers) createOrder(ctx context.Context, in *struct{ Body OrderFields
 	}
 	return h.createFinanceRequest(ctx, finance.Order, fields)
 }
+
+type EditOrderInput struct {
+	RequestID int64 `path:"requestId" minimum:"1"`
+	Body      OrderFields
+}
+
+func (h *handlers) editOrder(ctx context.Context, in *EditOrderInput) (*FinanceRequestOutput, error) {
+	fields, err := in.Body.validated()
+	if err != nil {
+		return nil, err
+	}
+	return h.editFinanceRequest(ctx, in.RequestID, finance.Order, fields)
+}

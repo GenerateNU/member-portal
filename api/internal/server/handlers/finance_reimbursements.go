@@ -52,6 +52,19 @@ func (h *handlers) createReimbursement(ctx context.Context, in *struct{ Body Rei
 	return h.createFinanceRequest(ctx, finance.Reimbursement, fields)
 }
 
+type EditReimbursementInput struct {
+	RequestID int64 `path:"requestId" minimum:"1"`
+	Body      ReimbursementFields
+}
+
+func (h *handlers) editReimbursement(ctx context.Context, in *EditReimbursementInput) (*FinanceRequestOutput, error) {
+	fields, err := in.Body.validated()
+	if err != nil {
+		return nil, err
+	}
+	return h.editFinanceRequest(ctx, in.RequestID, finance.Reimbursement, fields)
+}
+
 func (h *handlers) requireVoucherProfile(ctx context.Context) error {
 	me, _ := auth.UserFromContext(ctx)
 	user, err := h.userByID(ctx, me.ID)

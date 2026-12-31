@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 )
 
 type financeRequest struct {
 	ID             int64
+	Kind           string
 	Status         string
 	RequestedCents int64
 	FinalCents     *int64
@@ -82,6 +84,59 @@ func requestPath(id int64, suffix string) string {
 	return fmt.Sprintf("/api/finance/requests/%d%s", id, suffix)
 }
 
+func TestRequesterEditsAwaitingRequest(t *testing.T) {
+	const email, other = "edit@generatenu.test", "edit-other@generatenu.test"
+	signInWithProfile(t, email, "001234569")
+	signIn(t, other)
+	finance := signInFinanceReviewer(t)
+	b, newBudget := createBudget(t, "TEST-EDIT"), createBudget(t, "TEST-EDIT-NEW")
+	directorsOnly := createBudgetWithMinimumRole(t, "TEST-EDIT-DIRECTORS", "director")
+
+	var seen, order, reimbursement financeRequest
+	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com"), http.StatusCreated, &seen)
+	orderPath := fmt.Sprintf("/api/finance/orders/%d", seen.ID)
+	edited := strings.Replace(orderBody(newBudget.ID, "https://example.com/2"), `"quantity":4`, `"quantity":2`, 1)
+	request(t, other, http.MethodPut, orderPath, edited, http.StatusNotFound, nil)
+	request(t, finance, http.MethodPut, orderPath, edited, http.StatusNotFound, nil)
+	request(t, email, http.MethodPut, orderPath, orderBody(b.ID, "javascript:alert(1)"), http.StatusUnprocessableEntity, nil)
+	request(t, email, http.MethodPut, orderPath, orderBody(directorsOnly.ID, "https://example.com"), http.StatusUnprocessableEntity, nil)
+	request(t, email, http.MethodPut, fmt.Sprintf("/api/finance/reimbursements/%d", seen.ID), reimbursementBody(b.ID, "2026-01-02"), http.StatusNotFound, nil)
+
+	request(t, email, http.MethodPut, orderPath, edited, http.StatusOK, &order)
+	if last := order.Events[len(order.Events)-1]; order.RequestedCents != 2500 || order.Status != "pending_review" || last.Action != "edited" {
+		t.Errorf("edited order = %+v, want 2500 cents pending review with an edited event", order)
+	}
+	if before, after := budgetByCode(t, b.Code), budgetByCode(t, newBudget.Code); before.PendingCents != 0 || after.PendingCents != 2500 {
+		t.Errorf("pending = %d on the old budget and %d on the new one, want 0 and 2500", before.PendingCents, after.PendingCents)
+	}
+
+	if _, err := database.Pool.Exec(t.Context(), `UPDATE finance_budgets SET active = false WHERE id = $1`, newBudget.ID); err != nil {
+		t.Fatal(err)
+	}
+	eventCount := len(order.Events)
+	request(t, email, http.MethodPut, orderPath, edited, http.StatusOK, &order)
+	if len(order.Events) != eventCount {
+		t.Errorf("saving an order without changes added %d events, want none", len(order.Events)-eventCount)
+	}
+	request(t, email, http.MethodPut, orderPath, strings.Replace(edited, "Motor drivers", "Stepper drivers", 1), http.StatusOK, &order)
+	if len(order.Events) != eventCount+1 {
+		t.Errorf("editing an order on its closed budget left %d events, want %d", len(order.Events), eventCount+1)
+	}
+
+	request(t, email, http.MethodPost, "/api/finance/reimbursements", reimbursementBody(b.ID, "2026-01-02"), http.StatusCreated, &reimbursement)
+	reimbursementPath := fmt.Sprintf("/api/finance/reimbursements/%d", reimbursement.ID)
+	request(t, email, http.MethodPut, reimbursementPath, reimbursementBody(b.ID, "2999-01-01"), http.StatusUnprocessableEntity, nil)
+	request(t, email, http.MethodPut, reimbursementPath, strings.Replace(reimbursementBody(b.ID, "2026-01-03"), "5000", "4200", 1), http.StatusOK, &reimbursement)
+	if reimbursement.RequestedCents != 4200 || reimbursement.Status != "missing_receipt" {
+		t.Errorf("edited reimbursement = %+v, want 4200 cents still missing a receipt", reimbursement)
+	}
+	eventCount = len(reimbursement.Events)
+	request(t, email, http.MethodPut, reimbursementPath, strings.Replace(reimbursementBody(b.ID, "2026-01-03"), "5000", "4200", 1), http.StatusOK, &reimbursement)
+	if len(reimbursement.Events) != eventCount {
+		t.Errorf("saving a reimbursement without changes added %d events, want none", len(reimbursement.Events)-eventCount)
+	}
+}
+
 func TestReimbursementNeedsProfileAndPastDate(t *testing.T) {
 	const email = "reimbursement@generatenu.test"
 	signIn(t, email)
@@ -107,11 +162,39 @@ func TestFinanceRequestsArePrivate(t *testing.T) {
 	request(t, owner, http.MethodPost, "/api/finance/reimbursements", reimbursementBody(b.ID, "2026-01-02"), http.StatusCreated, &reimbursement)
 
 	request(t, other, http.MethodGet, requestPath(order.ID, ""), "", http.StatusNotFound, nil)
+	request(t, other, http.MethodPost, requestPath(order.ID, "/cancel"), "", http.StatusNotFound, nil)
+	request(t, other, http.MethodGet, "/api/finance/requests?scope=orders", "", http.StatusForbidden, nil)
+	request(t, other, http.MethodGet, "/api/finance/requests?scope=all", "", http.StatusForbidden, nil)
 	request(t, other, http.MethodGet, "/api/finance/budgets", "", http.StatusForbidden, nil)
 
 	request(t, adminEmail, http.MethodPut, userPath(otherID, "/capabilities/request_funds"), `{"modifiers":["view_all_orders"]}`, http.StatusOK, nil)
 	request(t, other, http.MethodGet, requestPath(order.ID, ""), "", http.StatusOK, nil)
 	request(t, other, http.MethodGet, requestPath(reimbursement.ID, ""), "", http.StatusNotFound, nil)
+	var page struct{ Requests []financeRequest }
+	request(t, other, http.MethodGet, "/api/finance/requests?scope=orders&kind=reimbursement&branch=All+branches", "", http.StatusOK, &page)
+	for _, r := range page.Requests {
+		if r.Kind != "order" {
+			t.Errorf("scope=orders listed %s %d", r.Kind, r.ID)
+		}
+	}
+	request(t, owner, http.MethodGet, "/api/finance/requests?status=missing_receipt&status=in_review", "", http.StatusOK, &page)
+	if len(page.Requests) != 1 || page.Requests[0].ID != reimbursement.ID {
+		t.Errorf("own requests missing a receipt or in review = %+v, want only %d", page.Requests, reimbursement.ID)
+	}
+	request(t, signInFinanceReviewer(t), http.MethodGet, "/api/finance/requests?scope=all&kind=order&q=test-private", "", http.StatusOK, &page)
+	if len(page.Requests) != 1 || page.Requests[0].ID != order.ID {
+		t.Errorf("search by budget = %+v, want only %d", page.Requests, order.ID)
+	}
+}
+
+func TestRequesterCancelsRequest(t *testing.T) {
+	finance := signInFinanceReviewer(t)
+	var order financeRequest
+	request(t, finance, http.MethodPost, "/api/finance/orders", orderBody(createBudget(t, "TEST-SELF").ID, "https://example.com"), http.StatusCreated, &order)
+	request(t, finance, http.MethodPost, requestPath(order.ID, "/cancel"), "", http.StatusOK, &order)
+	if order.Status != "cancelled" {
+		t.Errorf("status = %s, want cancelled", order.Status)
+	}
 }
 
 func TestOrderRejectsBadLinksAndBudgets(t *testing.T) {
@@ -207,16 +290,22 @@ func TestMembersChargeOnlyBudgetsAtOrBelowTheirPlaceInTheOrgChart(t *testing.T) 
 			}
 			var form struct{ Budgets []budget }
 			request(t, email, http.MethodGet, "/api/finance/new-request-form", "", http.StatusOK, &form)
+			var own financeRequest
+			request(t, email, http.MethodPost, "/api/finance/orders", orderBody(budgetIDs["ACCESS-ALL"], "https://example.com"), http.StatusCreated, &own)
 			for code, budgetID := range budgetIDs {
-				wantStatus := http.StatusUnprocessableEntity
+				createStatus, editStatus := http.StatusUnprocessableEntity, http.StatusUnprocessableEntity
 				allowed := slices.Contains(c.want, code)
 				if allowed {
-					wantStatus = http.StatusCreated
+					createStatus, editStatus = http.StatusCreated, http.StatusOK
 				}
 				if listed := slices.ContainsFunc(form.Budgets, func(b budget) bool { return b.ID == budgetID }); listed != allowed {
 					t.Errorf("%s listed = %t, want %t", code, listed, allowed)
 				}
-				request(t, email, http.MethodPost, "/api/finance/orders", orderBody(budgetID, "https://example.com"), wantStatus, nil)
+				body := orderBody(budgetID, "https://example.com")
+				request(t, email, http.MethodPost, "/api/finance/orders", body, createStatus, nil)
+				request(t, email, http.MethodPut, fmt.Sprintf("/api/finance/orders/%d", own.ID), body, editStatus, nil)
+				request(t, email, http.MethodPut, fmt.Sprintf("/api/finance/orders/%d", own.ID),
+					orderBody(budgetIDs["ACCESS-ALL"], "https://example.com"), http.StatusOK, nil)
 			}
 		})
 	}
