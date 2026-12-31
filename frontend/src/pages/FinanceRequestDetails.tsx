@@ -4,8 +4,10 @@ import { Link, useLocation, useParams } from 'react-router'
 import {
   cancelFinanceRequestMutation,
   getFinanceRequestOptions,
+  setFinanceRequestArchivedMutation,
   type FinanceRequestDetails as RequestDetails,
 } from '../api/client'
+import { holdsModifier } from '../capabilities'
 import { formatDate, formatDateTime } from '../dates'
 import { CopyRequestLinkButton } from '../finance/CopyRequestLinkButton'
 import { ProductPreview } from '../finance/ProductPreview'
@@ -15,9 +17,11 @@ import {
   formatCents,
   formatDateOnly,
   isAwaitingReview,
+  isFinished,
   REQUEST_STATUS_LABELS,
   requestAmount,
 } from '../finance/requests'
+import { RequestReview } from '../finance/RequestReview'
 import { RequestTracker } from '../finance/RequestTracker'
 import { useShowUpdatedRequest } from '../finance/useShowUpdatedRequest'
 import { SkeletonGroup, SkeletonLine } from '../Skeleton'
@@ -71,6 +75,9 @@ export function FinanceRequestDetails() {
 
   const request = query.data
   const isRequester = request.requesterId === me.id
+  const canManageClaims = holdsModifier(me, 'finance_dashboard', 'manage_claims')
+  const isArchived = request.archivedAt !== undefined
+  const canReview = canManageClaims && !isRequester && request.status !== 'cancelled' && !isArchived
 
   const listPath = openedFromPath ?? '/requests'
 
@@ -112,8 +119,17 @@ export function FinanceRequestDetails() {
         )}
         <div className="flex flex-wrap gap-2 empty:hidden">
           {isRequester && isAwaitingReview(request.status) && <CancelButton requestId={request.id} />}
+          {canManageClaims && isFinished(request.status) && (
+            <ArchiveButton requestId={request.id} isArchived={isArchived} />
+          )}
         </div>
       </Card>
+
+      {canReview && (
+        <Card>
+          <RequestReview key={request.id} request={request} />
+        </Card>
+      )}
 
       {request.kind === 'reimbursement' && (
         <Card>
@@ -200,6 +216,26 @@ function CancelButton({ requestId }: { requestId: number }) {
         Cancel request
       </Button>
       <ErrorMessage role="alert" error={cancel.error} />
+    </>
+  )
+}
+
+function ArchiveButton({ requestId, isArchived }: { requestId: number; isArchived: boolean }) {
+  const showUpdatedRequest = useShowUpdatedRequest()
+  const setArchived = useMutation({
+    ...setFinanceRequestArchivedMutation(),
+    onSuccess: showUpdatedRequest,
+  })
+  return (
+    <>
+      <Button
+        variant="secondary"
+        busy={setArchived.isPending}
+        onClick={() => setArchived.mutate({ path: { requestId }, body: { archived: !isArchived } })}
+      >
+        {isArchived ? 'Restore' : 'Archive'}
+      </Button>
+      <ErrorMessage role="alert" error={setArchived.error} />
     </>
   )
 }
