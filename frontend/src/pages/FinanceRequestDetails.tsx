@@ -9,6 +9,7 @@ import {
 import { formatDate, formatDateTime } from '../dates'
 import { CopyRequestLinkButton } from '../finance/CopyRequestLinkButton'
 import { ProductPreview } from '../finance/ProductPreview'
+import { Receipts } from '../finance/Receipts'
 import {
   budgetLabel,
   formatCents,
@@ -45,7 +46,7 @@ export function FinanceRequestDetails() {
   const { state } = useAuth()
   const requestId = Number(useParams().requestId)
   const location = useLocation()
-  const { openedFromPath } = (location.state ?? {}) as { openedFromPath?: string }
+  const { receiptError, openedFromPath } = (location.state ?? {}) as { receiptError?: string; openedFromPath?: string }
   const query = useQuery(getFinanceRequestOptions({ path: { requestId } }))
   if (state.status !== 'signed-in') return null
   const me = state.user
@@ -76,6 +77,12 @@ export function FinanceRequestDetails() {
   return (
     <Page>
       <BackButton to={listPath} label="Back to FinOps" />
+      {receiptError && (
+        <Notice className="whitespace-pre-line">
+          Your request was saved, but not every receipt was. Add the missing ones below.{'\n'}
+          {receiptError}
+        </Notice>
+      )}
       {request.archivedAt && <Notice>Archived {formatDate(request.archivedAt)}.</Notice>}
       <Card>
         <div className="flex items-start justify-between gap-4">
@@ -107,6 +114,13 @@ export function FinanceRequestDetails() {
           {isRequester && isAwaitingReview(request.status) && <CancelButton requestId={request.id} />}
         </div>
       </Card>
+
+      {request.kind === 'reimbursement' && (
+        <Card>
+          <SectionHeading>Receipts</SectionHeading>
+          <Receipts request={request} isRequester={isRequester} />
+        </Card>
+      )}
 
       <Card>
         <SectionHeading>History</SectionHeading>
