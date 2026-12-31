@@ -42,7 +42,7 @@ export function Sidebar() {
   return (
     <aside
       data-open={menuOpen || undefined}
-      className="group/sidebar sticky top-0 z-20 flex items-center gap-4 border-b border-ink bg-white px-4 py-2 md:fixed md:inset-y-0 md:left-0 md:w-18.25 md:flex-col md:items-stretch md:gap-6 md:overflow-hidden md:border-r md:border-b-0 md:p-4 md:transition-[width] md:duration-200 md:hover:w-64 md:has-focus-visible:w-64 md:data-open:w-64"
+      className="group/sidebar print:hidden sticky top-0 z-20 flex items-center gap-4 border-b border-ink bg-white px-4 py-2 md:fixed md:inset-y-0 md:left-0 md:w-18.25 md:flex-col md:items-stretch md:gap-6 md:overflow-hidden md:border-r md:border-b-0 md:p-4 md:transition-[width] md:duration-200 md:hover:w-64 md:has-focus-visible:w-64 md:data-open:w-64"
     >
       <Link to="/" className="block p-1" aria-label="Generate Member Portal, home">
         <Brand nameClassName={twMerge('hidden md:inline', revealWhenExpanded)} />
