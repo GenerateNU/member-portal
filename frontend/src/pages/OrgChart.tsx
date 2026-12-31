@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { getOrgChartOptions } from '../api/client'
+import { listUsers, listUsersQueryKey, type User } from '../api/client'
 import { useBranches } from '../branches'
 import { buildOrgChart, type OrgChartNode } from '../orgchart/buildOrgChart'
 import { layoutOrgChart } from '../orgchart/layoutOrgChart'
@@ -12,13 +12,35 @@ import { PageHeading } from '../ui/Heading'
 import { Page } from '../ui/Page'
 import { useAuth } from '../useAuth'
 
+const EVERYONE_QUERY = { activeOnly: true, limit: 100 }
+
+async function fetchEveryone(signal: AbortSignal) {
+  // By id, since someone can appear on two pages if a member joins between requests.
+  const users = new Map<string, User>()
+  let offset: number | undefined = 0
+  while (offset !== undefined) {
+    const { data }: Awaited<ReturnType<typeof listUsers<true>>> = await listUsers({
+      query: { ...EVERYONE_QUERY, offset },
+      signal,
+      throwOnError: true,
+    })
+    for (const u of data.users) users.set(u.id, u)
+    offset = data.nextOffset
+  }
+  return [...users.values()]
+}
+
 export function OrgChart() {
   const { state } = useAuth()
   const branches = useBranches()
-  const members = useQuery(getOrgChartOptions())
+  const everyone = useQuery({
+    // Starts like the members list's key, so that editing a member refreshes this too.
+    queryKey: [...listUsersQueryKey({ query: EVERYONE_QUERY }), 'every page'],
+    queryFn: ({ signal }) => fetchEveryone(signal),
+  })
   const root = useMemo(
-    () => members.data && branches.data && buildOrgChart(members.data, branches.data),
-    [members.data, branches.data],
+    () => everyone.data && branches.data && buildOrgChart(everyone.data, branches.data),
+    [everyone.data, branches.data],
   )
 
   if (state.status !== 'signed-in') return null
@@ -32,9 +54,9 @@ export function OrgChart() {
         </div>
         {root ? (
           <Chart root={root} myId={state.user.id} />
-        ) : members.isError || branches.isError ? (
+        ) : everyone.isError || branches.isError ? (
           <div className="p-6">
-            <ErrorMessage error={members.error ?? branches.error} />
+            <ErrorMessage error={everyone.error ?? branches.error} />
           </div>
         ) : (
           <div className="grid flex-1 place-items-center" role="status" aria-label="Loading the org chart">
