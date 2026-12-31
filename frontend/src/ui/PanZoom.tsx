@@ -1,4 +1,4 @@
-import { MaximizeIcon, MinusIcon, PlusIcon } from 'lucide-react'
+import { MinusIcon, PlusIcon, RotateCcwIcon } from 'lucide-react'
 import {
   useEffect,
   useImperativeHandle,
@@ -201,8 +201,8 @@ export function PanZoom({
         >
           <MinusIcon size={18} />
         </ZoomButton>
-        <ZoomButton label="Fit everything" onClick={() => fit({ width, height }, MIN_SCALE, true)}>
-          <MaximizeIcon size={18} />
+        <ZoomButton label="Reset zoom" onClick={() => fit({ width, height }, MIN_SCALE, true)}>
+          <RotateCcwIcon size={18} />
         </ZoomButton>
       </div>
     </div>
