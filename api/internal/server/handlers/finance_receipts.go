@@ -67,7 +67,7 @@ func (h *handlers) registerFinanceReceipts(api huma.API) {
 }
 
 type UploadReceiptInput struct {
-	RequestID string `path:"requestId" format:"uuid"`
+	RequestID string `path:"requestId" format:"uuid" maxLength:"36"`
 	RawBody   huma.MultipartFormFiles[struct {
 		File huma.FormFile `form:"file" contentType:"image/jpeg,image/png,image/webp,application/pdf" required:"true"`
 	}]
@@ -180,8 +180,8 @@ func receiptFilename(uploaded string) string {
 }
 
 type ReceiptInput struct {
-	RequestID string `path:"requestId" format:"uuid"`
-	ReceiptID string `path:"receiptId" format:"uuid"`
+	RequestID string `path:"requestId" format:"uuid" maxLength:"36"`
+	ReceiptID string `path:"receiptId" format:"uuid" maxLength:"36"`
 }
 
 func (h *handlers) downloadReceipt(ctx context.Context, in *ReceiptInput) (*FileOutput, error) {

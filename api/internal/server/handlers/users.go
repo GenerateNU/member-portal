@@ -119,7 +119,7 @@ type UserWithCapabilities struct {
 }
 
 type UserIDInput struct {
-	UserID string `path:"userId" format:"uuid"`
+	UserID string `path:"userId" format:"uuid" maxLength:"36"`
 }
 
 type UserWithCapabilitiesOutput struct{ Body UserWithCapabilities }
@@ -198,15 +198,15 @@ type UserOutput struct{ Body store.User }
 const whoseExpiryIsFixedNote = "Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one."
 
 func (h *handlers) setAccountExpiry(ctx context.Context, in *ExpiryInput) (*UserOutput, error) {
-	me, _ := auth.UserFromContext(ctx)
-	if in.UserID == me.ID {
-		return nil, huma.Error403Forbidden("you can't change your own account expiry")
-	}
-	if err := h.requireCanEdit(ctx, in.UserID); err != nil {
-		return nil, err
-	}
 	target, err := h.userByID(ctx, in.UserID)
 	if err != nil {
+		return nil, err
+	}
+	me, _ := auth.UserFromContext(ctx)
+	if target.ID == me.ID {
+		return nil, huma.Error403Forbidden("you can't change your own account expiry")
+	}
+	if err := h.requireCanEdit(ctx, target.ID); err != nil {
 		return nil, err
 	}
 	if target.AlwaysAdmin && in.Body.ExpiresAt != nil {

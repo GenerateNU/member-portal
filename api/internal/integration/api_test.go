@@ -834,3 +834,40 @@ func TestCapabilityHistoryIsPagedNewestFirst(t *testing.T) {
 		t.Errorf("history = %q, want %q", modifiersAndActions, want)
 	}
 }
+
+func TestNobodyCanChangeTheirOwnExpiry(t *testing.T) {
+	email := "own-expiry@generatenu.test"
+	id := signIn(t, email).ID
+	request(t, adminEmail, http.MethodPut, userPath(id, "/capabilities/edit_account_expiry"), `{"modifiers":[]}`, http.StatusOK, nil)
+	for _, ownID := range []string{id, strings.ToUpper(id), strings.ReplaceAll(id, "-", "")} {
+		request(t, email, http.MethodPut, userPath(ownID, "/expiry"), `{"expiresAt":"2099-01-01T00:00:00Z"}`, http.StatusForbidden, nil)
+	}
+}
+
+func TestMalformedIDsAreRefused(t *testing.T) {
+	finance := signInFinanceReviewer(t)
+	id := signIn(t, "malformed-ids@generatenu.test").ID
+	b := createBudget(t, "TEST-MALFORMED-IDS")
+	var order financeRequest
+	request(t, adminEmail, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com"), http.StatusCreated, &order)
+	for _, malformedID := range []string{"12", "not-a-uuid", "urn:uuid:" + id} {
+		setTeam := fmt.Sprintf(`{"teamId":%q}`, malformedID)
+		reviewOrder := fmt.Sprintf(`{"status":"approved","finalCents":null,"lastSeenEventId":%q}`, malformedID)
+		for _, c := range []struct{ caller, method, path, body string }{
+			{adminEmail, http.MethodGet, userPath(malformedID, ""), ""},
+			{adminEmail, http.MethodPut, userPath(id, "/team"), setTeam},
+			{finance, http.MethodPut, "/api/finance/budgets/" + malformedID, `{"code":"TEST-MALFORMED-IDS","branchId":null,"teamName":null,"minimumRole":"member","lineItem":"Materials","indexCode":"390255","active":true,"allocatedCents":null}`},
+			{finance, http.MethodGet, requestPath(malformedID, ""), ""},
+			{finance, http.MethodPut, requestPath(malformedID, "/archived"), `{"archived":true}`},
+			{finance, http.MethodPut, requestPath(order.ID, "/status"), reviewOrder},
+			{finance, http.MethodGet, requestPath(malformedID, "/receipts/"+id), ""},
+			{finance, http.MethodGet, requestPath(order.ID, "/receipts/"+malformedID), ""},
+			{finance, http.MethodPost, "/api/finance/orders", orderBody(malformedID, "https://example.com")},
+			{finance, http.MethodPut, "/api/finance/orders/" + malformedID, orderBody(b.ID, "https://example.com")},
+			{finance, http.MethodPost, "/api/finance/reimbursements", reimbursementBody(malformedID, "2026-01-02")},
+			{finance, http.MethodPut, "/api/finance/reimbursements/" + malformedID, reimbursementBody(b.ID, "2026-01-02")},
+		} {
+			request(t, c.caller, c.method, c.path, c.body, http.StatusUnprocessableEntity, nil)
+		}
+	}
+}

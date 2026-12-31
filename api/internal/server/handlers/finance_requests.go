@@ -165,7 +165,7 @@ func (h *handlers) memberPortalRequestURL(requestID string) string {
 }
 
 type FinanceRequestIDInput struct {
-	RequestID string `path:"requestId" format:"uuid"`
+	RequestID string `path:"requestId" format:"uuid" maxLength:"36"`
 }
 
 func (h *handlers) getFinanceRequest(ctx context.Context, in *FinanceRequestIDInput) (*FinanceRequestOutput, error) {

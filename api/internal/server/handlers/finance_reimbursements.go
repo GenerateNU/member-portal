@@ -11,7 +11,7 @@ import (
 )
 
 type ReimbursementFields struct {
-	BudgetID       string `json:"budgetId" format:"uuid"`
+	BudgetID       string `json:"budgetId" format:"uuid" maxLength:"36"`
 	Description    string `json:"description" minLength:"3" maxLength:"500"`
 	TotalCents     int64  `json:"totalCents" minimum:"1" maximum:"10000000"`
 	PurchasedOn    string `json:"purchasedOn" format:"date"`
@@ -53,7 +53,7 @@ func (h *handlers) createReimbursement(ctx context.Context, in *struct{ Body Rei
 }
 
 type EditReimbursementInput struct {
-	RequestID string `path:"requestId" format:"uuid"`
+	RequestID string `path:"requestId" format:"uuid" maxLength:"36"`
 	Body      ReimbursementFields
 }
 

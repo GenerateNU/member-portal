@@ -96,7 +96,7 @@ func (h *handlers) createBudget(ctx context.Context, in *BudgetFieldsInput) (*Cr
 }
 
 type UpdateBudgetInput struct {
-	BudgetID string `path:"budgetId" format:"uuid"`
+	BudgetID string `path:"budgetId" format:"uuid" maxLength:"36"`
 	Body     store.BudgetFields
 }
 

@@ -13,7 +13,7 @@ import (
 )
 
 type OrderFields struct {
-	BudgetID      string `json:"budgetId" format:"uuid"`
+	BudgetID      string `json:"budgetId" format:"uuid" maxLength:"36"`
 	ProductURL    string `json:"productUrl" maxLength:"2000"`
 	Description   string `json:"description" minLength:"3" maxLength:"500"`
 	Vendor        string `json:"vendor" minLength:"1" maxLength:"100"`
@@ -75,7 +75,7 @@ func (h *handlers) createOrder(ctx context.Context, in *struct{ Body OrderFields
 }
 
 type EditOrderInput struct {
-	RequestID string `path:"requestId" format:"uuid"`
+	RequestID string `path:"requestId" format:"uuid" maxLength:"36"`
 	Body      OrderFields
 }
 
