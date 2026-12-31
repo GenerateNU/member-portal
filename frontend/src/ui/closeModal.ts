@@ -4,7 +4,7 @@ export function closeModal(dialog: HTMLDialogElement | null) {
   return fadedOut(dialog)
 }
 
-export async function fadedOut(dialog: HTMLDialogElement | null) {
+export async function fadedOut(element: HTMLElement | null) {
   // The subtree includes the backdrop. A cancelled animation rejects, and is over too.
-  await Promise.allSettled(dialog?.getAnimations({ subtree: true }).map((a) => a.finished) ?? [])
+  await Promise.allSettled(element?.getAnimations({ subtree: true }).map((a) => a.finished) ?? [])
 }
