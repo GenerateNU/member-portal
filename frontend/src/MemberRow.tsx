@@ -1,17 +1,18 @@
-import type { ReactNode } from 'react'
 import type { LinkProps } from 'react-router'
 import { twMerge } from 'tailwind-merge'
 import type { User } from './api/client'
 import { Avatar } from './Avatar'
 import { MemberLink } from './MemberLink'
 import { memberDisplayName } from './names'
+import { ROLE_LABELS } from './roles'
 
 /** A member's avatar and name, linking to their profile. Any children go at the end of the row. */
 export function MemberRow({
   user,
   isMe,
   avatarSize,
-  detail,
+  showRole,
+  showEmail,
   className,
   children,
   ...props
@@ -19,10 +20,12 @@ export function MemberRow({
   user: User
   isMe: boolean
   avatarSize: number
-  /** Shown under the name. */
-  detail?: ReactNode
+  showRole?: boolean
+  /** Has no effect when the email already stands in for a missing name. */
+  showEmail?: boolean
 }) {
   const name = memberDisplayName(user)
+  const labels = [showRole && ROLE_LABELS[user.role], showEmail && user.email !== name && user.email].filter(Boolean)
   return (
     <MemberLink
       userId={user.id}
@@ -36,7 +39,7 @@ export function MemberRow({
           {name}
           {isMe && <span className="text-sm/[1.3] text-gray-500"> (you)</span>}
         </span>
-        {detail && <span className="text-sm/[1.3] text-gray-500">{detail}</span>}
+        {labels.length > 0 && <span className="text-sm/[1.3] text-gray-500">{labels.join(' · ')}</span>}
       </span>
       {children}
     </MemberLink>
