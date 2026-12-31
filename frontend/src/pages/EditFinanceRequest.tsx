@@ -1,7 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
-import { editOrderMutation, getFinanceRequestOptions, type FinanceRequestDetails } from '../api/client'
+import {
+  editOrderMutation,
+  editReimbursementMutation,
+  getFinanceRequestOptions,
+  type FinanceRequestDetails,
+} from '../api/client'
 import { OrderForm } from '../finance/OrderForm'
+import { ReimbursementForm } from '../finance/ReimbursementForm'
 import { isAwaitingReview } from '../finance/requests'
 import { useShowUpdatedRequest } from '../finance/useShowUpdatedRequest'
 import { SkeletonGroup, SkeletonLine } from '../Skeleton'
@@ -20,10 +26,7 @@ export function EditFinanceRequest() {
   if (state.status !== 'signed-in') return null
 
   const requestPath = `/requests/${requestId}`
-  if (
-    request &&
-    (request.kind !== 'order' || request.requesterId !== state.user.id || !isAwaitingReview(request.status))
-  ) {
+  if (request && (request.requesterId !== state.user.id || !isAwaitingReview(request.status))) {
     return <Navigate to={requestPath} replace state={location.state} />
   }
 
@@ -33,8 +36,8 @@ export function EditFinanceRequest() {
       <Card>
         {request ? (
           <>
-            <PageHeading>Edit order</PageHeading>
-            <EditOrder order={request} />
+            <PageHeading>Edit {request.kind}</PageHeading>
+            {request.kind === 'order' ? <EditOrder order={request} /> : <EditReimbursement reimbursement={request} />}
           </>
         ) : error ? (
           <ErrorMessage role="alert" error={error} />
@@ -68,6 +71,23 @@ function EditOrder({ order }: { order: FinanceRequestDetails }) {
       isPending={edit.isPending}
       error={edit.error}
       onSubmit={(body) => edit.mutate({ path: { requestId: order.id }, body }, { onSuccess: openEditedRequest })}
+    />
+  )
+}
+
+function EditReimbursement({ reimbursement }: { reimbursement: FinanceRequestDetails }) {
+  const showUpdatedRequest = useShowUpdatedRequest()
+  const openEditedRequest = useOpenEditedRequest()
+  const edit = useMutation({ ...editReimbursementMutation(), onSuccess: showUpdatedRequest })
+  return (
+    <ReimbursementForm
+      reimbursement={reimbursement}
+      submitLabel="Save changes"
+      isPending={edit.isPending}
+      error={edit.error}
+      onSubmit={(body) =>
+        edit.mutate({ path: { requestId: reimbursement.id }, body }, { onSuccess: openEditedRequest })
+      }
     />
   )
 }

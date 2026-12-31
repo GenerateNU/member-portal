@@ -24,6 +24,7 @@ export function Requests() {
     <Page>
       <PageHeading>FinOps</PageHeading>
       <div className="grid gap-4 sm:grid-cols-2">
+        <NewRequestLink to="/requests/new/reimbursement" title="New reimbursement" />
         <NewRequestLink to="/requests/new/order" title="New order" />
       </div>
       <Card>
