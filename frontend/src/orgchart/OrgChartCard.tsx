@@ -1,6 +1,5 @@
 import { ChevronDownIcon } from 'lucide-react'
 import { MemberRow } from '../MemberRow'
-import { ROLE_LABELS } from '../roles'
 import { fadeInClassName } from '../ui/sharedClassNames'
 import { countPeopleBelow } from './buildOrgChart'
 import { CARD_HEADER_HEIGHT, CARD_ROW_HEIGHT, CARD_TOGGLE_HEIGHT, CARD_WIDTH, type PlacedCard } from './layoutOrgChart'
@@ -44,7 +43,7 @@ export function OrgChartCard({
                   user={u}
                   isMe={u.id === myId}
                   avatarSize={28}
-                  detail={showRoles && ROLE_LABELS[u.role]}
+                  showRole={showRoles}
                   state={{ openedFromPath: '/org-chart' }}
                   className={`${rowClassName} border-t border-gray-200 focus-visible:-outline-offset-2`}
                   style={{ height: CARD_ROW_HEIGHT }}
