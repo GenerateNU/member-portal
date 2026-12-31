@@ -304,6 +304,52 @@ export type ExpiryInputBody = {
     expiresAt: string | null;
 };
 
+export type FinanceRequestDetails = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    archivedAt?: string;
+    budget: BudgetName;
+    createdAt: string;
+    description: string;
+    /**
+     * Oldest first.
+     */
+    events: Array<FinanceRequestEvent>;
+    /**
+     * What it really cost, once finance records it.
+     */
+    finalCents?: number;
+    id: number;
+    kind: 'order' | 'reimbursement';
+    preApproved: boolean;
+    productUrl?: string;
+    purchasedOn?: string;
+    quantity?: number;
+    requestedCents: number;
+    requesterEmail: string;
+    requesterId: number;
+    requesterName: string;
+    status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
+    unitCostCents?: number;
+    vendor?: string;
+    /**
+     * Reimbursements only.
+     */
+    voucher?: VoucherDetails;
+};
+
+export type FinanceRequestEvent = {
+    action: 'status' | 'archived' | 'restored' | 'edited';
+    actorName?: string;
+    finalCents?: number;
+    id: number;
+    note?: string;
+    occurredAt: string;
+    status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
+};
+
 export type FinanceSettings = {
     /**
      * A URL to the JSON Schema for this object.
@@ -393,7 +439,24 @@ export type NewRequestForm = {
      * The budgets the caller can charge.
      */
     budgets: Array<BudgetName>;
+    /**
+     * From the caller's latest reimbursement.
+     */
+    lastMailingAddress: string;
     orderNotice: string;
+};
+
+export type OrderFields = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    budgetId: number;
+    description: string;
+    productUrl: string;
+    quantity: number;
+    unitCostCents: number;
+    vendor: string;
 };
 
 export type PreferredNameInputBody = {
@@ -415,6 +478,22 @@ export type Profile = {
     major?: string;
     nuid: string;
     roles: Array<string> | null;
+};
+
+export type ReimbursementFields = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    budgetId: number;
+    description: string;
+    /**
+     * Where the check is sent.
+     */
+    mailingAddress: string;
+    preApproved: boolean;
+    purchasedOn: string;
+    totalCents: number;
 };
 
 export type RoleInputBody = {
@@ -572,6 +651,14 @@ export type UsersPage = {
     users: Array<User>;
 };
 
+export type VoucherDetails = {
+    accountCode: string;
+    indexCode: string;
+    mailingAddress: string;
+    payeeName: string;
+    payeeNuid: string;
+};
+
 export type AuthConfigWritable = {
     /**
      * Where users create accounts and reset passwords.
@@ -719,6 +806,38 @@ export type ExpiryInputBodyWritable = {
     expiresAt: string | null;
 };
 
+export type FinanceRequestDetailsWritable = {
+    archivedAt?: string;
+    budget: BudgetName;
+    createdAt: string;
+    description: string;
+    /**
+     * Oldest first.
+     */
+    events: Array<FinanceRequestEvent>;
+    /**
+     * What it really cost, once finance records it.
+     */
+    finalCents?: number;
+    id: number;
+    kind: 'order' | 'reimbursement';
+    preApproved: boolean;
+    productUrl?: string;
+    purchasedOn?: string;
+    quantity?: number;
+    requestedCents: number;
+    requesterEmail: string;
+    requesterId: number;
+    requesterName: string;
+    status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
+    unitCostCents?: number;
+    vendor?: string;
+    /**
+     * Reimbursements only.
+     */
+    voucher?: VoucherDetails;
+};
+
 export type FinanceSettingsWritable = {
     /**
      * Shown to finance beside the budgets: what the parts of a budget code and the index codes mean.
@@ -766,7 +885,20 @@ export type NewRequestFormWritable = {
      * The budgets the caller can charge.
      */
     budgets: Array<BudgetName>;
+    /**
+     * From the caller's latest reimbursement.
+     */
+    lastMailingAddress: string;
     orderNotice: string;
+};
+
+export type OrderFieldsWritable = {
+    budgetId: number;
+    description: string;
+    productUrl: string;
+    quantity: number;
+    unitCostCents: number;
+    vendor: string;
 };
 
 export type PreferredNameInputBodyWritable = {
@@ -774,6 +906,18 @@ export type PreferredNameInputBodyWritable = {
      * Empty to clear it.
      */
     preferredName: string;
+};
+
+export type ReimbursementFieldsWritable = {
+    budgetId: number;
+    description: string;
+    /**
+     * Where the check is sent.
+     */
+    mailingAddress: string;
+    preApproved: boolean;
+    purchasedOn: string;
+    totalCents: number;
 };
 
 export type RoleInputBodyWritable = {
@@ -1135,6 +1279,123 @@ export type GetNewRequestFormResponses = {
 };
 
 export type GetNewRequestFormResponse = GetNewRequestFormResponses[keyof GetNewRequestFormResponses];
+
+export type CreateOrderData = {
+    body: OrderFieldsWritable;
+    path?: never;
+    query?: never;
+    url: '/api/finance/orders';
+};
+
+export type CreateOrderErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CreateOrderError = CreateOrderErrors[keyof CreateOrderErrors];
+
+export type CreateOrderResponses = {
+    /**
+     * Created
+     */
+    201: FinanceRequestDetails;
+};
+
+export type CreateOrderResponse = CreateOrderResponses[keyof CreateOrderResponses];
+
+export type CreateReimbursementData = {
+    body: ReimbursementFieldsWritable;
+    path?: never;
+    query?: never;
+    url: '/api/finance/reimbursements';
+};
+
+export type CreateReimbursementErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CreateReimbursementError = CreateReimbursementErrors[keyof CreateReimbursementErrors];
+
+export type CreateReimbursementResponses = {
+    /**
+     * Created
+     */
+    201: FinanceRequestDetails;
+};
+
+export type CreateReimbursementResponse = CreateReimbursementResponses[keyof CreateReimbursementResponses];
+
+export type GetFinanceRequestData = {
+    body?: never;
+    path: {
+        requestId: number;
+    };
+    query?: never;
+    url: '/api/finance/requests/{requestId}';
+};
+
+export type GetFinanceRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorModel;
+    /**
+     * Forbidden
+     */
+    403: ErrorModel;
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetFinanceRequestError = GetFinanceRequestErrors[keyof GetFinanceRequestErrors];
+
+export type GetFinanceRequestResponses = {
+    /**
+     * OK
+     */
+    200: FinanceRequestDetails;
+};
+
+export type GetFinanceRequestResponse = GetFinanceRequestResponses[keyof GetFinanceRequestResponses];
 
 export type GetFinanceSettingsData = {
     body?: never;
