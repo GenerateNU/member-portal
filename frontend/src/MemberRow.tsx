@@ -19,7 +19,8 @@ export function MemberRow({
   className,
   ...props
 }: Omit<LinkProps, 'to' | 'children'> & {
-  user: User
+  user: Pick<User, 'id' | 'email' | 'fullName' | 'preferredName' | 'role'> &
+    Partial<Pick<User, 'expiresAt' | 'expired'>>
   isMe: boolean
   avatarSize: number
   showRole?: boolean
