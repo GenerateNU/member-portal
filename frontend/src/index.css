@@ -11,6 +11,13 @@
   --font-mono: 'Space Mono', monospace;
 
   --animate-fire-spoke: fire-spoke 0.8s linear infinite;
+  --animate-saved-highlight: saved-highlight 1.6s ease-out;
+
+  @keyframes saved-highlight {
+    from {
+      background-color: --alpha(var(--color-yellow) / 45%);
+    }
+  }
 
   @keyframes fire-spoke {
     0% {
