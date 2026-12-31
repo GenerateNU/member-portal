@@ -6,8 +6,6 @@ import { formatDate } from '../dates'
 import { useDebounced } from '../hooks/useDebounced'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import { MemberRow } from '../MemberRow'
-import { memberDisplayName } from '../names'
-import { ROLE_LABELS } from '../roles'
 import { Select } from '../Select'
 import { SkeletonGroup, Skeleton, SkeletonLine } from '../Skeleton'
 import { Button } from '../ui/Button'
@@ -112,12 +110,8 @@ export function Members() {
                     user={u}
                     isMe={u.id === state.user.id}
                     avatarSize={36}
-                    detail={
-                      <>
-                        {ROLE_LABELS[u.role]}
-                        {u.email && memberDisplayName(u) !== u.email && ` · ${u.email}`}
-                      </>
-                    }
+                    showRole
+                    showEmail
                     className={memberRowClassName}
                   >
                     {u.expiresAt && (
