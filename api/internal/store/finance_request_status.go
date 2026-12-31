@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/jackc/pgx/v5"
+	"gorm.io/gorm"
 
 	"github.com/GenerateNU/member-portal/api/internal/finance"
 )
@@ -19,9 +19,8 @@ var (
 	ErrRequestChanged    = errors.New("this request changed since you opened it: check the changes and review it again")
 )
 
-func setFinanceRequestStatus(ctx context.Context, tx pgx.Tx, id string, status finance.Status) error {
-	_, err := tx.Exec(ctx, `UPDATE finance_requests SET status = $2 WHERE id = $1`, id, status)
-	return err
+func setFinanceRequestStatus(tx *gorm.DB, id string, status finance.Status) error {
+	return financeRequestByID(tx, id).Update("status", status).Error
 }
 
 type FinanceReview struct {
@@ -34,8 +33,8 @@ type FinanceReview struct {
 }
 
 func (s *Store) ReviewFinanceRequest(ctx context.Context, id string, review FinanceReview) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		r, err := lockFinanceRequest(ctx, tx, id)
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		r, err := lockFinanceRequest(tx, id)
 		switch {
 		case err != nil:
 			return err
@@ -50,38 +49,36 @@ func (s *Store) ReviewFinanceRequest(ctx context.Context, id string, review Fina
 		case r.kind == finance.Reimbursement && review.Status.RequiresReceipt() && r.receipts == 0:
 			return ErrReceiptRequired
 		}
-		if _, err := tx.Exec(ctx,
-			`UPDATE finance_requests SET status = $2, final_cents = $3 WHERE id = $1`,
-			id, review.Status, review.FinalCents); err != nil {
+		if err := financeRequestByID(tx, id).Updates(map[string]any{"status": review.Status, "final_cents": review.FinalCents}).Error; err != nil {
 			return err
 		}
-		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
-			requestID: id, action: statusChanged, status: review.Status, finalCents: review.FinalCents, note: review.Note, actorID: review.ReviewerID,
+		return recordFinanceRequestEvent(tx, FinanceRequestEvent{
+			RequestID: id, Action: statusChanged, Status: review.Status, FinalCents: review.FinalCents, Note: review.Note, ActorID: review.ReviewerID,
 		})
 	})
 }
 
 func (s *Store) CancelFinanceRequest(ctx context.Context, id, requesterID string) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		r, err := lockFinanceRequest(ctx, tx, id)
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		r, err := lockFinanceRequest(tx, id)
 		if err != nil {
 			return err
 		}
 		if !r.status.AwaitingReview() {
 			return ErrNoLongerInReview
 		}
-		if err := setFinanceRequestStatus(ctx, tx, id, finance.Cancelled); err != nil {
+		if err := setFinanceRequestStatus(tx, id, finance.Cancelled); err != nil {
 			return err
 		}
-		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
-			requestID: id, action: statusChanged, status: finance.Cancelled, actorID: requesterID,
+		return recordFinanceRequestEvent(tx, FinanceRequestEvent{
+			RequestID: id, Action: statusChanged, Status: finance.Cancelled, ActorID: requesterID,
 		})
 	})
 }
 
 func (s *Store) SetFinanceRequestArchived(ctx context.Context, id string, archived bool, actorID string) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		r, err := lockFinanceRequest(ctx, tx, id)
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		r, err := lockFinanceRequest(tx, id)
 		switch {
 		case err != nil:
 			return err
@@ -90,16 +87,15 @@ func (s *Store) SetFinanceRequestArchived(ctx context.Context, id string, archiv
 		case archived && !r.status.Finished():
 			return ErrRequestUnfinished
 		}
-		action := requestRestored
+		action, archivedAt := requestRestored, gorm.Expr("NULL")
 		if archived {
-			action = requestArchived
+			action, archivedAt = requestArchived, gorm.Expr("now()")
 		}
-		if _, err := tx.Exec(ctx,
-			`UPDATE finance_requests SET archived_at = CASE WHEN $2 THEN now() END WHERE id = $1`, id, archived); err != nil {
+		if err := financeRequestByID(tx, id).Update("archived_at", archivedAt).Error; err != nil {
 			return err
 		}
-		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
-			requestID: id, action: action, status: r.status, actorID: actorID,
+		return recordFinanceRequestEvent(tx, FinanceRequestEvent{
+			RequestID: id, Action: action, Status: r.status, ActorID: actorID,
 		})
 	})
 }

@@ -4,8 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+	"gorm.io/gorm"
 )
 
 var ErrUnknownBranch = errors.New("there is no such branch")
@@ -16,20 +15,19 @@ type Branch struct {
 	Color string `json:"color" doc:"Hex, like #187dff."`
 }
 
-func (s *Store) ListBranches(ctx context.Context) ([]Branch, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, name, color FROM branches ORDER BY name`)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Branch])
+func (s *Store) ListBranches(ctx context.Context) (branches []Branch, err error) {
+	err = s.db.WithContext(ctx).Order("name").Find(&branches).Error
+	return branches, err
 }
 
 // SetBranch also takes the user off their team if they change branch, since a team belongs to one.
 func (s *Store) SetBranch(ctx context.Context, userID string, branchID *string) (bool, error) {
-	tag, err := s.pool.Exec(ctx,
-		`UPDATE users SET branch = $2, team_id = CASE WHEN branch = $2 THEN team_id END WHERE id = $1`, userID, branchID)
-	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.ConstraintName == "users_branch_known" {
+	found, err := changedOneRow(s.userByID(ctx, userID).Updates(map[string]any{
+		"branch":  branchID,
+		"team_id": gorm.Expr("CASE WHEN branch = ? THEN team_id END", branchID),
+	}))
+	if violatesConstraint(err, "users_branch_known") {
 		return false, ErrUnknownBranch
 	}
-	return tag.RowsAffected() == 1, err
+	return found, err
 }

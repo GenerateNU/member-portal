@@ -83,7 +83,7 @@ func serve() error {
 		}
 	}
 
-	st := store.New(database.Pool)
+	st := store.New(database.Gorm)
 	if cfg.TestMode {
 		if err := st.SeedTestUsers(ctx); err != nil {
 			return fmt.Errorf("seeding test users: %w", err)
@@ -110,7 +110,7 @@ func serve() error {
 	}
 	app, _ := server.New(deps)
 	if cfg.TestMode {
-		if app, err = devtools.NewApp(ctx, database.Pool, deps); err != nil {
+		if app, err = devtools.NewApp(ctx, database.Gorm, deps); err != nil {
 			return err
 		}
 	}

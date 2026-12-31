@@ -3,24 +3,27 @@ package store
 import (
 	"context"
 	"errors"
+	"time"
 
-	"github.com/jackc/pgx/v5"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/GenerateNU/member-portal/api/internal/finance"
-	"github.com/GenerateNU/member-portal/api/internal/role"
 )
 
 var ErrBudgetNotChargeable = errors.New("you can't charge that budget")
 
 func (s *Store) LastMailingAddress(ctx context.Context, userID string) (string, error) {
-	var address string
-	err := s.pool.QueryRow(ctx,
-		`SELECT mailing_address FROM finance_requests WHERE requester_id = $1 AND kind = 'reimbursement' ORDER BY sequence_number DESC LIMIT 1`,
-		userID).Scan(&address)
-	if errors.Is(err, pgx.ErrNoRows) {
+	var request storedFinanceRequest
+	err := s.db.WithContext(ctx).Select("mailing_address").Where("requester_id = ? AND kind = ?", userID, finance.Reimbursement).
+		Order("sequence_number DESC").Take(&request).Error
+	if errors.Is(err, ErrNotFound) {
 		return "", nil
 	}
-	return address, err
+	if err != nil {
+		return "", err
+	}
+	return *request.MailingAddress, nil
 }
 
 type NewFinanceRequest struct {
@@ -42,26 +45,50 @@ type FinanceRequestFields struct {
 	PreApproved    bool
 }
 
+// storedFinanceRequest is for writing finance_requests, and reading single columns. PurchasedOn must be read as text.
+type storedFinanceRequest struct {
+	ID            string `gorm:"default:gen_random_uuid()"`
+	Kind          finance.Kind
+	Status        finance.Status
+	RequesterID   string
+	FinalCents    *int64
+	ArchivedAt    *time.Time
+	DriveFolderID *string
+	FinanceRequestFields
+}
+
+func (storedFinanceRequest) TableName() string { return "finance_requests" }
+
+func financeRequestByID(tx *gorm.DB, id string) *gorm.DB {
+	return tx.Model(&storedFinanceRequest{}).Where("id = ?", id)
+}
+
+func requireBudget(tx *gorm.DB, budgetID string, condition clause.Expr) error {
+	var count int64
+	if err := tx.Table("finance_budgets b").Where("b.id = ?", budgetID).Where(condition).Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return ErrBudgetNotChargeable
+	}
+	return nil
+}
+
 func (s *Store) CreateFinanceRequest(ctx context.Context, n NewFinanceRequest, canChargeAnyBudget bool) (id string, err error) {
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		status := n.Kind.InitialStatus()
-		err := tx.QueryRow(ctx,
-			`INSERT INTO finance_requests (kind, status, requester_id, budget_id, description, requested_cents,
-				product_url, vendor, unit_cost_cents, quantity, purchased_on, mailing_address, pre_approved)
-			 SELECT $1, $2, $3, b.id, $5, $6, $7, $8, $9, $10, $11::text::date, $12, $13
-			 FROM finance_budgets b WHERE b.id = $4 AND `+chargeableBudgetCondition("$3", "$14", "$15")+`
-			 RETURNING id`,
-			n.Kind, status, n.RequesterID, n.BudgetID, n.Description, n.RequestedCents,
-			n.ProductURL, n.Vendor, n.UnitCostCents, n.Quantity, n.PurchasedOn, n.MailingAddress, n.PreApproved,
-			canChargeAnyBudget, role.Ranked).Scan(&id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrBudgetNotChargeable
-		}
-		if err != nil {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		charger := BudgetCharger{MemberID: n.RequesterID, CanChargeAnyBudget: canChargeAnyBudget}
+		if err := requireBudget(tx, n.BudgetID, chargeableBudgetCondition(charger)); err != nil {
 			return err
 		}
-		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
-			requestID: id, action: statusChanged, status: status, actorID: n.RequesterID,
+		request := storedFinanceRequest{
+			Kind: n.Kind, Status: n.Kind.InitialStatus(), RequesterID: n.RequesterID, FinanceRequestFields: n.FinanceRequestFields,
+		}
+		if err := tx.Create(&request).Error; err != nil {
+			return err
+		}
+		id = request.ID
+		return recordFinanceRequestEvent(tx, FinanceRequestEvent{
+			RequestID: id, Action: statusChanged, Status: request.Status, ActorID: n.RequesterID,
 		})
 	})
 	return id, err
@@ -77,48 +104,44 @@ type FinanceRequestEdit struct {
 // EditFinanceRequest returns ErrBudgetNotChargeable when moving the request to a budget that can't be charged. Keeping
 // its current budget is always allowed.
 func (s *Store) EditFinanceRequest(ctx context.Context, edit FinanceRequestEdit, canChargeAnyBudget bool) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		r, err := lockFinanceRequest(ctx, tx, edit.RequestID)
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		r, err := lockFinanceRequest(tx, edit.RequestID)
 		switch {
 		case err != nil:
 			return err
 		case r.kind != edit.Kind:
-			return pgx.ErrNoRows
+			return ErrNotFound
 		case !r.status.AwaitingReview():
 			return ErrNoLongerInReview
 		}
 		var isUnchanged bool
-		if err := tx.QueryRow(ctx,
-			`SELECT (budget_id, description, requested_cents, product_url, vendor, unit_cost_cents, quantity, purchased_on,
+		if err := financeRequestByID(tx, edit.RequestID).Select(
+			`(budget_id, description, requested_cents, product_url, vendor, unit_cost_cents, quantity, purchased_on,
 					mailing_address, pre_approved)
-				IS NOT DISTINCT FROM ($2::uuid, $3::text, $4::bigint, $5::text, $6::text, $7::bigint, $8::integer,
-					$9::text::date, $10::text, $11::boolean)
-			 FROM finance_requests WHERE id = $1`,
-			edit.RequestID, edit.BudgetID, edit.Description, edit.RequestedCents, edit.ProductURL,
+				IS NOT DISTINCT FROM (?::uuid, ?::text, ?::bigint, ?::text, ?::text, ?::bigint, ?::integer,
+					?::text::date, ?::text, ?::boolean)`,
+			edit.BudgetID, edit.Description, edit.RequestedCents, edit.ProductURL,
 			edit.Vendor, edit.UnitCostCents, edit.Quantity, edit.PurchasedOn, edit.MailingAddress,
-			edit.PreApproved).Scan(&isUnchanged); err != nil {
+			edit.PreApproved).Scan(&isUnchanged).Error; err != nil {
 			return err
 		}
 		if isUnchanged {
 			return nil
 		}
-		updated, err := tx.Exec(ctx,
-			`UPDATE finance_requests r SET budget_id = b.id, description = $3, requested_cents = $4, product_url = $5,
-				vendor = $6, unit_cost_cents = $7, quantity = $8, purchased_on = $9::text::date, mailing_address = $10,
-				pre_approved = $11
-			 FROM finance_budgets b
-			 WHERE r.id = $1 AND b.id = $2 AND (b.id = r.budget_id OR `+chargeableBudgetCondition("$13", "$12", "$14")+`)`,
-			edit.RequestID, edit.BudgetID, edit.Description, edit.RequestedCents, edit.ProductURL,
-			edit.Vendor, edit.UnitCostCents, edit.Quantity, edit.PurchasedOn, edit.MailingAddress,
-			edit.PreApproved, canChargeAnyBudget, edit.EditorID, role.Ranked)
-		if err != nil {
+		charger := BudgetCharger{MemberID: edit.EditorID, CanChargeAnyBudget: canChargeAnyBudget}
+		if err := requireBudget(tx, edit.BudgetID, gorm.Expr("(b.id = (SELECT budget_id FROM finance_requests WHERE id = ?) OR ?)",
+			edit.RequestID, chargeableBudgetCondition(charger))); err != nil {
 			return err
 		}
-		if updated.RowsAffected() == 0 {
-			return ErrBudgetNotChargeable
+		// Without Select, GORM would skip false and nil fields.
+		if err := financeRequestByID(tx, edit.RequestID).
+			Select("budget_id", "description", "requested_cents", "product_url", "vendor", "unit_cost_cents", "quantity",
+				"purchased_on", "mailing_address", "pre_approved").
+			Updates(storedFinanceRequest{FinanceRequestFields: edit.FinanceRequestFields}).Error; err != nil {
+			return err
 		}
-		return recordFinanceRequestEvent(ctx, tx, newFinanceRequestEvent{
-			requestID: edit.RequestID, action: requestEdited, status: r.status, actorID: edit.EditorID,
+		return recordFinanceRequestEvent(tx, FinanceRequestEvent{
+			RequestID: edit.RequestID, Action: requestEdited, Status: r.status, ActorID: edit.EditorID,
 		})
 	})
 }
