@@ -66,7 +66,7 @@ export type Budget = {
      * Approved, ordered, arrived and paid requests.
      */
     committedCents: number;
-    id: number;
+    id: string;
     /**
      * University index code printed on expense vouchers.
      */
@@ -129,7 +129,7 @@ export type BudgetName = {
      */
     branch: string;
     code: string;
-    id: number;
+    id: string;
     lineItem: string;
     /**
      * The team's name, or who can charge it when it has no team, such as Chiefs.
@@ -159,7 +159,7 @@ export type CapabilityGrantEvent = {
      * May name a capability no longer in the catalog.
      */
     capability: string;
-    id: number;
+    id: string;
     /**
      * Absent for the capability itself.
      */
@@ -201,7 +201,7 @@ export type CreatedBudgetOutputBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    id: number;
+    id: string;
 };
 
 export type CurrentUser = {
@@ -226,7 +226,7 @@ export type CurrentUser = {
     /**
      * This app's user id.
      */
-    id: number;
+    id: string;
     /**
      * Set by the user in this app.
      */
@@ -313,7 +313,7 @@ export type FinanceRequest = {
      * What it really cost, once finance records it.
      */
     finalCents?: number;
-    id: number;
+    id: string;
     kind: 'order' | 'reimbursement';
     preApproved: boolean;
     productUrl?: string;
@@ -321,7 +321,7 @@ export type FinanceRequest = {
     quantity?: number;
     requestedCents: number;
     requesterEmail: string;
-    requesterId: number;
+    requesterId: string;
     requesterName: string;
     status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
     unitCostCents?: number;
@@ -357,7 +357,7 @@ export type FinanceRequestDetails = {
      * What it really cost, once finance records it.
      */
     finalCents?: number;
-    id: number;
+    id: string;
     kind: 'order' | 'reimbursement';
     preApproved: boolean;
     productUrl?: string;
@@ -370,7 +370,7 @@ export type FinanceRequestDetails = {
     receiptsFolderUrl?: string;
     requestedCents: number;
     requesterEmail: string;
-    requesterId: number;
+    requesterId: string;
     requesterName: string;
     status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
     unitCostCents?: number;
@@ -385,7 +385,7 @@ export type FinanceRequestEvent = {
     action: 'status' | 'archived' | 'restored' | 'edited' | 'receipt_added' | 'receipt_removed';
     actorName?: string;
     finalCents?: number;
-    id: number;
+    id: string;
     note?: string;
     occurredAt: string;
     status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
@@ -428,7 +428,7 @@ export type Grant = {
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
      */
-    grantedBy?: number;
+    grantedBy?: string;
     /**
      * system: granted by the app itself rather than by a member.
      */
@@ -480,7 +480,7 @@ export type MemberActor = {
     /**
      * Absent once the member has been deleted.
      */
-    id?: number;
+    id?: string;
     kind: 'member';
     /**
      * Preferred name, else full name, else email. Absent once the member has been deleted.
@@ -514,7 +514,7 @@ export type OrderFields = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    budgetId: number;
+    budgetId: string;
     description: string;
     productUrl: string;
     quantity: number;
@@ -546,7 +546,7 @@ export type Profile = {
 export type Receipt = {
     contentType: string;
     filename: string;
-    id: number;
+    id: string;
     /**
      * Google Drive's embeddable viewer. Absent when files are stored locally.
      */
@@ -560,7 +560,7 @@ export type ReimbursementFields = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    budgetId: number;
+    budgetId: string;
     description: string;
     /**
      * Where the check is sent.
@@ -583,7 +583,7 @@ export type ReviewFinanceRequestInputBody = {
     /**
      * The newest event the reviewer was shown. The review is refused if the request has changed since.
      */
-    lastSeenEventId: number;
+    lastSeenEventId: string;
     /**
      * Shown to the requester.
      */
@@ -676,7 +676,7 @@ export type User = {
      * Capabilities no longer in the catalog are left out.
      */
     grants: Array<Grant>;
-    id: number;
+    id: string;
     /**
      * From the portal profile. Absent until the user has one and has loaded the app.
      */
@@ -725,7 +725,7 @@ export type UserWithCapabilities = {
      * Capabilities no longer in the catalog are left out.
      */
     grants: Array<Grant>;
-    id: number;
+    id: string;
     /**
      * From the portal profile. Absent until the user has one and has loaded the app.
      */
@@ -833,7 +833,7 @@ export type CreateTeamInputBodyWritable = {
 };
 
 export type CreatedBudgetOutputBodyWritable = {
-    id: number;
+    id: string;
 };
 
 export type CurrentUserWritable = {
@@ -854,7 +854,7 @@ export type CurrentUserWritable = {
     /**
      * This app's user id.
      */
-    id: number;
+    id: string;
     /**
      * Set by the user in this app.
      */
@@ -930,7 +930,7 @@ export type FinanceRequestDetailsWritable = {
      * What it really cost, once finance records it.
      */
     finalCents?: number;
-    id: number;
+    id: string;
     kind: 'order' | 'reimbursement';
     preApproved: boolean;
     productUrl?: string;
@@ -943,7 +943,7 @@ export type FinanceRequestDetailsWritable = {
     receiptsFolderUrl?: string;
     requestedCents: number;
     requesterEmail: string;
-    requesterId: number;
+    requesterId: string;
     requesterName: string;
     status: 'pending_review' | 'missing_receipt' | 'in_review' | 'approved' | 'ordered' | 'arrived' | 'paid' | 'rejected' | 'cancelled';
     unitCostCents?: number;
@@ -979,7 +979,7 @@ export type GrantWritable = {
     /**
      * users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted.
      */
-    grantedBy?: number;
+    grantedBy?: string;
     /**
      * system: granted by the app itself rather than by a member.
      */
@@ -1023,7 +1023,7 @@ export type NewRequestFormWritable = {
 };
 
 export type OrderFieldsWritable = {
-    budgetId: number;
+    budgetId: string;
     description: string;
     productUrl: string;
     quantity: number;
@@ -1039,7 +1039,7 @@ export type PreferredNameInputBodyWritable = {
 };
 
 export type ReimbursementFieldsWritable = {
-    budgetId: number;
+    budgetId: string;
     description: string;
     /**
      * Where the check is sent.
@@ -1058,7 +1058,7 @@ export type ReviewFinanceRequestInputBodyWritable = {
     /**
      * The newest event the reviewer was shown. The review is refused if the request has changed since.
      */
-    lastSeenEventId: number;
+    lastSeenEventId: string;
     /**
      * Shown to the requester.
      */
@@ -1123,7 +1123,7 @@ export type UserWritable = {
      * Capabilities no longer in the catalog are left out.
      */
     grants: Array<GrantWritable>;
-    id: number;
+    id: string;
     /**
      * From the portal profile. Absent until the user has one and has loaded the app.
      */
@@ -1168,7 +1168,7 @@ export type UserWithCapabilitiesWritable = {
      * Capabilities no longer in the catalog are left out.
      */
     grants: Array<GrantWritable>;
-    id: number;
+    id: string;
     /**
      * From the portal profile. Absent until the user has one and has loaded the app.
      */
@@ -1353,7 +1353,7 @@ export type CreateBudgetResponse = CreateBudgetResponses[keyof CreateBudgetRespo
 export type UpdateBudgetData = {
     body: BudgetFieldsWritable;
     path: {
-        budgetId: number;
+        budgetId: string;
     };
     query?: never;
     url: '/api/finance/budgets/{budgetId}';
@@ -1470,7 +1470,7 @@ export type CreateOrderResponse = CreateOrderResponses[keyof CreateOrderResponse
 export type EditOrderData = {
     body: OrderFieldsWritable;
     path: {
-        requestId: number;
+        requestId: string;
     };
     query?: never;
     url: '/api/finance/orders/{requestId}';
@@ -1554,7 +1554,7 @@ export type CreateReimbursementResponse = CreateReimbursementResponses[keyof Cre
 export type EditReimbursementData = {
     body: ReimbursementFieldsWritable;
     path: {
-        requestId: number;
+        requestId: string;
     };
     query?: never;
     url: '/api/finance/reimbursements/{requestId}';
@@ -1754,7 +1754,7 @@ export type ExportFinanceRequestsResponse = ExportFinanceRequestsResponses[keyof
 export type GetFinanceRequestData = {
     body?: never;
     path: {
-        requestId: number;
+        requestId: string;
     };
     query?: never;
     url: '/api/finance/requests/{requestId}';
@@ -1797,7 +1797,7 @@ export type GetFinanceRequestResponse = GetFinanceRequestResponses[keyof GetFina
 export type SetFinanceRequestArchivedData = {
     body: SetFinanceRequestArchivedInputBodyWritable;
     path: {
-        requestId: number;
+        requestId: string;
     };
     query?: never;
     url: '/api/finance/requests/{requestId}/archived';
@@ -1844,7 +1844,7 @@ export type SetFinanceRequestArchivedResponse = SetFinanceRequestArchivedRespons
 export type CancelFinanceRequestData = {
     body?: never;
     path: {
-        requestId: number;
+        requestId: string;
     };
     query?: never;
     url: '/api/finance/requests/{requestId}/cancel';
@@ -1891,7 +1891,7 @@ export type CancelFinanceRequestResponse = CancelFinanceRequestResponses[keyof C
 export type GetProductPreviewData = {
     body?: never;
     path: {
-        requestId: number;
+        requestId: string;
     };
     query?: never;
     url: '/api/finance/requests/{requestId}/product-preview';
@@ -1936,7 +1936,7 @@ export type UploadReceiptData = {
         file: Blob | File;
     };
     path: {
-        requestId: number;
+        requestId: string;
     };
     query?: never;
     url: '/api/finance/requests/{requestId}/receipts';
@@ -1995,8 +1995,8 @@ export type UploadReceiptResponse = UploadReceiptResponses[keyof UploadReceiptRe
 export type DeleteReceiptData = {
     body?: never;
     path: {
-        requestId: number;
-        receiptId: number;
+        requestId: string;
+        receiptId: string;
     };
     query?: never;
     url: '/api/finance/requests/{requestId}/receipts/{receiptId}';
@@ -2047,8 +2047,8 @@ export type DeleteReceiptResponse = DeleteReceiptResponses[keyof DeleteReceiptRe
 export type DownloadReceiptData = {
     body?: never;
     path: {
-        requestId: number;
-        receiptId: number;
+        requestId: string;
+        receiptId: string;
     };
     query?: never;
     url: '/api/finance/requests/{requestId}/receipts/{receiptId}';
@@ -2099,7 +2099,7 @@ export type DownloadReceiptResponse = DownloadReceiptResponses[keyof DownloadRec
 export type ReviewFinanceRequestData = {
     body: ReviewFinanceRequestInputBodyWritable;
     path: {
-        requestId: number;
+        requestId: string;
     };
     query?: never;
     url: '/api/finance/requests/{requestId}/status';
@@ -2431,7 +2431,7 @@ export type ListUsersResponse = ListUsersResponses[keyof ListUsersResponses];
 export type GetUserData = {
     body?: never;
     path: {
-        userId: number;
+        userId: string;
     };
     query?: never;
     url: '/api/users/{userId}';
@@ -2474,7 +2474,7 @@ export type GetUserResponse = GetUserResponses[keyof GetUserResponses];
 export type SetBranchData = {
     body: BranchInputBodyWritable;
     path: {
-        userId: number;
+        userId: string;
     };
     query?: never;
     url: '/api/users/{userId}/branch';
@@ -2517,7 +2517,7 @@ export type SetBranchResponse = SetBranchResponses[keyof SetBranchResponses];
 export type SetCapabilityData = {
     body: SetCapabilityInputBodyWritable;
     path: {
-        userId: number;
+        userId: string;
         capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
     };
     query?: never;
@@ -2561,7 +2561,7 @@ export type SetCapabilityResponse = SetCapabilityResponses[keyof SetCapabilityRe
 export type ListCapabilityHistoryData = {
     body?: never;
     path: {
-        userId: number;
+        userId: string;
     };
     query?: {
         /**
@@ -2613,7 +2613,7 @@ export type ListCapabilityHistoryResponse = ListCapabilityHistoryResponses[keyof
 export type SetAccountExpiryData = {
     body: ExpiryInputBodyWritable;
     path: {
-        userId: number;
+        userId: string;
     };
     query?: never;
     url: '/api/users/{userId}/expiry';
@@ -2656,7 +2656,7 @@ export type SetAccountExpiryResponse = SetAccountExpiryResponses[keyof SetAccoun
 export type RevokeCapabilityData = {
     body?: never;
     path: {
-        userId: number;
+        userId: string;
     };
     query: {
         capability: 'access_admin' | 'grant_any_capability' | 'edit_account_expiry' | 'edit_roles' | 'edit_all_branches' | 'manage_branches' | 'manage_teams' | 'request_funds' | 'finance_dashboard';
@@ -2705,7 +2705,7 @@ export type RevokeCapabilityResponse = RevokeCapabilityResponses[keyof RevokeCap
 export type GrantCapabilityData = {
     body: GrantRequestWritable;
     path: {
-        userId: number;
+        userId: string;
     };
     query?: never;
     url: '/api/users/{userId}/grants';
@@ -2748,7 +2748,7 @@ export type GrantCapabilityResponse = GrantCapabilityResponses[keyof GrantCapabi
 export type SetRoleData = {
     body: RoleInputBodyWritable;
     path: {
-        userId: number;
+        userId: string;
     };
     query?: never;
     url: '/api/users/{userId}/role';
@@ -2791,7 +2791,7 @@ export type SetRoleResponse = SetRoleResponses[keyof SetRoleResponses];
 export type SetTeamData = {
     body: SetTeamInputBodyWritable;
     path: {
-        userId: number;
+        userId: string;
     };
     query?: never;
     url: '/api/users/{userId}/team';

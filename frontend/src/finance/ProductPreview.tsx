@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { getProductPreview, getProductPreviewQueryKey } from '../api/client'
 import { SkeletonGroup, SkeletonLine } from '../Skeleton'
 
-export function ProductPreview({ requestId, productUrl }: { requestId: number; productUrl: string }) {
+export function ProductPreview({ requestId, productUrl }: { requestId: string; productUrl: string }) {
   const { data: preview, isPending } = useQuery({
     queryKey: [...getProductPreviewQueryKey({ path: { requestId } }), productUrl],
     queryFn: async ({ signal }) => (await getProductPreview({ path: { requestId }, signal, throwOnError: true })).data,

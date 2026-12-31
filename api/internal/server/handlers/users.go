@@ -119,7 +119,7 @@ type UserWithCapabilities struct {
 }
 
 type UserIDInput struct {
-	UserID int64 `path:"userId" minimum:"1"`
+	UserID string `path:"userId" format:"uuid" maxLength:"36"`
 }
 
 type UserWithCapabilitiesOutput struct{ Body UserWithCapabilities }
@@ -150,7 +150,7 @@ func withoutManagerFields(u store.User) store.User {
 	return u
 }
 
-func (h *handlers) userByID(ctx context.Context, id int64) (store.User, error) {
+func (h *handlers) userByID(ctx context.Context, id string) (store.User, error) {
 	u, err := h.deps.Store.GetUser(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.User{}, errUserNotFound()
@@ -168,7 +168,7 @@ func (h *handlers) exemptAlwaysAdminFromExpiry(u store.User) store.User {
 	return u
 }
 
-func (h *handlers) userWithCapabilities(ctx context.Context, id int64) (*UserWithCapabilitiesOutput, error) {
+func (h *handlers) userWithCapabilities(ctx context.Context, id string) (*UserWithCapabilitiesOutput, error) {
 	u, err := h.userByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -198,15 +198,15 @@ type UserOutput struct{ Body store.User }
 const whoseExpiryIsFixedNote = "Nobody can change their own expiry, and accounts listed in ALWAYS_ADMIN_EMAILS can't be given one."
 
 func (h *handlers) setAccountExpiry(ctx context.Context, in *ExpiryInput) (*UserOutput, error) {
-	me, _ := auth.UserFromContext(ctx)
-	if in.UserID == me.ID {
-		return nil, huma.Error403Forbidden("you can't change your own account expiry")
-	}
-	if err := h.requireCanEdit(ctx, in.UserID); err != nil {
-		return nil, err
-	}
 	target, err := h.userByID(ctx, in.UserID)
 	if err != nil {
+		return nil, err
+	}
+	me, _ := auth.UserFromContext(ctx)
+	if target.ID == me.ID {
+		return nil, huma.Error403Forbidden("you can't change your own account expiry")
+	}
+	if err := h.requireCanEdit(ctx, target.ID); err != nil {
 		return nil, err
 	}
 	if target.AlwaysAdmin && in.Body.ExpiresAt != nil {
@@ -217,7 +217,7 @@ func (h *handlers) setAccountExpiry(ctx context.Context, in *ExpiryInput) (*User
 }
 
 // updatedUser turns the result of a store update into the response: the user as they are now.
-func (h *handlers) updatedUser(ctx context.Context, id int64, found bool, err error) (*UserOutput, error) {
+func (h *handlers) updatedUser(ctx context.Context, id string, found bool, err error) (*UserOutput, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +251,7 @@ func (h *handlers) setRole(ctx context.Context, in *RoleInput) (*UserOutput, err
 
 func errUserNotFound() error { return huma.Error404NotFound("user not found") }
 
-func (h *handlers) requireUserExists(ctx context.Context, id int64) error {
+func (h *handlers) requireUserExists(ctx context.Context, id string) error {
 	ok, err := h.deps.Store.UserExists(ctx, id)
 	if err != nil {
 		return err

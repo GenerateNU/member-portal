@@ -78,7 +78,7 @@ func trimRequiredText(fieldName, text string) (string, error) {
 	return text, nil
 }
 
-func (h *handlers) editFinanceRequest(ctx context.Context, requestID int64, kind finance.Kind, fields store.FinanceRequestFields) (*FinanceRequestOutput, error) {
+func (h *handlers) editFinanceRequest(ctx context.Context, requestID string, kind finance.Kind, fields store.FinanceRequestFields) (*FinanceRequestOutput, error) {
 	me, err := h.requireRequester(ctx, requestID)
 	if err != nil {
 		return nil, err

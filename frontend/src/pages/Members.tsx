@@ -58,7 +58,7 @@ export function Members() {
 
   // Offset paging can repeat someone if a member joins between pages: show each once.
   const members = useMemo(() => {
-    const seen = new Set<number>()
+    const seen = new Set<string>()
     return (usersQuery.data?.pages ?? []).flatMap((p) => p.users).filter((u) => !seen.has(u.id) && seen.add(u.id))
   }, [usersQuery.data])
 

@@ -26,7 +26,7 @@ export function BranchBudgets({
   open: boolean
   onToggle: () => void
   canEdit: boolean
-  savedBudgetId: number | null
+  savedBudgetId: string | null
   onSaved: (saved: SavedBudget) => void
   onSavedHighlightEnd: () => void
 }) {

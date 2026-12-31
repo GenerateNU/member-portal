@@ -97,7 +97,7 @@ func seedAccounts(ctx context.Context, pool *pgxpool.Pool) error {
 			yesterday := time.Now().AddDate(0, 0, -1)
 			expiresAt = &yesterday
 		}
-		var id int64
+		var id string
 		err := pool.QueryRow(ctx,
 			`INSERT INTO users (supabase_id, email, nuid, full_name, role, expires_at)
 			 VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), $5, $6)

@@ -23,24 +23,24 @@ import (
 const pngBytes = "\x89PNG\r\n\x1a\n receipt"
 
 type financeRequest struct {
-	ID             int64
+	ID             string
 	Kind           string
 	Status         string
 	RequestedCents int64
 	FinalCents     *int64
 	Events         []struct {
-		ID                   int64
+		ID                   string
 		Action, Status, Note string
 	}
 	Receipts []struct {
-		ID          int64
+		ID          string
 		ContentType string
 	}
 	Voucher *struct{ PayeeName, PayeeNUID, IndexCode string }
 }
 
 type budget struct {
-	ID                                           int64
+	ID                                           string
 	Code                                         string
 	CommittedCents, PendingCents, AllocatedCents int64
 }
@@ -88,33 +88,33 @@ func createBudgetWithMinimumRole(t *testing.T, code, minimumRole string) budget 
 	return budgetByCode(t, code)
 }
 
-func orderBody(budgetID int64, productURL string) string {
-	return fmt.Sprintf(`{"budgetId":%d,"productUrl":%q,"description":"Motor drivers","vendor":"Pololu","unitCostCents":1250,"quantity":4}`, budgetID, productURL)
+func orderBody(budgetID string, productURL string) string {
+	return fmt.Sprintf(`{"budgetId":%q,"productUrl":%q,"description":"Motor drivers","vendor":"Pololu","unitCostCents":1250,"quantity":4}`, budgetID, productURL)
 }
 
-func reimbursementBody(budgetID int64, purchasedOn string) string {
-	return fmt.Sprintf(`{"budgetId":%d,"description":"Team dinner","totalCents":5000,"purchasedOn":%q,"mailingAddress":"360 Huntington Ave, Boston","preApproved":false}`, budgetID, purchasedOn)
+func reimbursementBody(budgetID string, purchasedOn string) string {
+	return fmt.Sprintf(`{"budgetId":%q,"description":"Team dinner","totalCents":5000,"purchasedOn":%q,"mailingAddress":"360 Huntington Ave, Boston","preApproved":false}`, budgetID, purchasedOn)
 }
 
-func requestPath(id int64, suffix string) string {
-	return fmt.Sprintf("/api/finance/requests/%d%s", id, suffix)
+func requestPath(id string, suffix string) string {
+	return fmt.Sprintf("/api/finance/requests/%s%s", id, suffix)
 }
 
 func reviewBody(seen financeRequest, fields string) string {
 	if !strings.Contains(fields, `"finalCents"`) {
 		fields += `,"finalCents":null`
 	}
-	return fmt.Sprintf(`{%s,"lastSeenEventId":%d}`, fields, seen.Events[len(seen.Events)-1].ID)
+	return fmt.Sprintf(`{%s,"lastSeenEventId":%q}`, fields, seen.Events[len(seen.Events)-1].ID)
 }
 
-func review(t *testing.T, email string, id int64, fields string, wantStatus int, out any) {
+func review(t *testing.T, email string, id string, fields string, wantStatus int, out any) {
 	t.Helper()
 	var current financeRequest
 	request(t, email, http.MethodGet, requestPath(id, ""), "", http.StatusOK, &current)
 	request(t, email, http.MethodPut, requestPath(id, "/status"), reviewBody(current, fields), wantStatus, out)
 }
 
-func uploadReceipt(t *testing.T, email string, requestID int64, content string) (status int) {
+func uploadReceipt(t *testing.T, email string, requestID string, content string) (status int) {
 	t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
@@ -226,7 +226,7 @@ func TestReviewIsRefusedAfterReceiptsChange(t *testing.T) {
 	firstReceiptID := seen.Receipts[0].ID
 	uploadReceipt(t, email, seen.ID, pngBytes)
 	checkOutdatedApprovalIsRefused("receipt_added")
-	request(t, email, http.MethodDelete, requestPath(seen.ID, fmt.Sprintf("/receipts/%d", firstReceiptID)), "", http.StatusOK, nil)
+	request(t, email, http.MethodDelete, requestPath(seen.ID, fmt.Sprintf("/receipts/%s", firstReceiptID)), "", http.StatusOK, nil)
 	checkOutdatedApprovalIsRefused("receipt_removed")
 	request(t, finance, http.MethodPut, requestPath(seen.ID, "/status"), reviewBody(seen, `"status":"approved"`), http.StatusOK, nil)
 }
@@ -241,13 +241,13 @@ func TestRequesterEditsUntilApproval(t *testing.T) {
 
 	var seen, order, reimbursement financeRequest
 	request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com"), http.StatusCreated, &seen)
-	orderPath := fmt.Sprintf("/api/finance/orders/%d", seen.ID)
+	orderPath := fmt.Sprintf("/api/finance/orders/%s", seen.ID)
 	edited := strings.Replace(orderBody(newBudget.ID, "https://example.com/2"), `"quantity":4`, `"quantity":2`, 1)
 	request(t, other, http.MethodPut, orderPath, edited, http.StatusNotFound, nil)
 	request(t, finance, http.MethodPut, orderPath, edited, http.StatusNotFound, nil)
 	request(t, email, http.MethodPut, orderPath, orderBody(b.ID, "javascript:alert(1)"), http.StatusUnprocessableEntity, nil)
 	request(t, email, http.MethodPut, orderPath, orderBody(directorsOnly.ID, "https://example.com"), http.StatusUnprocessableEntity, nil)
-	request(t, email, http.MethodPut, fmt.Sprintf("/api/finance/reimbursements/%d", seen.ID), reimbursementBody(b.ID, "2026-01-02"), http.StatusNotFound, nil)
+	request(t, email, http.MethodPut, fmt.Sprintf("/api/finance/reimbursements/%s", seen.ID), reimbursementBody(b.ID, "2026-01-02"), http.StatusNotFound, nil)
 
 	request(t, email, http.MethodPut, orderPath, edited, http.StatusOK, &order)
 	if last := order.Events[len(order.Events)-1]; order.RequestedCents != 2500 || order.Status != "pending_review" || last.Action != "edited" {
@@ -275,7 +275,7 @@ func TestRequesterEditsUntilApproval(t *testing.T) {
 	request(t, email, http.MethodPut, orderPath, edited, http.StatusConflict, nil)
 
 	request(t, email, http.MethodPost, "/api/finance/reimbursements", reimbursementBody(b.ID, "2026-01-02"), http.StatusCreated, &reimbursement)
-	reimbursementPath := fmt.Sprintf("/api/finance/reimbursements/%d", reimbursement.ID)
+	reimbursementPath := fmt.Sprintf("/api/finance/reimbursements/%s", reimbursement.ID)
 	request(t, email, http.MethodPut, reimbursementPath, reimbursementBody(b.ID, "2999-01-01"), http.StatusUnprocessableEntity, nil)
 	request(t, email, http.MethodPut, reimbursementPath, strings.Replace(reimbursementBody(b.ID, "2026-01-03"), "5000", "4200", 1), http.StatusOK, &reimbursement)
 	if reimbursement.RequestedCents != 4200 || reimbursement.Status != "missing_receipt" {
@@ -318,7 +318,7 @@ func TestReimbursementNeedsReceipt(t *testing.T) {
 		t.Fatalf("after upload = %+v, want in_review with one PNG", r)
 	}
 
-	receiptPath := requestPath(r.ID, fmt.Sprintf("/receipts/%d", r.Receipts[0].ID))
+	receiptPath := requestPath(r.ID, fmt.Sprintf("/receipts/%s", r.Receipts[0].ID))
 	request(t, finance, http.MethodGet, receiptPath, "", http.StatusOK, nil)
 	if got := countStoredReceipts(t, r.ID); got != 1 {
 		t.Errorf("%d files stored after one accepted upload, want 1", got)
@@ -335,17 +335,17 @@ func TestReimbursementNeedsReceipt(t *testing.T) {
 		t.Errorf("%d files in the request's folder after uploading again, want 1", got)
 	}
 	review(t, finance, r.ID, `"status":"paid"`, http.StatusOK, &r)
-	request(t, email, http.MethodDelete, requestPath(r.ID, fmt.Sprintf("/receipts/%d", r.Receipts[0].ID)), "", http.StatusConflict, nil)
+	request(t, email, http.MethodDelete, requestPath(r.ID, fmt.Sprintf("/receipts/%s", r.Receipts[0].ID)), "", http.StatusConflict, nil)
 	if status := uploadReceipt(t, email, r.ID, pngBytes); status != http.StatusConflict {
 		t.Errorf("uploading to a paid request = %d, want 409", status)
 	}
 	if err := os.RemoveAll(receiptsDir); err != nil {
 		t.Fatal(err)
 	}
-	request(t, finance, http.MethodGet, requestPath(r.ID, fmt.Sprintf("/receipts/%d", r.Receipts[0].ID)), "", http.StatusNotFound, nil)
+	request(t, finance, http.MethodGet, requestPath(r.ID, fmt.Sprintf("/receipts/%s", r.Receipts[0].ID)), "", http.StatusNotFound, nil)
 }
 
-func countStoredReceipts(t *testing.T, requestID int64) int {
+func countStoredReceipts(t *testing.T, requestID string) int {
 	t.Helper()
 	var folderID string
 	if err := database.Pool.QueryRow(t.Context(), `SELECT drive_folder_id FROM finance_requests WHERE id = $1`, requestID).Scan(&folderID); err != nil {
@@ -382,16 +382,16 @@ func TestFinanceRequestsArePrivate(t *testing.T) {
 	request(t, other, http.MethodGet, "/api/finance/requests?scope=orders&kind=reimbursement&branch=All+branches", "", http.StatusOK, &page)
 	for _, r := range page.Requests {
 		if r.Kind != "order" {
-			t.Errorf("scope=orders listed %s %d", r.Kind, r.ID)
+			t.Errorf("scope=orders listed %s %s", r.Kind, r.ID)
 		}
 	}
 	request(t, owner, http.MethodGet, "/api/finance/requests?status=missing_receipt&status=in_review", "", http.StatusOK, &page)
 	if len(page.Requests) != 1 || page.Requests[0].ID != reimbursement.ID {
-		t.Errorf("own requests missing a receipt or in review = %+v, want only %d", page.Requests, reimbursement.ID)
+		t.Errorf("own requests missing a receipt or in review = %+v, want only %s", page.Requests, reimbursement.ID)
 	}
 	request(t, signInFinanceReviewer(t), http.MethodGet, "/api/finance/requests?scope=all&kind=order&q=test-private", "", http.StatusOK, &page)
 	if len(page.Requests) != 1 || page.Requests[0].ID != order.ID {
-		t.Errorf("search by budget = %+v, want only %d", page.Requests, order.ID)
+		t.Errorf("search by budget = %+v, want only %s", page.Requests, order.ID)
 	}
 }
 
@@ -428,7 +428,7 @@ func TestBudgetCodesAreUnique(t *testing.T) {
 	createBudget(t, "SW-SW-01")
 	b := createBudget(t, "TEST-UNIQUE")
 	body := `{"code":"SW-SW-01","branchId":null,"teamName":null,"minimumRole":"member","lineItem":"Materials","indexCode":"390255","active":true,"allocatedCents":null}`
-	request(t, finance, http.MethodPut, fmt.Sprintf("/api/finance/budgets/%d", b.ID), body, http.StatusConflict, nil)
+	request(t, finance, http.MethodPut, fmt.Sprintf("/api/finance/budgets/%s", b.ID), body, http.StatusConflict, nil)
 }
 
 func TestExportFinanceRequestsAsCSV(t *testing.T) {
@@ -455,14 +455,44 @@ func TestExportFinanceRequestsAsCSV(t *testing.T) {
 		t.Fatalf("exported %d lines, want a heading and 2 requests", len(exported))
 	}
 	for i, want := range []map[string]string{
-		{"Member portal link": memberPortalURL + fmt.Sprintf("/requests/%d", reimbursement.ID), "Vendor": "", "Quantity": "", "Unit cost": "", "Requested": "50.00", "Final": "", "Purchased on": "2026-01-15", "Archived": ""},
-		{"Member portal link": memberPortalURL + fmt.Sprintf("/requests/%d", order.ID), "Vendor": "Pololu", "Quantity": "4", "Unit cost": "12.50", "Requested": "50.00", "Final": "", "Purchased on": "", "Archived": ""},
+		{"Member portal link": memberPortalURL + "/requests/" + reimbursement.ID, "Vendor": "", "Quantity": "", "Unit cost": "", "Requested": "50.00", "Final": "", "Purchased on": "2026-01-15", "Archived": ""},
+		{"Member portal link": memberPortalURL + "/requests/" + order.ID, "Vendor": "Pololu", "Quantity": "4", "Unit cost": "12.50", "Requested": "50.00", "Final": "", "Purchased on": "", "Archived": ""},
 	} {
 		for heading, cell := range want {
 			if got := exported[i+1][slices.Index(exported[0], heading)]; got != cell {
 				t.Errorf("%s: %s = %q, want %q", want["Member portal link"], heading, got, cell)
 			}
 		}
+	}
+}
+
+func TestFinanceRequestsArePagedNewestFirst(t *testing.T) {
+	b := createBudget(t, "TEST-PAGING")
+	email := "paging-requester@generatenu.test"
+	signIn(t, email)
+	var newestFirst []string
+	for range 5 {
+		var order financeRequest
+		request(t, email, http.MethodPost, "/api/finance/orders", orderBody(b.ID, "https://example.com"), http.StatusCreated, &order)
+		newestFirst = append([]string{order.ID}, newestFirst...)
+	}
+	var listed []string
+	for before := ""; ; {
+		var page struct {
+			Requests   []financeRequest
+			NextBefore *int64
+		}
+		request(t, email, http.MethodGet, "/api/finance/requests?limit=2"+before, "", http.StatusOK, &page)
+		for _, r := range page.Requests {
+			listed = append(listed, r.ID)
+		}
+		if page.NextBefore == nil {
+			break
+		}
+		before = fmt.Sprintf("&before=%d", *page.NextBefore)
+	}
+	if !slices.Equal(listed, newestFirst) {
+		t.Errorf("listed %v, want %v", listed, newestFirst)
 	}
 }
 
@@ -570,7 +600,7 @@ func TestMembersChargeOnlyBudgetsAtOrBelowTheirPlaceInTheOrgChart(t *testing.T) 
 		request(t, adminEmail, http.MethodPost, "/api/teams",
 			fmt.Sprintf(`{"name":%q,"branch":%q,"semester":%q,"year":2026}`, team.name, team.branch, team.semester), http.StatusCreated, nil)
 	}
-	budgetIDs := map[string]int64{}
+	budgetIDs := map[string]string{}
 	for code, access := range map[string]string{
 		"ACCESS-ALL":        `"branchId":null,"teamName":null,"minimumRole":"member"`,
 		"ACCESS-DIRECTORS":  `"branchId":null,"teamName":null,"minimumRole":"director"`,
@@ -581,7 +611,7 @@ func TestMembersChargeOnlyBudgetsAtOrBelowTheirPlaceInTheOrgChart(t *testing.T) 
 		"ACCESS-DRONES":     `"branchId":"hardware","teamName":"Drones","minimumRole":"member"`,
 		"ACCESS-SW-ROVERS":  `"branchId":"software","teamName":"Rovers","minimumRole":"member"`,
 	} {
-		var created struct{ ID int64 }
+		var created struct{ ID string }
 		request(t, signInFinanceReviewer(t), http.MethodPost, "/api/finance/budgets",
 			fmt.Sprintf(`{"code":%q,%s,"lineItem":"Materials","indexCode":"390255","active":true,"allocatedCents":null}`, code, access),
 			http.StatusCreated, &created)
@@ -628,8 +658,8 @@ func TestMembersChargeOnlyBudgetsAtOrBelowTheirPlaceInTheOrgChart(t *testing.T) 
 				}
 				body := orderBody(budgetID, "https://example.com")
 				request(t, email, http.MethodPost, "/api/finance/orders", body, createStatus, nil)
-				request(t, email, http.MethodPut, fmt.Sprintf("/api/finance/orders/%d", own.ID), body, editStatus, nil)
-				request(t, email, http.MethodPut, fmt.Sprintf("/api/finance/orders/%d", own.ID),
+				request(t, email, http.MethodPut, fmt.Sprintf("/api/finance/orders/%s", own.ID), body, editStatus, nil)
+				request(t, email, http.MethodPut, fmt.Sprintf("/api/finance/orders/%s", own.ID),
 					orderBody(budgetIDs["ACCESS-ALL"], "https://example.com"), http.StatusOK, nil)
 			}
 		})

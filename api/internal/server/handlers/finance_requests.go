@@ -129,7 +129,7 @@ func (h *handlers) registerFinanceRequests(api huma.API) {
 
 type FinanceRequestOutput struct{ Body store.FinanceRequestDetails }
 
-func (h *handlers) financeRequestOutput(ctx context.Context, id int64) (*FinanceRequestOutput, error) {
+func (h *handlers) financeRequestOutput(ctx context.Context, id string) (*FinanceRequestOutput, error) {
 	details, err := h.deps.Store.GetFinanceRequest(ctx, id)
 	if err != nil {
 		return nil, financeRequestError(err)
@@ -157,15 +157,15 @@ var orderViewers = []capability.Requirement{
 	capability.FinanceDashboard, capability.RequestFunds.WithModifier(capability.ViewAllOrders),
 }
 
-func (h *handlers) memberPortalRequestURL(requestID int64) string {
+func (h *handlers) memberPortalRequestURL(requestID string) string {
 	if h.deps.Config.MemberPortalURL == "" {
 		return ""
 	}
-	return fmt.Sprintf("%s/requests/%d", h.deps.Config.MemberPortalURL, requestID)
+	return fmt.Sprintf("%s/requests/%s", h.deps.Config.MemberPortalURL, requestID)
 }
 
 type FinanceRequestIDInput struct {
-	RequestID int64 `path:"requestId" minimum:"1"`
+	RequestID string `path:"requestId" format:"uuid" maxLength:"36"`
 }
 
 func (h *handlers) getFinanceRequest(ctx context.Context, in *FinanceRequestIDInput) (*FinanceRequestOutput, error) {
@@ -193,7 +193,7 @@ func (h *handlers) canViewFinanceRequest(ctx context.Context, request store.Fina
 		(request.Kind == finance.Order && set.HasAny(orderViewers...)), nil
 }
 
-func (h *handlers) requireRequester(ctx context.Context, requestID int64) (*auth.User, error) {
+func (h *handlers) requireRequester(ctx context.Context, requestID string) (*auth.User, error) {
 	me, _ := auth.UserFromContext(ctx)
 	details, err := h.deps.Store.GetFinanceRequest(ctx, requestID)
 	if err != nil {

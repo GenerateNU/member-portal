@@ -8,7 +8,7 @@ const COPY_LABELS = { idle: 'Copy link', copied: 'Copied', failed: "Couldn't cop
 
 const COPY_ICONS = { idle: LinkIcon, copied: CheckIcon, failed: XIcon }
 
-export function CopyRequestLinkButton({ requestId }: { requestId: number }) {
+export function CopyRequestLinkButton({ requestId }: { requestId: string }) {
   const [copyStatus, setCopyStatus] = useState<keyof typeof COPY_LABELS>('idle')
 
   useEffect(() => {

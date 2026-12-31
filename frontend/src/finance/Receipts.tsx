@@ -106,7 +106,7 @@ export function Receipts({ request, isRequester }: { request: FinanceRequestDeta
   )
 }
 
-function OpenReceiptButton({ requestId, receipt }: { requestId: number; receipt: Receipt }) {
+function OpenReceiptButton({ requestId, receipt }: { requestId: string; receipt: Receipt }) {
   const [failure, setFailure] = useState<unknown>(null)
 
   async function open() {

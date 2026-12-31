@@ -43,7 +43,7 @@ func (h *handlers) slackRequestLink(r store.FinanceRequest) string {
 }
 
 // Sent in the background: Slack being slow or down must not hold up a request that is already saved.
-func (h *handlers) sendToSlack(requestID int64, send func(context.Context) error) {
+func (h *handlers) sendToSlack(requestID string, send func(context.Context) error) {
 	if h.deps.Slack == nil {
 		return
 	}

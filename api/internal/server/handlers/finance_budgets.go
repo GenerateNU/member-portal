@@ -77,7 +77,7 @@ type BudgetFieldsInput struct{ Body store.BudgetFields }
 
 type CreatedBudgetOutput struct {
 	Body struct {
-		ID int64 `json:"id"`
+		ID string `json:"id" format:"uuid"`
 	}
 }
 
@@ -96,7 +96,7 @@ func (h *handlers) createBudget(ctx context.Context, in *BudgetFieldsInput) (*Cr
 }
 
 type UpdateBudgetInput struct {
-	BudgetID int64 `path:"budgetId" minimum:"1"`
+	BudgetID string `path:"budgetId" format:"uuid" maxLength:"36"`
 	Body     store.BudgetFields
 }
 
