@@ -66,7 +66,12 @@ func (h *handlers) createOrder(ctx context.Context, in *struct{ Body OrderFields
 	if err != nil {
 		return nil, err
 	}
-	return h.createFinanceRequest(ctx, finance.Order, fields)
+	created, err := h.createFinanceRequest(ctx, finance.Order, fields)
+	if err != nil {
+		return nil, err
+	}
+	h.tellFinanceAboutRequest(created.Body.FinanceRequest)
+	return created, nil
 }
 
 type EditOrderInput struct {

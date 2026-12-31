@@ -53,7 +53,14 @@ func (h *handlers) reviewFinanceRequest(ctx context.Context, in *ReviewFinanceRe
 	if err != nil {
 		return nil, financeRequestError(err)
 	}
-	return h.financeRequestOutput(ctx, in.RequestID)
+	after, err := h.financeRequestOutput(ctx, in.RequestID)
+	if err != nil {
+		return nil, err
+	}
+	if before.Body.Status != in.Body.Status || note != "" {
+		h.tellRequesterAboutReview(after.Body.FinanceRequest, in.Body.Status, note)
+	}
+	return after, nil
 }
 
 type SetFinanceRequestArchivedInput struct {
