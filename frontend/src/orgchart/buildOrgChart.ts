@@ -1,4 +1,4 @@
-import type { Branch, OrgChartMember } from '../api/client'
+import type { Branch, User } from '../api/client'
 import { memberDisplayName } from '../names'
 import { ROLES_IN_RANK_ORDER, type Role } from '../roles'
 import { teamLabel } from '../teams'
@@ -11,7 +11,7 @@ export type OrgChartNode = {
   level: 0 | 1 | 2 | 3 | 4
   /** The branch's color, or gray for people without one. Absent on the top card. */
   color?: string
-  people: OrgChartMember[]
+  people: User[]
   /** Shown when nobody holds the position. */
   emptyText?: string
   /** For a node that mixes roles, which its subtitle can't name. */
@@ -20,8 +20,8 @@ export type OrgChartNode = {
 }
 
 /** Everyone in one tree: executive directors, then each branch's directors, chiefs, and its teams' leads and members. */
-export function buildOrgChart(members: OrgChartMember[], branches: Branch[]): OrgChartNode {
-  const people = members.toSorted((a, b) => memberDisplayName(a).localeCompare(memberDisplayName(b)))
+export function buildOrgChart(users: User[], branches: Branch[]): OrgChartNode {
+  const people = users.toSorted((a, b) => memberDisplayName(a).localeCompare(memberDisplayName(b)))
   const executiveDirectors = withRole(people, 'executive_director')
   const others = people.filter((u) => u.role !== 'executive_director')
   const unassigned = others.filter((u) => !u.branch)
@@ -49,11 +49,11 @@ export function countPeopleBelow(node: OrgChartNode): number {
   return node.children.reduce((total, child) => total + child.people.length + countPeopleBelow(child), 0)
 }
 
-function withRole(people: OrgChartMember[], role: Role) {
+function withRole(people: User[], role: Role) {
   return people.filter((u) => u.role === role)
 }
 
-function branchNode({ id, name, color }: Branch, people: OrgChartMember[]): OrgChartNode {
+function branchNode({ id, name, color }: Branch, people: User[]): OrgChartNode {
   const chiefs = withRole(people, 'chief')
   const teams = teamNodes(id, color, people)
   return {
@@ -71,7 +71,7 @@ function branchNode({ id, name, color }: Branch, people: OrgChartMember[]): OrgC
   }
 }
 
-function teamNodes(branchId: string, color: string, people: OrgChartMember[]): OrgChartNode[] {
+function teamNodes(branchId: string, color: string, people: User[]): OrgChartNode[] {
   const leads = withRole(people, 'lead')
   const members = withRole(people, 'member')
 
@@ -133,7 +133,7 @@ function teamNodes(branchId: string, color: string, people: OrgChartMember[]): O
   return nodes
 }
 
-function noBranchNode(people: OrgChartMember[]): OrgChartNode {
+function noBranchNode(people: User[]): OrgChartNode {
   const title = 'No branch'
   const color = 'var(--color-gray-400)'
   // Highest role first. The sort is stable, so names stay in order within a role.
