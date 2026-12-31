@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, Navigate, useParams } from 'react-router'
+import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { getUserOptions } from '../api/client'
 import { BranchLabel } from '../BranchLabel'
 import { CapabilityHistory } from '../CapabilityHistory'
@@ -33,6 +33,11 @@ import { fadeInClassName, textLinkClassName } from '../ui/sharedClassNames'
 
 export function MemberProfile() {
   const { state } = useAuth()
+  const { openedFromPath } = (useLocation().state ?? {}) as { openedFromPath?: string }
+  const back =
+    openedFromPath === '/org-chart'
+      ? { to: openedFromPath, label: 'Back to org chart' }
+      : { to: '/members', label: 'Back to members' }
   const userId = useParams().userId!
   const query = useQuery(getUserOptions({ path: { userId } }))
 
@@ -41,7 +46,7 @@ export function MemberProfile() {
   if (userId === me.id) return <Navigate to="/profile" replace />
   if (query.error?.status === 422) return <Navigate to="/members" replace />
 
-  if (query.isPending) return <MemberProfileSkeleton />
+  if (query.isPending) return <MemberProfileSkeleton back={back} />
   if (query.isError) {
     return (
       <Page>
@@ -49,8 +54,8 @@ export function MemberProfile() {
           <PageHeading>Can't load this profile</PageHeading>
           <ErrorMessage error={query.error} />
           <p>
-            <Link to="/members" className={textLinkClassName}>
-              Back to members
+            <Link to={back.to} className={textLinkClassName}>
+              {back.label}
             </Link>
           </p>
         </Card>
@@ -74,7 +79,7 @@ export function MemberProfile() {
 
   return (
     <Page key={user.id}>
-      <BackButton to="/members" label="Back to members" />
+      <BackButton {...back} />
       <Card className={fadeInClassName}>
         <ProfileHeader name={name} email={user.email} />
         <DetailList>
@@ -124,10 +129,10 @@ export function MemberProfile() {
   )
 }
 
-function MemberProfileSkeleton() {
+function MemberProfileSkeleton({ back }: { back: { to: string; label: string } }) {
   return (
     <Page>
-      <BackButton to="/members" label="Back to members" />
+      <BackButton {...back} />
       <SkeletonGroup label="Loading profile">
         <div className="flex flex-col gap-4">
           <Card>
