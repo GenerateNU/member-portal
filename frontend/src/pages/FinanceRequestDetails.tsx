@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { PencilIcon } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import {
   cancelFinanceRequestMutation,
@@ -30,6 +31,8 @@ import { Button } from '../ui/Button'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { buttonClassName } from '../ui/buttonClassName'
 import { Card } from '../ui/Card'
+import { closeModal } from '../ui/closeModal'
+import { ConfirmModal } from '../ui/ConfirmModal'
 import { Detail, DetailList } from '../ui/DetailList'
 import { PageHeading, SectionHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
@@ -210,22 +213,42 @@ function RequestFacts({ request }: { request: RequestDetails }) {
 
 function CancelButton({ requestId }: { requestId: string }) {
   const showUpdatedRequest = useShowUpdatedRequest()
+  const [confirming, setConfirming] = useState(false)
+  const modal = useRef<HTMLDialogElement>(null)
   const cancel = useMutation({
     ...cancelFinanceRequestMutation(),
-    onSuccess: showUpdatedRequest,
+    onSuccess: async (request) => {
+      // Showing the cancelled request removes this button and its modal, so let the modal fade out first.
+      await closeModal(modal.current)
+      showUpdatedRequest(request)
+    },
   })
   return (
     <>
       <Button
         variant="secondary"
-        busy={cancel.isPending}
+        aria-haspopup="dialog"
         onClick={() => {
-          if (window.confirm("Cancel this request? You can't undo this.")) cancel.mutate({ path: { requestId } })
+          cancel.reset()
+          setConfirming(true)
         }}
       >
         Cancel request
       </Button>
-      <ErrorMessage role="alert" error={cancel.error} />
+      {confirming && (
+        <ConfirmModal
+          ref={modal}
+          title="Cancel this request?"
+          confirmLabel="Cancel request"
+          dismissLabel="Keep request"
+          busy={cancel.isPending}
+          error={cancel.error}
+          onConfirm={() => cancel.mutate({ path: { requestId } })}
+          onClose={() => setConfirming(false)}
+        >
+          You can’t undo this.
+        </ConfirmModal>
+      )}
     </>
   )
 }
