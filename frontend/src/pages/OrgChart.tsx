@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { listUsers, listUsersQueryKey, type User } from '../api/client'
 import { useBranches } from '../branches'
 import { buildOrgChart, type OrgChartNode } from '../orgchart/buildOrgChart'
@@ -10,6 +10,7 @@ import { Card } from '../ui/Card'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { PageHeading } from '../ui/Heading'
 import { Page } from '../ui/Page'
+import { PanZoom, type PanZoomHandle } from '../ui/PanZoom'
 import { useAuth } from '../useAuth'
 
 const EVERYONE_QUERY = { activeOnly: true, limit: 100 }
@@ -51,6 +52,7 @@ export function OrgChart() {
       <Card className="min-h-0 flex-1 gap-0 p-0">
         <div className="border-b border-ink px-6 py-4">
           <PageHeading>Org Chart</PageHeading>
+          <p className="text-sm text-muted">Drag to move around, and scroll or pinch to zoom.</p>
         </div>
         {root ? (
           <Chart root={root} myId={state.user.id} />
@@ -72,6 +74,7 @@ function Chart({ root, myId }: { root: OrgChartNode; myId: string }) {
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(
     () => new Set(root.children.map((branch) => branch.id)),
   )
+  const panZoomRef = useRef<PanZoomHandle>(null)
   const layout = useMemo(() => layoutOrgChart(root, collapsedIds), [root, collapsedIds])
 
   function toggle(node: OrgChartNode) {
@@ -79,38 +82,43 @@ function Chart({ root, myId }: { root: OrgChartNode; myId: string }) {
     if (next.has(node.id)) expandAll(node, next)
     else next.add(node.id)
     setCollapsedIds(next)
+    panZoomRef.current?.fit(layoutOrgChart(root, next))
   }
 
   return (
-    <div className="flex-1 overflow-auto bg-[radial-gradient(var(--color-gray-300)_1px,transparent_1px)] bg-size-[20px_20px] p-8">
-      <div className="relative mx-auto" style={{ width: layout.width, height: layout.height }}>
-        <svg
-          className="absolute inset-0 overflow-visible"
-          width={layout.width}
-          height={layout.height}
-          fill="none"
-          strokeWidth={4}
-          aria-hidden="true"
-        >
-          {layout.lines.map(({ id, path, color }) => (
-            <path
-              key={id}
-              d={path}
-              stroke={color}
-              className="transition-[d,opacity] duration-200 ease-out starting:opacity-0"
-            />
-          ))}
-        </svg>
-        {layout.cards.map((card) => (
-          <OrgChartCard
-            key={card.node.id}
-            card={card}
-            myId={myId}
-            onToggle={card.collapsible ? () => toggle(card.node) : undefined}
+    <PanZoom
+      ref={panZoomRef}
+      label="Org chart"
+      width={layout.width}
+      height={layout.height}
+      className="flex-1 bg-[radial-gradient(var(--color-gray-300)_1px,transparent_1px)] bg-size-[20px_20px]"
+    >
+      <svg
+        className="absolute inset-0 overflow-visible"
+        width={layout.width}
+        height={layout.height}
+        fill="none"
+        strokeWidth={4}
+        aria-hidden="true"
+      >
+        {layout.lines.map(({ id, path, color }) => (
+          <path
+            key={id}
+            d={path}
+            stroke={color}
+            className="transition-[d,opacity] duration-200 ease-out starting:opacity-0"
           />
         ))}
-      </div>
-    </div>
+      </svg>
+      {layout.cards.map((card) => (
+        <OrgChartCard
+          key={card.node.id}
+          card={card}
+          myId={myId}
+          onToggle={card.collapsible ? () => toggle(card.node) : undefined}
+        />
+      ))}
+    </PanZoom>
   )
 }
 
