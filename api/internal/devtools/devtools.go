@@ -24,6 +24,9 @@ func NewApp(ctx context.Context, pool *pgxpool.Pool, deps server.Deps) (*fiber.A
 	if err := seedAccounts(ctx, pool); err != nil {
 		return nil, fmt.Errorf("seeding dev accounts: %w", err)
 	}
+	if err := seedOrgChart(ctx, pool); err != nil {
+		return nil, fmt.Errorf("seeding sample org chart: %w", err)
+	}
 	deps.Auth = authenticator{}
 	// The real portal doesn't know these accounts, so the API asks itself for their profiles.
 	deps.Portal = portal.NewClient("http://localhost:" + deps.Config.Port + portalPath)
