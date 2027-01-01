@@ -22,15 +22,18 @@ import { SectionHeading } from '../ui/Heading'
 import { Notice } from '../ui/Notice'
 import { Page } from '../ui/Page'
 import { TextLink } from '../ui/TextLink'
+import { useToast } from '../useToast'
 
 export function MyProfile() {
   const { state, patchCurrentUserLocally } = useAuth()
   const [draft, setDraft] = useState<string | null>(null)
+  const showToast = useToast()
   const save = useMutation({
     ...setPreferredNameMutation(),
     onSuccess: (_, { body }) => {
       patchCurrentUserLocally({ preferredName: body.preferredName || undefined })
       setDraft(null)
+      showToast(body.preferredName ? `Preferred name changed to ${body.preferredName}.` : 'Preferred name removed.')
     },
   })
 
