@@ -2,12 +2,11 @@ package devtools
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/role"
@@ -82,35 +81,29 @@ func findAccount(email string) (account, bool) {
 }
 
 // seedAccounts adds the missing accounts and leaves existing ones as they are.
-func seedAccounts(ctx context.Context, pool *pgxpool.Pool) error {
-	st := store.New(pool)
+func seedAccounts(ctx context.Context, db *gorm.DB) error {
+	st := store.New(db)
 	for _, a := range accounts {
 		if a.role == "" {
 			continue
 		}
-		var fullName string
+		user := store.User{SupabaseID: a.supabaseID, Email: &a.email, Role: a.role}
 		if a.nuid != "" {
-			fullName = a.name
+			user.NUID, user.FullName = &a.nuid, &a.name
 		}
-		var expiresAt *time.Time
 		if a.expired {
 			yesterday := time.Now().AddDate(0, 0, -1)
-			expiresAt = &yesterday
+			user.ExpiresAt = &yesterday
 		}
-		var id string
-		err := pool.QueryRow(ctx,
-			`INSERT INTO users (supabase_id, email, nuid, full_name, role, expires_at)
-			 VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), $5, $6)
-			 ON CONFLICT DO NOTHING RETURNING id`, a.supabaseID, a.email, a.nuid, fullName, a.role, expiresAt,
-		).Scan(&id)
-		if errors.Is(err, pgx.ErrNoRows) {
+		created := db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&user)
+		if created.Error != nil {
+			return created.Error
+		}
+		if created.RowsAffected == 0 {
 			continue
 		}
-		if err != nil {
-			return err
-		}
 		for _, g := range slices.Concat(capability.GrantedWithRole(a.role), a.grants) {
-			if _, err := st.AddGrant(ctx, id, g.Capability, g.Modifier, store.ChangedBySystem); err != nil {
+			if _, err := st.AddGrant(ctx, user.ID, g.Capability, g.Modifier, store.ChangedBySystem); err != nil {
 				return err
 			}
 		}

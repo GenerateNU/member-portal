@@ -35,6 +35,7 @@ const memberPortalURL = "https://members.generatenu.test"
 var (
 	app         *fiber.App
 	database    *db.DB
+	dataStore   *store.Store
 	receiptsDir string
 )
 
@@ -83,9 +84,10 @@ func runWithDatabase(m *testing.M) (int, error) {
 		return 0, err
 	}
 
+	dataStore = store.New(database.Gorm)
 	app, _ = server.New(server.Deps{
 		Config:       config.Config{AlwaysAdminEmails: []string{adminEmail}, MemberPortalURL: memberPortalURL},
-		Store:        store.New(database.Pool),
+		Store:        dataStore,
 		Auth:         emailAsTokenAuthenticator{},
 		ReceiptFiles: localfiles.NewDirectory(receiptsDir),
 	})

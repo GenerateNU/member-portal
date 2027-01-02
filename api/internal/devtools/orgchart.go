@@ -7,11 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/GenerateNU/member-portal/api/internal/capability"
 	"github.com/GenerateNU/member-portal/api/internal/role"
+	"github.com/GenerateNU/member-portal/api/internal/semester"
 	"github.com/GenerateNU/member-portal/api/internal/store"
 )
 
@@ -78,17 +79,16 @@ var sampleGroups = []sampleGroup{
 }
 
 // seedOrgChart adds the missing sample teams and people and leaves existing ones as they are.
-func seedOrgChart(ctx context.Context, pool *pgxpool.Pool) error {
+func seedOrgChart(ctx context.Context, db *gorm.DB) error {
+	insertMissing := db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Session(&gorm.Session{})
 	for _, t := range sampleTeams {
-		if _, err := pool.Exec(ctx,
-			`INSERT INTO teams (id, name, branch, semester, year) VALUES ($1, $2, $3, 'fall', 2026)
-			 ON CONFLICT DO NOTHING`, t.id, t.name, t.branch,
-		); err != nil {
+		team := store.Team{ID: t.id, Name: t.name, Branch: t.branch, Semester: semester.Fall, Year: 2026}
+		if err := insertMissing.Create(&team).Error; err != nil {
 			return err
 		}
 	}
 
-	st := store.New(pool)
+	st := store.New(db)
 	n := 0
 	for _, g := range sampleGroups {
 		var expiresAt *time.Time
@@ -96,27 +96,37 @@ func seedOrgChart(ctx context.Context, pool *pgxpool.Pool) error {
 			yesterday := time.Now().AddDate(0, 0, -1)
 			expiresAt = &yesterday
 		}
+		var branch, teamID *string
+		if g.branch != "" {
+			branch = &g.branch
+		}
+		if g.team != "" {
+			// The team is looked up, so one that was moved or never added leaves the person without a team.
+			var team store.Team
+			err := db.WithContext(ctx).Take(&team, "id = ? AND branch = ?", g.team, g.branch).Error
+			if err == nil {
+				teamID = &team.ID
+			} else if !errors.Is(err, store.ErrNotFound) {
+				return err
+			}
+		}
 		for _, name := range g.names {
 			n++
 			words := strings.Fields(strings.ToLower(name))
 			email := words[0] + "." + words[len(words)-1] + "@generatenu.test"
-			var id string
-			// The team is looked up, so one that was moved or never added leaves the person without a team.
-			err := pool.QueryRow(ctx,
-				`INSERT INTO users (supabase_id, email, full_name, role, expires_at, branch, team_id)
-				 VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''),
-				         (SELECT id FROM teams WHERE id = NULLIF($7, '')::uuid AND branch = $6))
-				 ON CONFLICT DO NOTHING RETURNING id`,
-				fmt.Sprintf("00000000-0000-0000-0001-%012d", n), email, name, g.role, expiresAt, g.branch, g.team,
-			).Scan(&id)
-			if errors.Is(err, pgx.ErrNoRows) {
+			user := store.User{
+				SupabaseID: fmt.Sprintf("00000000-0000-0000-0001-%012d", n), Email: &email, FullName: &name,
+				Role: g.role, ExpiresAt: expiresAt, Branch: branch, TeamID: teamID,
+			}
+			created := insertMissing.Create(&user)
+			if created.Error != nil {
+				return created.Error
+			}
+			if created.RowsAffected == 0 {
 				continue
 			}
-			if err != nil {
-				return err
-			}
 			for _, p := range capability.GrantedWithRole(g.role) {
-				if _, err := st.AddGrant(ctx, id, p.Capability, p.Modifier, store.ChangedBySystem); err != nil {
+				if _, err := st.AddGrant(ctx, user.ID, p.Capability, p.Modifier, store.ChangedBySystem); err != nil {
 					return err
 				}
 			}

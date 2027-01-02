@@ -2,13 +2,14 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/GenerateNU/member-portal/api/internal/auth"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
@@ -18,201 +19,176 @@ import (
 var ErrNUIDTaken = errors.New("NUID belongs to another user")
 
 func (s *Store) EnsureUser(ctx context.Context, supabaseID, email string) (string, error) {
-	var (
-		id     string
-		stored *string
-	)
-	err := s.pool.QueryRow(ctx, `SELECT id, email FROM users WHERE supabase_id = $1`, supabaseID).Scan(&id, &stored)
+	var user User
+	err := s.db.WithContext(ctx).Select("id", "email").Take(&user, "supabase_id = ?", supabaseID).Error
 	switch {
-	case errors.Is(err, pgx.ErrNoRows):
+	case errors.Is(err, ErrNotFound):
 		// Insert only when missing, so that most requests write nothing.
-		err = s.pool.QueryRow(ctx,
-			`INSERT INTO users (supabase_id, email) VALUES ($1, NULLIF($2, ''))
-			 ON CONFLICT (supabase_id) DO UPDATE SET email = EXCLUDED.email
-			 RETURNING id`, supabaseID, email,
-		).Scan(&id)
-		return id, err
+		user = User{SupabaseID: supabaseID, Email: nilIfEmpty(email), Role: role.Member}
+		err = s.db.WithContext(ctx).Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "supabase_id"}},
+			DoUpdates: clause.AssignmentColumns([]string{"email"}),
+		}).Create(&user).Error
+		// A simultaneous first sign-in can break the email's unique constraint, which ON CONFLICT (supabase_id) doesn't cover.
+		if isUniqueViolation(err) {
+			var existing User
+			if s.db.WithContext(ctx).Select("id").Take(&existing, "supabase_id = ?", supabaseID).Error == nil {
+				return existing.ID, nil
+			}
+		}
+		if err != nil {
+			return "", err
+		}
 	case err != nil:
 		return "", err
-	case email != "" && (stored == nil || *stored != email):
-		_, err = s.pool.Exec(ctx, `UPDATE users SET email = $2 WHERE id = $1`, id, email)
+	case email != "" && (user.Email == nil || *user.Email != email):
+		err = s.userByID(ctx, user.ID).Update("email", email).Error
 	}
-	return id, err
+	return user.ID, err
+}
+
+func (s *Store) userByID(ctx context.Context, id string) *gorm.DB {
+	return s.db.WithContext(ctx).Model(&User{}).Where("id = ?", id)
+}
+
+func nilIfEmpty(text string) *string {
+	if text == "" {
+		return nil
+	}
+	return &text
 }
 
 func (s *Store) SavePortalProfile(ctx context.Context, id, nuid, fullName string) error {
-	_, err := s.pool.Exec(ctx,
-		`UPDATE users SET nuid = NULLIF($2, ''), full_name = NULLIF($3, '')
-		 WHERE id = $1 AND (nuid IS DISTINCT FROM NULLIF($2, '') OR full_name IS DISTINCT FROM NULLIF($3, ''))`,
-		id, nuid, fullName)
-	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
+	storedNUID, storedFullName := nilIfEmpty(nuid), nilIfEmpty(fullName)
+	err := s.userByID(ctx, id).
+		Where("(nuid IS DISTINCT FROM ? OR full_name IS DISTINCT FROM ?)", storedNUID, storedFullName).
+		Updates(map[string]any{"nuid": storedNUID, "full_name": storedFullName}).Error
+	if isUniqueViolation(err) {
 		return ErrNUIDTaken
 	}
 	return err
 }
 
 func (s *Store) SetPreferredName(ctx context.Context, id, name string) error {
-	_, err := s.pool.Exec(ctx, `UPDATE users SET preferred_name = NULLIF($2, '') WHERE id = $1`, id, name)
-	return err
+	return s.userByID(ctx, id).Update("preferred_name", nilIfEmpty(name)).Error
 }
 
 func (s *Store) SetExpiry(ctx context.Context, id string, expiresAt *time.Time) (bool, error) {
-	tag, err := s.pool.Exec(ctx, `UPDATE users SET expires_at = $2 WHERE id = $1`, id, expiresAt)
-	return tag.RowsAffected() == 1, err
+	return changedOneRow(s.userByID(ctx, id).Update("expires_at", expiresAt))
 }
 
 // SetRole also grants what the new role brings and the old one didn't, and removes what only the old one brought. It leaves
 // alone what both bring, so a revoked grant stays revoked, and anything a member granted by hand.
 func (s *Store) SetRole(ctx context.Context, id string, r role.Role) (bool, error) {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return false, err
-	}
-	defer tx.Rollback(ctx) //nolint:errcheck
-
-	// Lock the user while reading their old role, so two role changes can't overlap.
-	var old role.Role
-	err = tx.QueryRow(ctx, `SELECT role FROM users WHERE id = $1 FOR UPDATE`, id).Scan(&old)
-	if errors.Is(err, pgx.ErrNoRows) {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Lock the user while reading their old role, so two role changes can't overlap.
+		var user User
+		if err := tx.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).Select("role").Take(&user, "id = ?", id).Error; err != nil {
+			return err
+		}
+		// Save the new role.
+		if err := tx.Model(&User{}).Where("id = ?", id).Update("role", r).Error; err != nil {
+			return err
+		}
+		before, after := capability.GrantedWithRole(user.Role), capability.GrantedWithRole(r)
+		// Grant what only the new role brings, and log it.
+		for _, name := range capabilityNamesMissingFrom(before, after) {
+			if _, err := insertGrant(tx, newGrant(id, name, "", ChangedBySystem)); err != nil {
+				return err
+			}
+		}
+		// Remove what only the old role brought, except grants made by hand, and log it.
+		_, err := revokeGrants(tx, tx.Where("user_id = ? AND capability IN ? AND granted_by_kind = ?",
+			id, capabilityNamesMissingFrom(after, before), ActorKindSystem), ChangedBySystem)
+		return err
+	})
+	if errors.Is(err, ErrNotFound) {
 		return false, nil
 	}
-	if err != nil {
-		return false, err
-	}
-	// Save the new role.
-	if _, err := tx.Exec(ctx, `UPDATE users SET role = $2 WHERE id = $1`, id, r); err != nil {
-		return false, err
-	}
-
-	before, after := capability.GrantedWithRole(old), capability.GrantedWithRole(r)
-	kind, memberID := ChangedBySystem.kind(), ChangedBySystem.memberIDOrNil()
-	// Grant what only the new role brings, and log it.
-	if _, err := tx.Exec(ctx,
-		`WITH added AS (
-			INSERT INTO capability_grants (user_id, capability, modifier, granted_by_kind, granted_by)
-			SELECT $1, c, '', $3, $4 FROM unnest($2::text[]) AS c
-			ON CONFLICT DO NOTHING
-			RETURNING user_id, capability, modifier, granted_by_kind, granted_by
-		)
-		`+logGranted,
-		id, capabilityNamesMissingFrom(before, after), kind, memberID); err != nil {
-		return false, err
-	}
-	// Remove what only the old role brought, except grants made by hand, and log it.
-	if _, err := tx.Exec(ctx,
-		`WITH removed AS (
-			DELETE FROM capability_grants
-			WHERE user_id = $1 AND capability = ANY($2) AND granted_by_kind = $3
-			RETURNING user_id, capability, modifier
-		)
-		`+logRevoked,
-		id, capabilityNamesMissingFrom(after, before), ActorKindSystem, kind, memberID); err != nil {
-		return false, err
-	}
-	return true, tx.Commit(ctx)
+	return err == nil, err
 }
 
 // capabilityNamesMissingFrom names the capabilities in ps that others lacks.
-func capabilityNamesMissingFrom(others, ps []capability.Permission) []string {
-	names := []string{}
+func capabilityNamesMissingFrom(others, ps []capability.Permission) []capability.Capability {
+	var names []capability.Capability
 	for _, p := range ps {
 		if !slices.Contains(others, p) {
-			names = append(names, string(p.Capability))
+			names = append(names, p.Capability)
 		}
 	}
 	return names
 }
 
 func (s *Store) Grants(ctx context.Context, userID string) (grants []capability.Permission, r role.Role, expired bool, err error) {
-	rows, err := s.pool.Query(ctx,
-		`SELECT `+accountExpired+`, users.role, g.capability, g.modifier
-		 FROM users LEFT JOIN capability_grants g ON g.user_id = users.id
-		 WHERE users.id = $1`, userID)
+	var rows []struct {
+		Expired    bool
+		Role       role.Role
+		Capability *capability.Capability
+		Modifier   capability.Modifier
+	}
+	err = s.db.WithContext(ctx).Table("users").
+		Select(accountExpired+" AS expired, users.role, g.capability, g.modifier").
+		Joins("LEFT JOIN capability_grants g ON g.user_id = users.id").
+		Where("users.id = ?", userID).Find(&rows).Error
 	if err != nil {
 		return nil, "", false, err
 	}
-	var c, m *string
-	_, err = pgx.ForEachRow(rows, []any{&expired, &r, &c, &m}, func() error {
-		if c != nil {
-			grants = append(grants, capability.Permission{Capability: capability.Capability(*c), Modifier: capability.Modifier(*m)})
+	for _, row := range rows {
+		r, expired = row.Role, row.Expired
+		if row.Capability != nil {
+			grants = append(grants, capability.Permission{Capability: *row.Capability, Modifier: row.Modifier})
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, "", false, err
 	}
 	return grants, r, expired, nil
 }
 
 type Grant struct {
-	Capability    capability.Capability `json:"capability"`
-	Modifier      capability.Modifier   `json:"modifier,omitempty" doc:"Absent for the capability itself."`
+	UserID        string                `json:"-" gorm:"primaryKey"`
+	Capability    capability.Capability `json:"capability" gorm:"primaryKey"`
+	Modifier      capability.Modifier   `json:"modifier,omitempty" gorm:"primaryKey" doc:"Absent for the capability itself."`
 	GrantedByKind ActorKind             `json:"grantedByKind" doc:"system: granted by the app itself rather than by a member."`
 	GrantedBy     *string               `json:"grantedBy,omitempty" format:"uuid" doc:"users.id of the member who granted it. Absent when grantedByKind is system, or once that member is deleted."`
-	GrantedAt     time.Time             `json:"grantedAt"`
+	GrantedAt     time.Time             `json:"grantedAt" gorm:"default:now()"`
 }
 
+func (Grant) TableName() string { return "capability_grants" }
+
 type User struct {
-	ID            string     `json:"id" format:"uuid"`
+	ID            string     `json:"id" format:"uuid" gorm:"default:gen_random_uuid()"`
 	SupabaseID    string     `json:"supabaseId,omitempty"`
 	Email         *string    `json:"email,omitempty"`
-	NUID          *string    `json:"nuid,omitempty" doc:"From the portal profile. Absent until the user has one and has loaded the app."`
+	NUID          *string    `json:"nuid,omitempty" gorm:"column:nuid" doc:"From the portal profile. Absent until the user has one and has loaded the app."`
 	FullName      *string    `json:"fullName,omitempty" doc:"From the portal profile."`
 	PreferredName *string    `json:"preferredName,omitempty" doc:"Set by the user in this app."`
 	Role          role.Role  `json:"role"`
 	Branch        *string    `json:"branch,omitempty" doc:"A branch's id. Absent until someone sets it."`
+	TeamID        *string    `json:"-"`
 	Team          *Team      `json:"team,omitempty" doc:"Absent when the user is not on a team."`
 	ExpiresAt     *time.Time `json:"expiresAt,omitempty" doc:"When the account stops holding capabilities. Absent if it never expires."`
-	Expired       bool       `json:"expired"`
-	AlwaysAdmin   bool       `json:"alwaysAdmin" doc:"Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires."`
-	CreatedAt     time.Time  `json:"createdAt"`
-	Grants        []Grant    `json:"grants" nullable:"false" doc:"Capabilities no longer in the catalog are left out."`
+	Expired       bool       `json:"expired" gorm:"->"`
+	AlwaysAdmin   bool       `json:"alwaysAdmin" gorm:"-" doc:"Listed in ALWAYS_ADMIN_EMAILS: always holds access_admin and never expires."`
+	CreatedAt     time.Time  `json:"createdAt" gorm:"autoCreateTime:false;default:now()"`
+	Grants        []Grant    `json:"grants" gorm:"foreignKey:UserID" nullable:"false" doc:"Capabilities no longer in the catalog are left out."`
 }
 
 const accountExpired = `(users.expires_at IS NOT NULL AND users.expires_at <= now())`
 
-const userColumns = `id, supabase_id::text, email, nuid, full_name, preferred_name, role, branch,
-	(SELECT json_build_object('id', id, 'name', name, 'branch', branch, 'semester', semester, 'year', year) FROM teams WHERE teams.id = users.team_id),
-	expires_at,
-	` + accountExpired + `, created_at`
+func usersWithTeamAndGrants(tx *gorm.DB) *gorm.DB {
+	return tx.Model(&User{}).Select("users.*, "+accountExpired+" AS expired").Preload("Team").
+		Preload("Grants", func(grants *gorm.DB) *gorm.DB { return grants.Order("capability, modifier") })
+}
 
-func scanUser(r pgx.CollectableRow) (User, error) {
-	u := User{Grants: []Grant{}}
-	return u, r.Scan(&u.ID, &u.SupabaseID, &u.Email, &u.NUID, &u.FullName, &u.PreferredName, &u.Role,
-		&u.Branch, &u.Team, &u.ExpiresAt, &u.Expired, &u.CreatedAt)
+func hideGrantsOutsideCatalog(user *User) {
+	user.Grants = slices.DeleteFunc(user.Grants, func(g Grant) bool { return !capability.InList(g.Capability, g.Modifier) })
 }
 
 func (s *Store) GetUser(ctx context.Context, id string) (User, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1`, id)
-	if err != nil {
+	var user User
+	if err := usersWithTeamAndGrants(s.db.WithContext(ctx)).Take(&user, "id = ?", id).Error; err != nil {
 		return User{}, err
 	}
-	u, err := pgx.CollectExactlyOneRow(rows, scanUser)
-	if err != nil {
-		return User{}, err
-	}
-	rows, err = s.pool.Query(ctx,
-		`SELECT `+grantColumns+` FROM capability_grants WHERE user_id = $1 ORDER BY capability, modifier`, id)
-	if err != nil {
-		return User{}, err
-	}
-	grants, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Grant])
-	if err != nil {
-		return User{}, err
-	}
-	for _, g := range grants {
-		if capability.InList(g.Capability, g.Modifier) {
-			u.Grants = append(u.Grants, g)
-		}
-	}
-	return u, nil
-}
-
-const grantColumns = `capability, modifier, granted_by_kind, granted_by, granted_at`
-
-// grantFields are the scan destinations for grantColumns.
-func grantFields(g *Grant) []any {
-	return []any{&g.Capability, &g.Modifier, &g.GrantedByKind, &g.GrantedBy, &g.GrantedAt}
+	hideGrantsOutsideCatalog(&user)
+	return user, nil
 }
 
 type ListUsersParams struct {
@@ -228,69 +204,34 @@ type ListUsersParams struct {
 const searchThreshold = "0.4"
 
 func (s *Store) ListUsers(ctx context.Context, p ListUsersParams) (users []User, more bool, err error) {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
-	if err != nil {
-		return nil, false, err
-	}
-	defer tx.Rollback(ctx) //nolint:errcheck
-
-	const listed = `(NOT $3::boolean OR NOT ` + accountExpired + ` OR lower(email) = ANY($4::text[]))`
-	const byName = `coalesce(preferred_name, full_name, email), id`
-	var rows pgx.Rows
-	if q := strings.ToLower(strings.TrimSpace(p.Query)); q == "" {
-		rows, err = tx.Query(ctx,
-			`SELECT `+userColumns+` FROM users WHERE `+listed+` ORDER BY `+byName+` LIMIT $1 OFFSET $2`,
-			p.Limit+1, p.Offset, p.ActiveOnly, p.NeverExpireEmails)
-	} else {
-		// Transaction-scoped so `<%` (unlike word_similarity(), it can use the trigram index) gets our threshold.
-		if _, err = tx.Exec(ctx, `SELECT set_config('pg_trgm.word_similarity_threshold', $1, true)`, searchThreshold); err != nil {
-			return nil, false, err
+	const byName = "coalesce(preferred_name, full_name, email), id"
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		query := usersWithTeamAndGrants(tx).Limit(p.Limit + 1).Offset(p.Offset)
+		if p.ActiveOnly {
+			query = query.Where("(NOT "+accountExpired+" OR lower(email) IN ?)", p.NeverExpireEmails)
 		}
-		rows, err = tx.Query(ctx,
-			`SELECT `+userColumns+` FROM users
-			 WHERE (search_text LIKE $6 OR $5 <% search_text) AND `+listed+`
-			 ORDER BY search_text LIKE $6 DESC, word_similarity($5, search_text) DESC, `+byName+`
-			 LIMIT $1 OFFSET $2`,
-			p.Limit+1, p.Offset, p.ActiveOnly, p.NeverExpireEmails, q, "%"+escapeLike(q)+"%")
-	}
-	if err != nil {
-		return nil, false, err
-	}
-	users, err = pgx.CollectRows(rows, scanUser)
+		if text := strings.ToLower(strings.TrimSpace(p.Query)); text == "" {
+			query = query.Order(byName)
+		} else {
+			// Transaction-scoped so `<%` (unlike word_similarity(), it can use the trigram index) gets our threshold.
+			if err := tx.Exec("SELECT set_config('pg_trgm.word_similarity_threshold', ?, true)", searchThreshold).Error; err != nil {
+				return err
+			}
+			containsText := "%" + escapeLike(text) + "%"
+			query = query.Where("(search_text LIKE ? OR ? <% search_text)", containsText, text).
+				Clauses(clause.OrderBy{Expression: gorm.Expr(
+					"search_text LIKE ? DESC, word_similarity(?, search_text) DESC, "+byName, containsText, text)})
+		}
+		return query.Find(&users).Error
+	}, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, false, err
 	}
 	users, more = splitPage(users, p.Limit)
-	if len(users) == 0 {
-		return users, false, nil
+	for i := range users {
+		hideGrantsOutsideCatalog(&users[i])
 	}
-
-	ids := make([]string, len(users))
-	index := make(map[string]int, len(users))
-	for i, u := range users {
-		ids[i] = u.ID
-		index[u.ID] = i
-	}
-	rows, err = tx.Query(ctx,
-		`SELECT user_id, `+grantColumns+` FROM capability_grants WHERE user_id = ANY($1) ORDER BY user_id, capability, modifier`,
-		ids)
-	if err != nil {
-		return nil, false, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			userID string
-			g      Grant
-		)
-		if err := rows.Scan(append([]any{&userID}, grantFields(&g)...)...); err != nil {
-			return nil, false, err
-		}
-		if i, ok := index[userID]; ok && capability.InList(g.Capability, g.Modifier) {
-			users[i].Grants = append(users[i].Grants, g)
-		}
-	}
-	return users, more, rows.Err()
+	return users, more, nil
 }
 
 func escapeLike(s string) string {
@@ -298,107 +239,90 @@ func escapeLike(s string) string {
 }
 
 func (s *Store) UserExists(ctx context.Context, id string) (bool, error) {
-	var ok bool
-	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, id).Scan(&ok)
-	return ok, err
+	var count int64
+	err := s.userByID(ctx, id).Count(&count).Error
+	return count > 0, err
 }
 
-const insertGrantEvents = `INSERT INTO capability_grant_events (user_id, capability, modifier, action, actor_kind, actor_id) `
+func newGrant(userID string, c capability.Capability, m capability.Modifier, grantedBy ChangedBy) *Grant {
+	return &Grant{UserID: userID, Capability: c, Modifier: m, GrantedByKind: grantedBy.kind(), GrantedBy: grantedBy.memberIDOrNil()}
+}
 
-// logGranted records the rows of a CTE named added.
-const logGranted = insertGrantEvents + `SELECT user_id, capability, modifier, 'granted', granted_by_kind, granted_by FROM added`
+// insertGrant also logs the grant. It does neither when the user already has it.
+func insertGrant(tx *gorm.DB, grant *Grant) (inserted bool, err error) {
+	created := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(grant)
+	if created.Error != nil || created.RowsAffected == 0 {
+		return false, created.Error
+	}
+	return true, tx.Create(&CapabilityGrantEvent{
+		UserID: grant.UserID, Capability: string(grant.Capability), Modifier: string(grant.Modifier), Action: capabilityGranted,
+		Actor: Actor{Kind: grant.GrantedByKind, ID: grant.GrantedBy},
+	}).Error
+}
 
-// logRevoked records the rows of a CTE named removed. The query's $4 and $5 must be the actor's kind and id.
-const logRevoked = insertGrantEvents + `SELECT user_id, capability, modifier, 'revoked', $4::text, $5::uuid FROM removed`
+// revokeGrants also logs each grant it removes.
+func revokeGrants(tx, matchingGrants *gorm.DB, revokedBy ChangedBy) (revoked int, err error) {
+	var grants []Grant
+	if err := matchingGrants.Clauses(clause.Returning{}).Delete(&grants).Error; err != nil || len(grants) == 0 {
+		return 0, err
+	}
+	events := make([]CapabilityGrantEvent, len(grants))
+	for i, grant := range grants {
+		events[i] = CapabilityGrantEvent{
+			UserID: grant.UserID, Capability: string(grant.Capability), Modifier: string(grant.Modifier), Action: capabilityRevoked,
+			Actor: Actor{Kind: revokedBy.kind(), ID: revokedBy.memberIDOrNil()},
+		}
+	}
+	return len(grants), tx.Create(&events).Error
+}
 
 func (s *Store) AddGrant(ctx context.Context, userID string, c capability.Capability, m capability.Modifier, grantedBy ChangedBy) (Grant, error) {
-	var g Grant
-	err := s.pool.QueryRow(ctx,
-		`WITH added AS (
-			INSERT INTO capability_grants (user_id, capability, modifier, granted_by_kind, granted_by)
-			VALUES ($1, $2, $3, $4, $5)
-			ON CONFLICT (user_id, capability, modifier) DO NOTHING
-			RETURNING user_id, `+grantColumns+`
-		), logged AS (
-			`+logGranted+`
-		)
-		SELECT `+grantColumns+` FROM added`,
-		userID, c, m, grantedBy.kind(), grantedBy.memberIDOrNil(),
-	).Scan(grantFields(&g)...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = s.pool.QueryRow(ctx,
-			`SELECT `+grantColumns+` FROM capability_grants WHERE user_id = $1 AND capability = $2 AND modifier = $3`,
-			userID, c, m,
-		).Scan(grantFields(&g)...)
-	}
-	return g, err
+	grant := newGrant(userID, c, m, grantedBy)
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		inserted, err := insertGrant(tx, grant)
+		if err != nil || inserted {
+			return err
+		}
+		*grant = Grant{}
+		return tx.Take(grant, "user_id = ? AND capability = ? AND modifier = ?", userID, c, m).Error
+	})
+	return *grant, err
 }
 
 func (s *Store) DeleteGrant(ctx context.Context, userID string, c capability.Capability, m capability.Modifier, revokedBy ChangedBy) (bool, error) {
 	var revoked int
-	err := s.pool.QueryRow(ctx,
-		`WITH removed AS (
-			DELETE FROM capability_grants
-			WHERE user_id = $1 AND capability = $2 AND ($3 = '' OR modifier = $3)
-			RETURNING user_id, capability, modifier
-		), logged AS (
-			`+logRevoked+`
-		)
-		SELECT count(*) FROM removed`,
-		userID, c, m, revokedBy.kind(), revokedBy.memberIDOrNil(),
-	).Scan(&revoked)
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) (err error) {
+		matchingGrants := tx.Where("user_id = ? AND capability = ?", userID, c)
+		if m != "" {
+			matchingGrants = matchingGrants.Where("modifier = ?", m)
+		}
+		revoked, err = revokeGrants(tx, matchingGrants, revokedBy)
+		return err
+	})
 	return revoked > 0, err
 }
 
 // SetCapabilityModifiers grants c and sets its modifiers to exactly modifiers.
 func (s *Store) SetCapabilityModifiers(ctx context.Context, userID string, c capability.Capability, modifiers []capability.Modifier, changedBy ChangedBy) error {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx) //nolint:errcheck
-
-	kind, memberID := changedBy.kind(), changedBy.memberIDOrNil()
-	if _, err := tx.Exec(ctx,
-		`WITH added AS (
-			INSERT INTO capability_grants (user_id, capability, modifier, granted_by_kind, granted_by)
-			VALUES ($1, $2, '', $3, $4) ON CONFLICT DO NOTHING
-			RETURNING user_id, capability, modifier, granted_by_kind, granted_by
-		)
-		`+logGranted,
-		userID, c, kind, memberID); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx,
-		`WITH removed AS (
-			DELETE FROM capability_grants
-			WHERE user_id = $1 AND capability = $2 AND modifier <> '' AND NOT modifier = ANY($3)
-			RETURNING user_id, capability, modifier
-		)
-		`+logRevoked,
-		userID, c, modifierNames(modifiers), kind, memberID); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx,
-		`WITH added AS (
-			INSERT INTO capability_grants (user_id, capability, modifier, granted_by_kind, granted_by)
-			SELECT $1, $2, m, $3, $4 FROM unnest($5::text[]) AS m
-			ON CONFLICT DO NOTHING
-			RETURNING user_id, capability, modifier, granted_by_kind, granted_by
-		)
-		`+logGranted,
-		userID, c, kind, memberID, modifierNames(modifiers)); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
-}
-
-func modifierNames(mods []capability.Modifier) []string {
-	out := make([]string, len(mods))
-	for i, m := range mods {
-		out[i] = string(m)
-	}
-	return out
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if _, err := insertGrant(tx, newGrant(userID, c, "", changedBy)); err != nil {
+			return err
+		}
+		unwantedGrants := tx.Where("user_id = ? AND capability = ? AND modifier <> ''", userID, c)
+		// GORM writes an empty list as NOT IN (NULL), which matches nothing.
+		if len(modifiers) > 0 {
+			unwantedGrants = unwantedGrants.Where("modifier NOT IN ?", modifiers)
+		}
+		if _, err := revokeGrants(tx, unwantedGrants, changedBy); err != nil {
+			return err
+		}
+		for _, modifier := range modifiers {
+			if _, err := insertGrant(tx, newGrant(userID, c, modifier, changedBy)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 var testUsers = []struct {
@@ -421,19 +345,16 @@ var testUsers = []struct {
 
 func (s *Store) SeedTestUsers(ctx context.Context) error {
 	for _, u := range testUsers {
-		var id string
-		err := s.pool.QueryRow(ctx,
-			`INSERT INTO users (supabase_id, email, nuid, full_name, role) VALUES ($1, $2, $3, $4, $5)
-			 ON CONFLICT DO NOTHING RETURNING id`, u.supabaseID, u.email, u.nuid, u.fullName, u.role,
-		).Scan(&id)
-		if errors.Is(err, pgx.ErrNoRows) {
+		user := User{SupabaseID: u.supabaseID, Email: &u.email, NUID: &u.nuid, FullName: &u.fullName, Role: u.role}
+		created := s.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&user)
+		if created.Error != nil {
+			return created.Error
+		}
+		if created.RowsAffected == 0 {
 			continue
 		}
-		if err != nil {
-			return err
-		}
 		for _, g := range slices.Concat(capability.GrantedWithRole(u.role), u.grants) {
-			if _, err := s.AddGrant(ctx, id, g.Capability, g.Modifier, ChangedBySystem); err != nil {
+			if _, err := s.AddGrant(ctx, user.ID, g.Capability, g.Modifier, ChangedBySystem); err != nil {
 				return err
 			}
 		}

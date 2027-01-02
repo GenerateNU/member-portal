@@ -1,9 +1,8 @@
 package store
 
 import (
-	"context"
-
-	"github.com/jackc/pgx/v5"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/GenerateNU/member-portal/api/internal/finance"
 )
@@ -12,20 +11,24 @@ type lockedFinanceRequest struct {
 	kind     finance.Kind
 	status   finance.Status
 	archived bool
-	receipts int
+	receipts int64
 
 	lastEventID string
 }
 
-func lockFinanceRequest(ctx context.Context, tx pgx.Tx, id string) (r lockedFinanceRequest, err error) {
-	if err = tx.QueryRow(ctx, `SELECT kind, status, archived_at IS NOT NULL FROM finance_requests WHERE id = $1 FOR UPDATE`, id).
-		Scan(&r.kind, &r.status, &r.archived); err != nil {
-		return r, err
+func lockFinanceRequest(tx *gorm.DB, id string) (lockedFinanceRequest, error) {
+	var request storedFinanceRequest
+	if err := tx.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).Select("kind", "status", "archived_at").
+		Take(&request, "id = ?", id).Error; err != nil {
+		return lockedFinanceRequest{}, err
 	}
-	// A separate statement, so it sees receipts and events committed while waiting for the lock.
-	err = tx.QueryRow(ctx,
-		`SELECT (SELECT count(*) FROM finance_receipts WHERE request_id = $1),
-			(SELECT id FROM finance_request_events WHERE request_id = $1 ORDER BY sequence_number DESC LIMIT 1)`, id,
-	).Scan(&r.receipts, &r.lastEventID)
-	return r, err
+	locked := lockedFinanceRequest{kind: request.Kind, status: request.Status, archived: request.ArchivedAt != nil}
+	// Separate statements, so they see receipts and events committed while waiting for the lock.
+	if err := tx.Model(&Receipt{}).Where("request_id = ?", id).Count(&locked.receipts).Error; err != nil {
+		return locked, err
+	}
+	var lastEvent FinanceRequestEvent
+	err := tx.Select("id").Where("request_id = ?", id).Order("sequence_number DESC").Limit(1).Find(&lastEvent).Error
+	locked.lastEventID = lastEvent.ID
+	return locked, err
 }

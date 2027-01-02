@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"gorm.io/gorm"
 
 	"github.com/GenerateNU/member-portal/api/internal/auth"
 	"github.com/GenerateNU/member-portal/api/internal/portal"
@@ -20,11 +20,11 @@ import (
 const portalPath = "/api/dev/portal"
 
 // NewApp is server.New with the test accounts seeded and available to sign in as.
-func NewApp(ctx context.Context, pool *pgxpool.Pool, deps server.Deps) (*fiber.App, error) {
-	if err := seedAccounts(ctx, pool); err != nil {
+func NewApp(ctx context.Context, db *gorm.DB, deps server.Deps) (*fiber.App, error) {
+	if err := seedAccounts(ctx, db); err != nil {
 		return nil, fmt.Errorf("seeding dev accounts: %w", err)
 	}
-	if err := seedOrgChart(ctx, pool); err != nil {
+	if err := seedOrgChart(ctx, db); err != nil {
 		return nil, fmt.Errorf("seeding sample org chart: %w", err)
 	}
 	deps.Auth = authenticator{}

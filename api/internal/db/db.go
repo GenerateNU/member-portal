@@ -9,6 +9,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 
 	"github.com/GenerateNU/member-portal/api/internal/config"
 )
@@ -18,6 +21,7 @@ var migrations embed.FS
 
 type DB struct {
 	Pool  *pgxpool.Pool
+	Gorm  *gorm.DB
 	local *localPostgres
 }
 
@@ -50,7 +54,16 @@ func Connect(ctx context.Context, url string) (*DB, error) {
 		pool.Close()
 		return nil, fmt.Errorf("pinging Postgres: %w", err)
 	}
-	return &DB{Pool: pool}, nil
+	// SQL and its values hold member details, so GORM must not log them.
+	gormDB, err := gorm.Open(postgres.New(postgres.Config{Conn: stdlib.OpenDBFromPool(pool)}), &gorm.Config{
+		SkipDefaultTransaction: true,
+		Logger:                 logger.Discard,
+	})
+	if err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("opening GORM: %w", err)
+	}
+	return &DB{Pool: pool, Gorm: gormDB}, nil
 }
 
 func (d *DB) Close() {

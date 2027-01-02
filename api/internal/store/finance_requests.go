@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5"
+	"gorm.io/gorm"
 
 	"github.com/GenerateNU/member-portal/api/internal/finance"
 )
@@ -27,30 +27,28 @@ type FinanceRequest struct {
 	RequesterID    string         `json:"requesterId" format:"uuid"`
 	RequesterName  string         `json:"requesterName"`
 	RequesterEmail string         `json:"requesterEmail"`
-	Budget         BudgetName     `json:"budget"`
+	Budget         BudgetName     `json:"budget" gorm:"embedded;embeddedPrefix:budget_"`
 
 	SequenceNumber int64 `json:"-"`
 }
 
 const financeRequestColumns = `r.id, r.sequence_number, r.kind, r.status, r.description, r.requested_cents, r.final_cents,
-	r.product_url, r.vendor, r.unit_cost_cents, r.quantity, r.purchased_on::text, r.pre_approved, r.created_at, r.archived_at,
-	r.requester_id, coalesce(users.preferred_name, users.full_name, users.email, ''), coalesce(users.email, ''),
-	b.id, b.code, ` + budgetBranchLabel + `, ` + budgetTeamLabel + `, b.line_item`
+	r.product_url, r.vendor, r.unit_cost_cents, r.quantity, r.purchased_on::text AS purchased_on, r.pre_approved, r.created_at, r.archived_at,
+	r.requester_id, coalesce(users.preferred_name, users.full_name, users.email, '') AS requester_name,
+	coalesce(users.email, '') AS requester_email,
+	b.id AS budget_id, b.code AS budget_code, ` + budgetBranchLabel + ` AS budget_branch, ` + budgetTeamLabel + ` AS budget_team,
+	b.line_item AS budget_line_item`
 
-const financeRequestTables = `finance_requests r
-	JOIN users ON users.id = r.requester_id
-	JOIN (` + budgetTables + `) ON b.id = r.budget_id`
-
-func (r *FinanceRequest) scanTargets() []any {
-	return []any{&r.ID, &r.SequenceNumber, &r.Kind, &r.Status, &r.Description, &r.RequestedCents, &r.FinalCents,
-		&r.ProductURL, &r.Vendor, &r.UnitCostCents, &r.Quantity, &r.PurchasedOn, &r.PreApproved, &r.CreatedAt, &r.ArchivedAt,
-		&r.RequesterID, &r.RequesterName, &r.RequesterEmail,
-		&r.Budget.ID, &r.Budget.Code, &r.Budget.Branch, &r.Budget.Team, &r.Budget.LineItem}
+func financeRequestsWithBudgets(tx *gorm.DB) *gorm.DB {
+	return tx.Table("finance_requests r").
+		Joins("JOIN users ON users.id = r.requester_id").
+		Joins("JOIN finance_budgets b ON b.id = r.budget_id").
+		Joins(joinBudgetBranches)
 }
 
 type VoucherDetails struct {
 	PayeeName      string `json:"payeeName"`
-	PayeeNUID      string `json:"payeeNuid"`
+	PayeeNUID      string `json:"payeeNuid" gorm:"column:payee_nuid"`
 	MailingAddress string `json:"mailingAddress"`
 	IndexCode      string `json:"indexCode"`
 	AccountCode    string `json:"accountCode"`
@@ -68,34 +66,32 @@ type FinanceRequestDetails struct {
 
 func (s *Store) GetFinanceRequest(ctx context.Context, id string) (FinanceRequestDetails, error) {
 	var d FinanceRequestDetails
-	voucher := VoucherDetails{AccountCode: finance.VoucherAccountCode}
-	err := s.pool.QueryRow(ctx,
-		`SELECT `+financeRequestColumns+`, coalesce(users.full_name, users.email, ''), coalesce(users.nuid, ''),
-			coalesce(r.mailing_address, ''), b.index_code, r.drive_folder_id
-		 FROM `+financeRequestTables+` WHERE r.id = $1`, id,
-	).Scan(append(d.scanTargets(), &voucher.PayeeName, &voucher.PayeeNUID, &voucher.MailingAddress,
-		&voucher.IndexCode, &d.DriveFolderID)...)
+	var row struct {
+		FinanceRequest
+		VoucherDetails
+		DriveFolderID *string
+	}
+	db := s.db.WithContext(ctx)
+	err := financeRequestsWithBudgets(db).
+		Select(financeRequestColumns+`, coalesce(users.full_name, users.email, '') AS payee_name, coalesce(users.nuid, '') AS payee_nuid,
+			coalesce(r.mailing_address, '') AS mailing_address, b.index_code, r.drive_folder_id`).
+		Take(&row, "r.id = ?", id).Error
 	if err != nil {
 		return d, err
 	}
+	d.FinanceRequest, d.DriveFolderID = row.FinanceRequest, row.DriveFolderID
 	if d.Kind == finance.Reimbursement {
-		d.Voucher = &voucher
+		row.AccountCode = finance.VoucherAccountCode
+		d.Voucher = &row.VoucherDetails
 	}
 
-	rows, err := s.pool.Query(ctx,
-		`SELECT e.id, e.action, e.status, e.final_cents, e.note, coalesce(users.preferred_name, users.full_name, users.email), e.occurred_at
-		 FROM finance_request_events e LEFT JOIN users ON users.id = e.actor_id WHERE e.request_id = $1 ORDER BY e.sequence_number`, id)
+	err = db.Table("finance_request_events e").
+		Select("e.id, e.action, e.status, e.final_cents, e.note, coalesce(users.preferred_name, users.full_name, users.email) AS actor_name, e.occurred_at").
+		Joins("LEFT JOIN users ON users.id = e.actor_id").
+		Where("e.request_id = ?", id).Order("e.sequence_number").Find(&d.Events).Error
 	if err != nil {
 		return d, err
 	}
-	if d.Events, err = pgx.CollectRows(rows, pgx.RowToStructByPos[FinanceRequestEvent]); err != nil {
-		return d, err
-	}
-	rows, err = s.pool.Query(ctx,
-		`SELECT id, filename, content_type, size_bytes, uploaded_at, drive_file_id FROM finance_receipts WHERE request_id = $1 ORDER BY uploaded_at, id`, id)
-	if err != nil {
-		return d, err
-	}
-	d.Receipts, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Receipt])
+	err = db.Where("request_id = ?", id).Order("uploaded_at, id").Find(&d.Receipts).Error
 	return d, err
 }

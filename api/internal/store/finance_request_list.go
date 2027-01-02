@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/jackc/pgx/v5"
+	"gorm.io/gorm"
 
 	"github.com/GenerateNU/member-portal/api/internal/finance"
 )
@@ -28,56 +28,59 @@ type ListFinanceRequestsParams struct {
 	Limit       int
 }
 
-const (
-	searchedRequestText = `concat_ws(' ', r.description, r.vendor, b.code, ` + budgetTeamLabel + `,
-		users.preferred_name, users.full_name, users.email)`
+const searchedRequestText = `concat_ws(' ', r.description, r.vendor, b.code, ` + budgetTeamLabel + `,
+	users.preferred_name, users.full_name, users.email)`
 
-	matchesRequester = `($1::uuid IS NULL OR r.requester_id = $1)`
-	matchesKind      = `($2 = '' OR r.kind = $2)`
-	matchesStatuses  = `(cardinality($3::text[]) = 0 OR r.status = ANY($3))`
-	matchesBranch    = `($4 = '' OR ` + budgetBranchLabel + ` = $4)`
-	matchesSearch    = `($5 = '' OR ` + searchedRequestText + ` ILIKE '%' || $5 || '%')`
-	matchesArchived  = `($6 = 'include' OR (r.archived_at IS NOT NULL) = ($6 = 'only'))`
-
-	financeRequestsMatchingFilters = financeRequestTables + `
-		WHERE ` + matchesRequester + ` AND ` + matchesKind + ` AND ` + matchesStatuses + `
-			AND ` + matchesBranch + ` AND ` + matchesSearch + ` AND ` + matchesArchived
-)
-
-func (p ListFinanceRequestsParams) filterArgs() []any {
-	return []any{p.RequesterID, string(p.Kind), statusNames(p.Statuses), p.Branch, escapeLike(strings.TrimSpace(p.Search)), string(p.Archived)}
+func (s *Store) financeRequestsMatchingFilters(ctx context.Context, p ListFinanceRequestsParams) *gorm.DB {
+	query := financeRequestsWithBudgets(s.db.WithContext(ctx))
+	if p.RequesterID != nil {
+		query = query.Where("r.requester_id = ?", *p.RequesterID)
+	}
+	if p.Kind != "" {
+		query = query.Where("r.kind = ?", p.Kind)
+	}
+	if len(p.Statuses) > 0 {
+		query = query.Where("r.status IN ?", p.Statuses)
+	}
+	if p.Branch != "" {
+		query = query.Where(budgetBranchLabel+" = ?", p.Branch)
+	}
+	if search := strings.TrimSpace(p.Search); search != "" {
+		query = query.Where(searchedRequestText+" ILIKE ?", "%"+escapeLike(search)+"%")
+	}
+	switch p.Archived {
+	case IncludeArchived:
+	case OnlyArchived:
+		query = query.Where("r.archived_at IS NOT NULL")
+	default:
+		query = query.Where("r.archived_at IS NULL")
+	}
+	return query
 }
 
 const maxCountedFinanceRequests = 99
 
 func (s *Store) CountFinanceRequests(ctx context.Context, p ListFinanceRequestsParams) (count int, more bool, err error) {
-	err = s.pool.QueryRow(ctx,
-		`SELECT count(*) FROM (SELECT 1 FROM `+financeRequestsMatchingFilters+` LIMIT $7) AS counted`,
-		append(p.filterArgs(), maxCountedFinanceRequests+1)...).Scan(&count)
-	return min(count, maxCountedFinanceRequests), count > maxCountedFinanceRequests, err
+	var counted int64
+	err = s.db.WithContext(ctx).
+		Table("(?) AS counted", s.financeRequestsMatchingFilters(ctx, p).Select("1").Limit(maxCountedFinanceRequests+1)).
+		Count(&counted).Error
+	return min(int(counted), maxCountedFinanceRequests), counted > maxCountedFinanceRequests, err
 }
 
 func (s *Store) ListFinanceRequests(ctx context.Context, p ListFinanceRequestsParams) (requests []FinanceRequest, more bool, err error) {
-	var limit *int
-	if p.Limit > 0 {
-		fetched := p.Limit + 1
-		limit = &fetched
+	query := s.financeRequestsMatchingFilters(ctx, p).Select(financeRequestColumns).Order("r.sequence_number DESC")
+	if p.Before != 0 {
+		query = query.Where("r.sequence_number < ?", p.Before)
 	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT `+financeRequestColumns+` FROM `+financeRequestsMatchingFilters+`
-			AND ($7 = 0 OR r.sequence_number < $7)
-		 ORDER BY r.sequence_number DESC LIMIT $8`,
-		append(p.filterArgs(), p.Before, limit)...)
-	if err != nil {
+	if p.Limit > 0 {
+		query = query.Limit(p.Limit + 1)
+	}
+	if err := query.Find(&requests).Error; err != nil {
 		return nil, false, err
 	}
-	requests, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (FinanceRequest, error) {
-		var r FinanceRequest
-		err := row.Scan(r.scanTargets()...)
-		return r, err
-	})
-	if err == nil && p.Limit > 0 {
+	if p.Limit > 0 {
 		requests, more = splitPage(requests, p.Limit)
 	}
-	return requests, more, err
+	return requests, more, nil
 }

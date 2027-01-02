@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/GenerateNU/member-portal/api/internal/auth"
 	"github.com/GenerateNU/member-portal/api/internal/capability"
@@ -152,7 +151,7 @@ func withoutManagerFields(u store.User) store.User {
 
 func (h *handlers) userByID(ctx context.Context, id string) (store.User, error) {
 	u, err := h.deps.Store.GetUser(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, store.ErrNotFound) {
 		return store.User{}, errUserNotFound()
 	}
 	if err != nil {

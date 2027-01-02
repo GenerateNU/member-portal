@@ -1,6 +1,6 @@
 # Member Portal
 
-React + Vite frontend, Go API (Huma on Fiber), Postgres (local in development, [Neon](https://neon.com) in production). Deploys to Cloudflare Workers. Sign-in uses Generate portal (portal.generatenu.com) accounts.
+React + Vite frontend, Go API (Huma on Fiber, GORM), Postgres (local in development, [Neon](https://neon.com) in production). Deploys to Cloudflare Workers. Sign-in uses Generate portal (portal.generatenu.com) accounts.
 
 ```
 api/        Go API; worker/ fronts it as a Cloudflare Container

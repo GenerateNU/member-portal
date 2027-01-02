@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/jackc/pgx/v5"
 )
 
 type ActorKind string
@@ -43,7 +42,7 @@ func (c ChangedBy) memberIDOrNil() *string {
 type Actor struct {
 	Kind ActorKind `json:"kind"`
 	ID   *string   `json:"id,omitempty" format:"uuid"`
-	Name *string   `json:"name,omitempty"`
+	Name *string   `json:"name,omitempty" gorm:"->"`
 }
 
 type MemberActor struct {
@@ -68,34 +67,32 @@ func (Actor) Schema(r huma.Registry) *huma.Schema {
 	}
 }
 
+const (
+	capabilityGranted = "granted"
+	capabilityRevoked = "revoked"
+)
+
 type CapabilityGrantEvent struct {
-	ID         string    `json:"id" format:"uuid"`
+	ID         string    `json:"id" format:"uuid" gorm:"primaryKey;default:gen_random_uuid()"`
+	UserID     string    `json:"-"`
 	Capability string    `json:"capability" doc:"May name a capability no longer in the catalog."`
 	Modifier   string    `json:"modifier,omitempty" doc:"Absent for the capability itself."`
 	Action     string    `json:"action" enum:"granted,revoked"`
-	Actor      Actor     `json:"actor"`
-	OccurredAt time.Time `json:"occurredAt" doc:"Events from one change share this time and actor."`
+	Actor      Actor     `json:"actor" gorm:"embedded;embeddedPrefix:actor_"`
+	OccurredAt time.Time `json:"occurredAt" gorm:"default:now()" doc:"Events from one change share this time and actor."`
 
-	SequenceNumber int64 `json:"-"`
+	SequenceNumber int64 `json:"-" gorm:"->"`
 }
 
 func (s *Store) CapabilityHistory(ctx context.Context, userID string, before *int64, limit int) (events []CapabilityGrantEvent, more bool, err error) {
-	rows, err := s.pool.Query(ctx,
-		`SELECT e.id, e.capability, e.modifier, e.action, e.actor_kind, e.actor_id,
-		        coalesce(a.preferred_name, a.full_name, a.email, 'User ' || a.id), e.occurred_at, e.sequence_number
-		 FROM capability_grant_events e LEFT JOIN users a ON a.id = e.actor_id
-		 WHERE e.user_id = $1 AND ($2::bigint IS NULL OR e.sequence_number < $2)
-		 ORDER BY e.sequence_number DESC
-		 LIMIT $3`, userID, before, limit+1)
-	if err != nil {
-		return nil, false, err
+	query := s.db.WithContext(ctx).Table("capability_grant_events e").
+		Select("e.*, coalesce(a.preferred_name, a.full_name, a.email, 'User ' || a.id) AS actor_name").
+		Joins("LEFT JOIN users a ON a.id = e.actor_id").
+		Where("e.user_id = ?", userID)
+	if before != nil {
+		query = query.Where("e.sequence_number < ?", *before)
 	}
-	events, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (CapabilityGrantEvent, error) {
-		var e CapabilityGrantEvent
-		err := r.Scan(&e.ID, &e.Capability, &e.Modifier, &e.Action, &e.Actor.Kind, &e.Actor.ID, &e.Actor.Name, &e.OccurredAt, &e.SequenceNumber)
-		return e, err
-	})
-	if err != nil {
+	if err := query.Order("e.sequence_number DESC").Limit(limit + 1).Find(&events).Error; err != nil {
 		return nil, false, err
 	}
 	events, more = splitPage(events, limit)
