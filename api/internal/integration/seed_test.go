@@ -28,10 +28,12 @@ func TestSeedingDevelopmentDataTwiceAddsItOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		for tableAndCondition, want := range map[string]int{
-			`users`: 10,
+			`users`:                           61,
+			`teams`:                           6,
+			`users WHERE team_id IS NOT NULL`: 38,
 			`users WHERE nuid IS NULL AND full_name IS NULL`: 1,
-			`users WHERE expires_at < now()`:                 1,
-			`users WHERE role = 'executive_director'`:        1,
+			`users WHERE expires_at < now()`:                 2,
+			`users WHERE role = 'executive_director'`:        2,
 			`finance_requests`:                               2,
 			`finance_request_events`:                         2,
 			`finance_budgets WHERE active`:                   2,

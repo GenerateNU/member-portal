@@ -19,6 +19,7 @@ import { Button } from './ui/Button'
 import { Chip } from './ui/Chip'
 import { ErrorMessage } from './ui/ErrorMessage'
 import { fadeInClassName } from './ui/sharedClassNames'
+import { useToast } from './useToast'
 
 export const capabilityListClassName = 'border-t border-gray-200'
 export const capabilityRowClassName = 'flex flex-col gap-2 border-b border-gray-200 py-3.5'
@@ -39,6 +40,8 @@ export function CapabilityList({ held }: { held: HeldCapability[] }) {
 
 type PendingChange = { kind: 'save'; modifiers: Modifier[] } | { kind: 'remove' } | { kind: 'add' }
 
+const SAVED_VERBS: Record<PendingChange['kind'], string> = { add: 'Added', save: 'Updated', remove: 'Removed' }
+
 type EditorProps = {
   userId: string
   held: HeldCapability[]
@@ -49,6 +52,7 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
   const catalog = useCapabilityCatalog()
   const queryClient = useQueryClient()
   const refetchMember = useRefetchMember(userId)
+  const showToast = useToast()
   const setCapability = useMutation(setCapabilityMutation())
   const revokeCapability = useMutation(revokeCapabilityMutation())
   const [pending, setPending] = useState<Partial<Record<Capability, PendingChange>>>({})
@@ -62,6 +66,7 @@ export function CapabilityEditor({ userId, held, grants }: EditorProps) {
       void queryClient.invalidateQueries({ queryKey: listCapabilityHistoryInfiniteQueryKey({ path: { userId } }) })
       // Refetch (rather than use the response) so concurrent edits to other rows can't overwrite each other.
       await refetchMember()
+      showToast(`${SAVED_VERBS[p.kind]} the “${humanizeName(c)}” capability.`)
     } catch (e) {
       setError(e)
     } finally {

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import {
   listCapabilityHistoryInfiniteQueryKey,
   setAccountExpiryMutation,
@@ -9,27 +9,34 @@ import {
 } from './api/client'
 import { BranchSquare } from './BranchLabel'
 import { useBranches } from './branches'
-import { dateInputValue, startOfLocalDay } from './dates'
+import { dateInputValue, formatDate, startOfLocalDay } from './dates'
 import { useRefetchMember } from './hooks/useRefetchMember'
+import { memberDisplayName } from './names'
 import { ROLE_LABELS, type Role } from './roles'
 import { Select } from './Select'
 import { Button } from './ui/Button'
 import { ErrorMessage } from './ui/ErrorMessage'
 import { Input } from './ui/FormControls'
+import { closeModal } from './ui/closeModal'
+import { ConfirmModal } from './ui/ConfirmModal'
+import { dangerHoverClassName } from './ui/sharedClassNames'
+import { useToast } from './useToast'
 
 const membershipFieldClassName = 'flex max-w-md flex-col gap-2'
 
 export function RoleSelect({ user, roles }: { user: User; roles: Role[] }) {
   const refetchMember = useRefetchMember(user.id)
   const queryClient = useQueryClient()
+  const showToast = useToast()
   const setRole = useMutation({
     ...setRoleMutation(),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       // A role can bring or remove capabilities.
       void queryClient.invalidateQueries({
         queryKey: listCapabilityHistoryInfiniteQueryKey({ path: { userId: user.id } }),
       })
       await refetchMember()
+      showToast(`Role changed to ${ROLE_LABELS[saved.role]}.`)
     },
   })
   const shownRole = setRole.isPending ? setRole.variables.body.role : user.role
@@ -59,11 +66,14 @@ export function BranchSelect({
 }) {
   const refetchMember = useRefetchMember(user.id)
   const branches = useBranches()
+  const showToast = useToast()
   const setBranch = useMutation({
     ...setBranchMutation(),
     onSuccess: async (saved) => {
       onSaved?.(saved)
       await refetchMember()
+      const branchName = branches.data?.find((b) => b.id === saved.branch)?.name ?? saved.branch
+      showToast(branchName ? `Branch changed to ${branchName}.` : 'Branch removed.')
     },
   })
   const shownBranch = setBranch.isPending ? setBranch.variables.body.branch : user.branch
@@ -91,31 +101,46 @@ export function BranchSelect({
 const EARLIEST_EXPIRY_DATE = '2000-01-01'
 const LATEST_EXPIRY_DATE = '9999-12-31'
 
+function describeSavedExpiry(user: User) {
+  const account = `${memberDisplayName(user)}’s account`
+  if (user.expired) return `${account} has expired.`
+  return user.expiresAt ? `${account} now expires on ${formatDate(user.expiresAt)}.` : `${account} no longer expires.`
+}
+
 export function AccountExpiryEditor({ user }: { user: User }) {
   const refetchMember = useRefetchMember(user.id)
+  const showToast = useToast()
   const [draft, setDraft] = useState<string | null>(null)
+  /** The change waiting to be confirmed: expiring the account now, or never (null). */
+  const [confirming, setConfirming] = useState<{ expiresAt: string | null } | null>(null)
+  const modal = useRef<HTMLDialogElement>(null)
   const setExpiry = useMutation({
     ...setAccountExpiryMutation(),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       await refetchMember()
       setDraft(null)
+      await closeModal(modal.current)
+      showToast(describeSavedExpiry(saved))
     },
   })
   const savedDate = user.expiresAt ? dateInputValue(user.expiresAt) : ''
   const date = draft ?? savedDate
   const save = (expiresAt: string | null) => setExpiry.mutate({ path: { userId: user.id }, body: { expiresAt } })
 
+  function confirm(expiresAt: string | null) {
+    setExpiry.reset()
+    setConfirming({ expiresAt })
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!date) return
     const expiresAt = startOfLocalDay(date)
-    const expiresNow = new Date(expiresAt) <= new Date()
-    if (
-      expiresNow &&
-      !window.confirm('This date is not in the future, so the account will lose all its access now. Expire it?')
-    )
+    if (new Date(expiresAt) > new Date()) {
+      save(expiresAt)
       return
-    save(expiresAt)
+    }
+    confirm(expiresAt)
   }
 
   return (
@@ -141,15 +166,38 @@ export function AccountExpiryEditor({ user }: { user: User }) {
         {user.expiresAt && (
           <Button
             variant="secondary"
-            busy={setExpiry.isPending && setExpiry.variables.body.expiresAt === null}
+            className={dangerHoverClassName}
+            aria-haspopup="dialog"
             disabled={setExpiry.isPending}
-            onClick={() => save(null)}
+            onClick={() => confirm(null)}
           >
             Never expire
           </Button>
         )}
       </form>
-      <ErrorMessage role="alert" error={setExpiry.error} />
+      {!confirming && <ErrorMessage role="alert" error={setExpiry.error} />}
+      {confirming && (
+        <ConfirmModal
+          ref={modal}
+          title={
+            confirming.expiresAt
+              ? `Expire ${memberDisplayName(user)}’s account?`
+              : `Stop ${memberDisplayName(user)}’s account from expiring?`
+          }
+          confirmLabel={confirming.expiresAt ? 'Expire account' : 'Never expire'}
+          busy={setExpiry.isPending}
+          error={setExpiry.error}
+          onConfirm={() => save(confirming.expiresAt)}
+          onClose={() => {
+            setConfirming(null)
+            if (setExpiry.isError) setExpiry.reset()
+          }}
+        >
+          {confirming.expiresAt
+            ? 'The date you chose isn’t in the future, so they will lose all their access now.'
+            : 'They will have access until someone sets a new expiry date.'}
+        </ConfirmModal>
+      )}
     </div>
   )
 }

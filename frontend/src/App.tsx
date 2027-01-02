@@ -15,9 +15,11 @@ import { MyProfile } from './pages/MyProfile'
 import { MemberProfile } from './pages/MemberProfile'
 import { NewOrder } from './pages/NewOrder'
 import { NewReimbursement } from './pages/NewReimbursement'
+import { OrgChart } from './pages/OrgChart'
 import { Requests } from './pages/Requests'
 import { Voucher } from './pages/Voucher'
 import { Sidebar } from './Sidebar'
+import { ToastProvider } from './ToastProvider'
 import { Card } from './ui/Card'
 import { ErrorMessage } from './ui/ErrorMessage'
 import { PageHeading } from './ui/Heading'
@@ -25,30 +27,33 @@ import { darkDotGridClassName } from './ui/sharedClassNames'
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<SignedOutLayout />}>
-          <Route path="/login" element={<Login />} />
-        </Route>
+    <ToastProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<SignedOutLayout />}>
+            <Route path="/login" element={<Login />} />
+          </Route>
 
-        <Route element={<SignedInLayout />}>
-          <Route index element={<Home />} />
-          <Route path="/profile" element={<MyProfile />} />
-          <Route path="/profile/:userId" element={<MemberProfile />} />
-          <Route path="/members" element={<Members />} />
-          <Route path="/requests" element={<Requests />} />
-          <Route path="/requests/new/order" element={<NewOrder />} />
-          <Route path="/requests/new/reimbursement" element={<NewReimbursement />} />
-          <Route path="/requests/:requestId" element={<FinanceRequestDetails />} />
-          <Route path="/requests/:requestId/edit" element={<EditFinanceRequest />} />
-          <Route path="/requests/:requestId/voucher" element={<Voucher />} />
-          <Route path="/finance" element={<Finance />} />
-          <Route path="/finance/budgets" element={<Budgets />} />
-        </Route>
+          <Route element={<SignedInLayout />}>
+            <Route index element={<Home />} />
+            <Route path="/profile" element={<MyProfile />} />
+            <Route path="/profile/:userId" element={<MemberProfile />} />
+            <Route path="/members" element={<Members />} />
+            <Route path="/org-chart" element={<OrgChart />} />
+            <Route path="/requests" element={<Requests />} />
+            <Route path="/requests/new/order" element={<NewOrder />} />
+            <Route path="/requests/new/reimbursement" element={<NewReimbursement />} />
+            <Route path="/requests/:requestId" element={<FinanceRequestDetails />} />
+            <Route path="/requests/:requestId/edit" element={<EditFinanceRequest />} />
+            <Route path="/requests/:requestId/voucher" element={<Voucher />} />
+            <Route path="/finance" element={<Finance />} />
+            <Route path="/finance/budgets" element={<Budgets />} />
+          </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </ToastProvider>
   )
 }
 
